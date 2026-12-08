@@ -3,8 +3,8 @@
     "bundleName": "com.lhonemf.caffeinelab",
     "vendor": "LHONE-mf",
     "version": {
-      "code": 2,
-      "name": "0.1.1"
+      "code": 3,
+      "name": "0.1.2"
     }
   },
   "deviceConfig": {},
@@ -21,11 +21,12 @@
       {
         "name": ".MainAbility",
         "srcLanguage": "js",
-        "srcPath": "default",
+        "srcPath": "MainAbility",
         "icon": "$media:icon",
         "description": "$string:MainAbility_desc",
         "label": "$string:MainAbility_label",
-        "type": "page"
+        "type": "page",
+        "visible": true
       }
     ],
     "js": [
@@ -35,6 +36,7 @@
         ],
         "name": ".MainAbility"
       }
-    ]
+    ],
+    "package": "com.lhonemf.caffeinelab"
   }
 }

@@ -1,5 +1,0 @@
-<div class="container">
-  <text class="title">CaffeineLab v4</text>
-  <text class="status">{{ status }}</text>
-  <input type="button" class="button" value="TEST" @click="onTest"></input>
-</div>
