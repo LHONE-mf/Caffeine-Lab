@@ -71,6 +71,8 @@ jobs:
           PY
           echo "SDK pack and sign tools:"
           find "$HUAWEI_TOOLS" -type f \( -iname '*pack*.jar' -o -iname '*sign*.jar' -o -iname '*unpack*' \) -print
+      - name: Verify executable JS in unsigned BIN
+        run: node wearable/verify-smoke-bin.js "$RUNNER_TEMP/unsigned.bin"
       - name: Stage HAP and signer
         shell: bash
         run: |

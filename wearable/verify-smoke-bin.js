@@ -1,0 +1,63 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const bin = fs.readFileSync(process.argv[2]);
+assert.equal(bin[0], 0xbe, 'Expected unsigned Lite Wearable BIN');
+let offset = 1;
+function take(size) {
+  assert(Number.isSafeInteger(size) && size >= 0 && size <= bin.length - offset, 'Invalid BIN record length');
+  const bytes = bin.subarray(offset, offset + size);
+  offset += size;
+  return bytes;
+}
+function readString() {
+  return take(take(4).readUInt32BE()).toString('utf8');
+}
+const bundle = readString();
+const files = new Map();
+while (offset < bin.length) {
+  const name = readString();
+  const directory = readString();
+  const path = directory ? directory + '/' + name : name;
+  assert(!files.has(path), 'Duplicate BIN entry: ' + path);
+  files.set(path, take(Number(take(8).readBigUInt64BE())));
+}
+const config = JSON.parse(files.get('config.json').toString('utf8'));
+assert.equal(config.app.bundleName, bundle);
+const moduleConfig = config.module;
+const ability = moduleConfig.abilities.find(item => item.name === moduleConfig.mainAbility);
+assert(ability, 'Missing main ability');
+const route = moduleConfig.js.find(item => item.name === ability.name);
+assert(route && route.pages.length, 'Missing initial page');
+const root = '/assets/js/' + ability.srcPath + '/';
+
+function ViewModel(options) {
+  assert(options && typeof options === 'object', 'Missing ViewModel options');
+  Object.assign(this, options);
+}
+const context = vm.createContext({
+  ViewModel,
+  _c: (tag, props, children) => ({ tag, props, children })
+});
+function evaluate(path) {
+  assert(files.has(path), 'Missing BIN entry: ' + path);
+  const model = vm.runInContext(files.get(path).toString('utf8'), context, {
+    filename: path, timeout: 1000
+  });
+  assert(model instanceof ViewModel, path + ' did not return a ViewModel');
+  return model;
+}
+const app = evaluate(root + 'app.js');
+assert.equal(typeof app.onCreate, 'function');
+assert.equal(typeof app.onDestroy, 'function');
+const page = evaluate(root + route.pages[0] + '.js');
+assert.equal(typeof page.render, 'function');
+assert(page.styleSheet && page.data, 'Missing page styles or data');
+Object.assign(page, page.data);
+const view = page.render(page);
+assert.equal(view.tag, 'div');
+assert.equal(view.children[0].tag, 'text');
+assert.equal(view.children[0].props.attrs.value(), page.title);
+assert.equal(typeof page.title, 'string');
+console.log('PASS: packed app and initial page return ViewModel; smoke render resolves text.');
