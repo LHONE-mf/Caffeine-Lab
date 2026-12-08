@@ -73,21 +73,31 @@ jobs:
           find "$HUAWEI_TOOLS" -type f \( -iname '*pack*.jar' -o -iname '*sign*.jar' -o -iname '*unpack*' \) -print
       - name: Verify executable JS in unsigned BIN
         run: node wearable/verify-smoke-bin.js "$RUNNER_TEMP/unsigned.bin"
+      - name: Repack metadata-only candidate using SDK packer
+        run: |
+          set -euo pipefail
+          staging="$RUNNER_TEMP/metadata-staging"
+          cp -a wearable/entry/build/default/intermediates/lite_source/default "$staging"
+          node wearable/verify-smoke-bin.js --normalize-config "$staging/config.json"
+          cat "$staging/config.json"
+          packer=$(find "$HUAWEI_TOOLS" -type f -name haptobin_tool.jar -print -quit)
+          test -n "$packer"
+          java -jar "$packer" --project-path "$staging" --bin-path "$RUNNER_TEMP/entry-default-unsigned.bin"
+          test -s "$RUNNER_TEMP/entry-default-unsigned.bin"
+          node wearable/verify-smoke-bin.js "$RUNNER_TEMP/entry-default-unsigned.bin" "$RUNNER_TEMP/unsigned.bin"
       - name: Stage HAP and signer
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/caffeinelab-output"
-          hap=$(find wearable/entry/build -type f -name '*unsigned*.hap' -print -quit)
-          test -n "$hap"
-          cp "$hap" "$RUNNER_TEMP/caffeinelab-output/CaffeineLab-unsigned.hap"
+          (cd "$RUNNER_TEMP" && zip -0 -X caffeinelab-output/CaffeineLab-metadata-unsigned.hap entry-default-unsigned.bin)
           signer=$(find "$HUAWEI_TOOLS" -type f \( -name 'hap-sign-tool.jar' -o -name 'hap_sign_tool.jar' \) -print -quit)
           test -n "$signer"
           cp "$signer" "$RUNNER_TEMP/caffeinelab-output/hap-sign-tool.jar"
           (cd "$RUNNER_TEMP/caffeinelab-output" && sha256sum *.hap *.jar > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
-          name: caffeinelab-sdk21
+          name: caffeinelab-metadata-${{ github.run_id }}
           path: ${{ runner.temp }}/caffeinelab-output/
           if-no-files-found: error
           retention-days: 7
