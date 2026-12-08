@@ -10,7 +10,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -21,14 +21,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdk=commandline-tools-linux-x64-5.1.0.840.zip
-          url=https://repo.huaweicloud.com/harmonyos/ohpm/5.1.0
+          sdk=commandline-tools-linux-x64-6.0.1.251.zip
+          url=https://huggingface.co/csukuangfj/harmonyos-commandline-tools/resolve/e6ab6ea0b1a0dddd6973fb2862f45b3b22e6b22c
           cd "$RUNNER_TEMP"
-          curl --fail --location --retry 2 --max-time 900 "$url/$sdk" -o "$sdk"
-          curl --fail --location --retry 2 "$url/$sdk.sha256" -o "$sdk.sha256"
-          hash=$(awk '{print $1; exit}' "$sdk.sha256")
-          [[ "$hash" =~ ^[0-9a-fA-F]{64}$ ]]
-          printf '%s  %s\n' "$hash" "$sdk" | sha256sum -c -
+          curl --fail --location --retry 2 --max-time 1200 "$url/$sdk" -o "$sdk"
+          printf '%s  %s\n' e971348eabe959b41b1d07fae037b3cc53ab2c0a8306f0895357dd45f98ad421 "$sdk" | sha256sum -c -
           unzip -q "$sdk" -d huawei-tools
           rm "$sdk"
           hvigor=$(find "$RUNNER_TEMP/huawei-tools" -type f -name hvigorw -print -quit)
@@ -88,7 +85,7 @@ jobs:
           (cd "$RUNNER_TEMP/caffeinelab-output" && sha256sum *.hap *.jar > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
-          name: caffeinelab-smoke
+          name: caffeinelab-sdk21
           path: ${{ runner.temp }}/caffeinelab-output/
           if-no-files-found: error
           retention-days: 7
