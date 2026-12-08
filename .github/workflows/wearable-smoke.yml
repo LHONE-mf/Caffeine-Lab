@@ -49,6 +49,21 @@ jobs:
           ohpm install --all
           (cd entry && ohpm install --all)
           hvigorw assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
+      - name: Inspect compiled Lite Wearable layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Compiled configuration files:"
+          find wearable/entry/build -type f -name config.json -print -exec cat {} \;
+          echo "Built BIN and HAP files:"
+          find wearable/entry/build -type f \( -name '*.bin' -o -name '*.hap' \) -printf '%s %p\n'
+          hap=$(find wearable/entry/build -type f -name '*unsigned*.hap' -print -quit)
+          unzip -l "$hap"
+          unzip -p "$hap" '*.bin' > "$RUNNER_TEMP/unsigned.bin"
+          od -An -tx1 -N64 "$RUNNER_TEMP/unsigned.bin"
+          strings -a "$RUNNER_TEMP/unsigned.bin" | grep -E 'config\.json|icon_small|icon\.png|assets/js|bundleName|apiVersion' | cut -c1-1000 | head -40 || true
+          echo "SDK pack and sign tools:"
+          find "$HUAWEI_TOOLS" -type f \( -iname '*pack*.jar' -o -iname '*sign*.jar' -o -iname '*unpack*' \) -print
       - name: Stage HAP and signer
         shell: bash
         run: |
