@@ -34,8 +34,12 @@ jobs:
           hvigor=$(find "$RUNNER_TEMP/huawei-tools" -type f -name hvigorw -print -quit)
           test -n "$hvigor"
           chmod +x "$hvigor"
-          echo "$(dirname "$hvigor")" >> "$GITHUB_PATH"
-          printf 'HUAWEI_TOOLS=%s\n' "$RUNNER_TEMP/huawei-tools" >> "$GITHUB_ENV"
+          tools_dir=$(dirname "$(dirname "$hvigor")")
+          test -d "$tools_dir/sdk"
+          test -d "$tools_dir/tool/node/bin"
+          printf '%s\n' "$tools_dir/bin" "$tools_dir/tool/node/bin" >> "$GITHUB_PATH"
+          printf 'DEVECO_SDK_HOME=%s\n' "$tools_dir/sdk" >> "$GITHUB_ENV"
+          printf 'HUAWEI_TOOLS=%s\n' "$tools_dir" >> "$GITHUB_ENV"
       - name: Build unsigned HAP
         working-directory: wearable
         run: |
