@@ -1,5 +1,5 @@
 <div class="container">
-  <text class="title">CaffeineLab</text>
-  <text class="value">{{ count }}</text>
-  <input type="button" class="button" value="Test +1" @click="increment"></input>
+  <text class="title">CaffeineLab v4</text>
+  <text class="status">{{ status }}</text>
+  <input type="button" class="button" value="TEST" @click="onTest"></input>
 </div>
