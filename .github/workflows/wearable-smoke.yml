@@ -1,0 +1,65 @@
+name: Lite Wearable smoke build
+on:
+  pull_request:
+    paths:
+      - 'wearable/**'
+      - '.github/workflows/wearable-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Fetch and verify Huawei command-line tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk=commandline-tools-linux-x64-5.1.0.840.zip
+          url=https://repo.huaweicloud.com/harmonyos/ohpm/5.1.0
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 2 --max-time 900 "$url/$sdk" -o "$sdk"
+          curl --fail --location --retry 2 "$url/$sdk.sha256" -o "$sdk.sha256"
+          hash=$(awk '{print $1; exit}' "$sdk.sha256")
+          [[ "$hash" =~ ^[0-9a-fA-F]{64}$ ]]
+          printf '%s  %s\n' "$hash" "$sdk" | sha256sum -c -
+          unzip -q "$sdk" -d huawei-tools
+          rm "$sdk"
+          hvigor=$(find "$RUNNER_TEMP/huawei-tools" -type f -name hvigorw -print -quit)
+          test -n "$hvigor"
+          chmod +x "$hvigor"
+          echo "$(dirname "$hvigor")" >> "$GITHUB_PATH"
+          printf 'HUAWEI_TOOLS=%s\n' "$RUNNER_TEMP/huawei-tools" >> "$GITHUB_ENV"
+      - name: Build unsigned HAP
+        working-directory: wearable
+        run: |
+          set -euo pipefail
+          hvigorw -v
+          ohpm -v
+          ohpm install --all
+          (cd entry && ohpm install --all)
+          hvigorw assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
+      - name: Stage HAP and signer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/caffeinelab-output"
+          hap=$(find wearable/entry/build -type f -name '*unsigned*.hap' -print -quit)
+          test -n "$hap"
+          cp "$hap" "$RUNNER_TEMP/caffeinelab-output/CaffeineLab-unsigned.hap"
+          signer=$(find "$HUAWEI_TOOLS" -type f \( -name 'hap-sign-tool.jar' -o -name 'hap_sign_tool.jar' \) -print -quit)
+          test -n "$signer"
+          cp "$signer" "$RUNNER_TEMP/caffeinelab-output/hap-sign-tool.jar"
+          (cd "$RUNNER_TEMP/caffeinelab-output" && sha256sum *.hap *.jar > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: caffeinelab-smoke
+          path: ${{ runner.temp }}/caffeinelab-output/
+          if-no-files-found: error
+          retention-days: 7
