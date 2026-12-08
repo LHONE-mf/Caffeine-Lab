@@ -31,7 +31,7 @@ jobs:
           git -C "$RUNNER_TEMP/jerry" checkout --detach FETCH_HEAD
           test "$(git -C "$RUNNER_TEMP/jerry" rev-parse HEAD)" = 23bba1c6d9048e9b37cceff05ec6501646e48791
           cd "$RUNNER_TEMP/jerry"
-          python3 tools/build.py --profile=es5.1 --mem-heap=256 --error-messages=on --jerry-cmdline=on
+          python3 tools/build.py --profile=es5.1 --mem-heap=256 --error-messages=on --jerry-cmdline=on --cmake-param=-DCMAKE_POLICY_VERSION_MINIMUM=3.5
       - name: Run existing BIN payloads under JerryScript
         run: |
           set -euo pipefail
