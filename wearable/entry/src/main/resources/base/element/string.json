@@ -1,0 +1,12 @@
+{
+  "string": [
+    {
+      "name": "MainAbility_desc",
+      "value": "CaffeineLab smoke test"
+    },
+    {
+      "name": "MainAbility_label",
+      "value": "CaffeineLab"
+    }
+  ]
+}

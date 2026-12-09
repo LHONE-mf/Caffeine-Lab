@@ -2,12 +2,13 @@
 export const DEFAULT_HALF_LIFE_HOURS = 5;
 const HOUR_MS = 3600000;
 function positive(value, name) {
-  if (!Number.isFinite(value) || value <= 0) throw new RangeError(name);
+  if (!(typeof value === 'number' && isFinite(value)) || value <= 0) throw new RangeError(name);
 }
 function timestamp(value) {
-  if (!Number.isFinite(value)) throw new RangeError('timestamp');
+  if (!(typeof value === 'number' && isFinite(value))) throw new RangeError('timestamp');
 }
-export function remainingMg(doses, now, halfLifeHours = DEFAULT_HALF_LIFE_HOURS) {
+export function remainingMg(doses, now, halfLifeHours) {
+  if (halfLifeHours === undefined) halfLifeHours = DEFAULT_HALF_LIFE_HOURS;
   timestamp(now);
   positive(halfLifeHours, 'halfLifeHours');
   return doses.reduce((total, dose) => {
@@ -25,7 +26,8 @@ export function consumedMg(doses, start, end) {
     return total + (dose.at >= start && dose.at < end ? dose.mg : 0);
   }, 0);
 }
-export function hoursUntilBelow(doses, now, thresholdMg, halfLifeHours = DEFAULT_HALF_LIFE_HOURS) {
+export function hoursUntilBelow(doses, now, thresholdMg, halfLifeHours) {
+  if (halfLifeHours === undefined) halfLifeHours = DEFAULT_HALF_LIFE_HOURS;
   positive(thresholdMg, 'thresholdMg');
   const current = remainingMg(doses, now, halfLifeHours);
   return current <= thresholdMg ? 0 : halfLifeHours * Math.log(current / thresholdMg) / Math.LN2;

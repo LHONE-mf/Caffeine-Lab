@@ -1,0 +1,34 @@
+name: Lite runtime audit
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch baseline and corrected artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 48096864034 --repo "$GITHUB_REPOSITORY" -n caffeinelab-sdk21 -D "$RUNNER_TEMP/baseline"
+          gh run download 48104737434 --repo "$GITHUB_REPOSITORY" -n caffeinelab-sdk21 -D "$RUNNER_TEMP/corrected"
+          (cd "$RUNNER_TEMP/baseline" && sha256sum -c SHA256SUMS)
+          (cd "$RUNNER_TEMP/corrected" && sha256sum -c SHA256SUMS)
+      - name: Build pinned JerryScript ES5.1
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/jerry"
+          git -C "$RUNNER_TEMP/jerry" fetch --depth=1 https://github.com/jerryscript-project/jerryscript.git 23bba1c6d9048e9b37cceff05ec6501646e48791
+          git -C "$RUNNER_TEMP/jerry" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/jerry" rev-parse HEAD)" = 23bba1c6d9048e9b37cceff05ec6501646e48791
+          cd "$RUNNER_TEMP/jerry"
+          python3 tools/build.py --profile=es5.1 --mem-heap=256 --error-messages=on --jerry-cmdline=on
+      - name: Run existing BIN payloads under JerryScript
+        run: |
+          set -euo pipefail
+          python3 tools/audit-lite-runtime.py "$RUNNER_TEMP/jerry/build/bin/jerry" "$RUNNER_TEMP/baseline/CaffeineLab-unsigned.hap" "$RUNNER_TEMP/corrected/CaffeineLab-unsigned.hap"

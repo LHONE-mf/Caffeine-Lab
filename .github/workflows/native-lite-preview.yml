@@ -1,0 +1,69 @@
+name: Native Lite preview audit
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preview:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch exact previously tested artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 48096864034 --repo "$GITHUB_REPOSITORY" -n caffeinelab-sdk21 -D "$RUNNER_TEMP/old"
+          gh run download 48104737434 --repo "$GITHUB_REPOSITORY" -n caffeinelab-sdk21 -D "$RUNNER_TEMP/cjs"
+          gh run download 48113086955 --repo "$GITHUB_REPOSITORY" -n caffeinelab-metadata-48113086955 -D "$RUNNER_TEMP/meta"
+          for variant in old cjs meta; do
+            (cd "$RUNNER_TEMP/$variant" && shasum -a 256 -c SHA256SUMS)
+          done
+      - name: Fetch checksummed OpenHarmony SDK with native simulator
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          case "$(uname -m)" in
+            arm64) archive=L2-SDK-MAC-M1-PUBLIC.tar.gz ;;
+            x86_64) archive=ohos-sdk-mac-public.tar.gz ;;
+            *) exit 1 ;;
+          esac
+          url=https://repo.huaweicloud.com/openharmony/os/6.1-LTS
+          curl -fL --retry 2 --max-time 720 "$url/$archive" -o "$archive"
+          curl -fL --retry 2 "$url/$archive.sha256" -o "$archive.sha256"
+          digest=$(tr -d '[:space:]' < "$archive.sha256")
+          [[ "$digest" =~ ^[0-9a-fA-F]{64}$ ]]
+          printf '%s  %s\n' "$digest" "$archive" | shasum -a 256 -c -
+          mkdir sdk
+          tar -xzf "$archive" -C sdk
+          find sdk -iname '*previewer*' -print
+          sim=$(find sdk -type f -path '*/liteWearable/bin/Simulator' -print -quit)
+          if [[ -z "$sim" ]]; then
+            previewer=$(find sdk -type f -iname '*previewer*.zip' -print -quit)
+            test -n "$previewer"
+            mkdir sdk-preview
+            unzip -q "$previewer" -d sdk-preview
+            sim=$(find sdk-preview -type f -path '*/liteWearable/bin/Simulator' -print -quit)
+          fi
+          test -n "$sim"
+          chmod +x "$sim"
+          file "$sim"
+          echo "LITE_SIM=$RUNNER_TEMP/$sim" >> "$GITHUB_ENV"
+      - name: Capture actual ACE Lite frames
+        run: |
+          set -euo pipefail
+          python -m pip install websockets==15.0.1 Pillow==12.0.0
+          mkdir -p "$RUNNER_TEMP/native-preview"
+          python tools/native-lite-preview.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" "$RUNNER_TEMP/old/CaffeineLab-unsigned.hap" "$RUNNER_TEMP/cjs/CaffeineLab-unsigned.hap" "$RUNNER_TEMP/meta/CaffeineLab-metadata-unsigned.hap"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-lite-preview-${{ github.run_id }}
+          path: ${{ runner.temp }}/native-preview/
+          if-no-files-found: warn
+          retention-days: 7
