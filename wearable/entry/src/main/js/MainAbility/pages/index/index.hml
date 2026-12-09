@@ -1,13 +1,14 @@
 <div class="container">
   <text class="title">{{ title }}</text>
   <text class="status">{{ status }}</text>
-  <text class="result">{{ row1 }}</text>
-  <text class="result">{{ row2 }}</text>
-  <text class="result">{{ row3 }}</text>
-  <text class="result">{{ row4 }}</text>
-  <text class="detail">{{ pageText }}</text>
+  <text class="detail">{{ detail }}</text>
+  <text class="time">{{ timeText }}</text>
   <div class="buttons">
-    <text class="action" onclick="run">Run</text>
-    <text class="action" onclick="next">Next</text>
+    <text class="action" onclick="write">Write</text>
+    <text class="action" onclick="read">Read</text>
+  </div>
+  <div class="buttons">
+    <text class="action" onclick="next">Next size</text>
+    <text class="action" onclick="remove">Delete</text>
   </div>
 </div>

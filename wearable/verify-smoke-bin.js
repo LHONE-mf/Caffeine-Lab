@@ -47,15 +47,28 @@ if (process.argv[2] === '--normalize-config') {
   process.exit(0);
 }
 
-// Deterministic queued mock: byte slicing is a test model, not device evidence.
+// The mock supports immediate and deferred callbacks. No callback may start I/O.
 let now = 1000;
 let pending;
 let callCount = 0;
+let inNative = false;
+let synchronous = false;
+let stored = '';
 function enqueue(method, options) {
-  assert.equal(pending, undefined, 'Parallel native call');
-  assert.equal(options.uri, 'internal://app/p0_size.txt');
+  assert(!inNative && !pending, 'Nested or parallel native call');
+  assert.equal(options.uri, 'internal://app/p0_safe.txt');
   callCount++;
-  pending = {method, options};
+  const op = {method, options};
+  if (synchronous) {
+    inNative = true;
+    now += 7;
+    if (method === 'write') {
+      stored = options.text;
+      options.success();
+    } else if (method === 'read') options.success({text: stored});
+    else options.success();
+    inNative = false;
+  } else pending = op;
 }
 const file = {
   writeText: options => enqueue('write', options),
@@ -76,64 +89,98 @@ const context = vm.createContext({
   Date: {now: () => now}
 });
 function checkProbe(page) {
-  Object.assign(page, page.data);
-  if (page.onInit) page.onInit();
-  if (page.onShow) page.onShow();
-  assert.equal(callCount, 0, 'No native operations on startup');
-  assert.equal(page.status, 'Ready - no writes');
-  function execute(injectFailure) {
-    let stored;
-    const writes = [];
-    const reads = [];
-    page.run();
-    assert.equal(page.busy, true);
+  function reset() {
+    Object.assign(page, page.data);
     const before = callCount;
-    page.run();
-    assert.equal(callCount, before, 'Parallel suite must be ignored');
-    let operations = 0;
-    while (pending) {
-      assert(++operations <= 100, 'Unbounded suite');
-      const {method, options} = pending;
-      pending = undefined;
-      now += 7;
-      if (method === 'write') {
-        assert.equal(options.append, false);
-        stored = Buffer.from(options.text, 'utf8');
-        writes.push(stored.length);
-        if (injectFailure && stored.length === 2048) options.fail('I/O', 300);
-        else options.success();
-      } else if (method === 'read') {
-        assert(stored);
-        reads.push([stored.length, options.position, options.length]);
-        if (options.length > 4096) options.fail('limit', 302);
-        else if (injectFailure && stored.length === 4097 && options.position === 4096) options.success({text: '?'});
-        else options.success({text: stored.subarray(options.position, options.position + options.length).toString('utf8')});
-      } else {
-        stored = undefined;
-        options.success();
-      }
-    }
-    assert.equal(page.busy, false);
-    assert.equal(stored, undefined);
-    assert.deepEqual(writes, [1024,2048,4096,4097,8192,16384,8192,4101]);
-    assert(reads.some(x => x[0] === 16384 && x[1] === 12288 && x[2] === 4096));
-    assert(reads.some(x => x[0] === 4101 && x[1] === 4095 && x[2] === 6));
-    assert(reads.some(x => x[0] === 4101 && x[1] === 4096 && x[2] === 5));
-    assert.equal(page.status, 'Done - W/R ms');
-    assert.equal(page.row1, '1024 OK 7/7');
-    assert.equal(page.row2, injectFailure ? '2048 W!300' : '2048 OK 7/7');
-    assert.equal(page.row3, '4096 OK 7/7');
-    assert.equal(page.row4, injectFailure ? '4097 M@4096' : '4097 OK 7/14');
-    page.next();
-    assert.equal(page.pageText, '2/2');
-    assert.equal(page.row1, '8192 OK 7/14');
-    assert.equal(page.row2, '16384 OK 7/28');
-    assert.equal(page.row3, 'L4097 FAIL 302');
-    assert.equal(page.row4, 'UTF8 OK split M');
+    if (page.onInit) page.onInit();
+    if (page.onShow) page.onShow();
+    assert.equal(callCount, before);
+    assert.equal(page.size, 128);
+    assert.equal(page.status, 'Ready - no writes');
   }
-  execute(true);
-  execute(false);
-  console.log('PASS: bounded size suite, position/length, Unicode aligned/split, injected write/read mismatch, cleanup and busy guard (mock API).');
+  function callback(method, fn) {
+    assert.equal(pending.method, method);
+    const options = pending.options;
+    pending = undefined;
+    const before = callCount;
+    inNative = true;
+    now += 7;
+    fn(options);
+    inNative = false;
+    assert.equal(callCount, before, 'Callback started I/O');
+    assert.equal(page.busy, false);
+    assert.equal(page.timeText, '7 ms');
+  }
+  function ignored() {
+    const before = callCount;
+    page.write();
+    page.read();
+    page.next();
+    page.remove();
+    assert.equal(callCount, before);
+  }
+  reset();
+  page.read();
+  page.next();
+  page.remove();
+  assert.equal(callCount, 0);
+  page.write();
+  ignored();
+  callback('write', op => op.fail('I/O', 300));
+  assert.equal(page.status, 'Write FAIL 300');
+  ignored();
+
+  reset();
+  page.write();
+  callback('write', op => op.success());
+  page.read();
+  callback('read', op => op.success({text: 'wrong'}));
+  assert.equal(page.status, 'Read MISMATCH');
+  ignored();
+
+  reset();
+  synchronous = true;
+  page.write();
+  assert.equal(page.status, 'Write OK');
+  page.read();
+  assert.equal(page.status, 'Read EXACT');
+  assert.equal(page.busy, false);
+  synchronous = false;
+
+  reset();
+  for (const size of [128, 256, 512, 1024]) {
+    assert.equal(page.size, size);
+    page.write();
+    assert.equal(page.status, 'Write pending');
+    ignored();
+    callback('write', op => {
+      assert.equal(op.append, false);
+      assert.equal(Buffer.byteLength(op.text), size);
+      assert.equal(op.text, '0123456789ABCDEF'.repeat(size / 16));
+      stored = op.text;
+      op.success();
+    });
+    assert.equal(page.status, 'Write OK');
+    page.next();
+    assert.equal(page.size, size);
+    page.read();
+    ignored();
+    callback('read', op => {
+      assert.equal(op.position, 0);
+      assert.equal(op.length, size + 1);
+      op.success({text: stored});
+    });
+    assert.equal(page.status, 'Read EXACT');
+    const before = callCount;
+    page.next();
+    assert.equal(callCount, before);
+    assert.equal(page.size, Math.min(size * 2, 1024));
+  }
+  page.remove();
+  callback('delete', op => op.success());
+  assert.equal(page.status, 'Delete OK');
+  ignored();
+  console.log('PASS: single explicit operation, synchronous/deferred callbacks, bounded payloads, size gate, error/mismatch halt, cleanup (mock API).');
 }
 
 if (process.argv[2] === '--source') {
@@ -144,7 +191,7 @@ if (process.argv[2] === '--source') {
     .replace('export default {', '({').replace(/};\s*$/, '})');
   const page = vm.runInContext(transformed, context, {filename: root + '.js', timeout: 1000});
   const hml = fs.readFileSync(root + '.hml', 'utf8');
-  for (const [method, label] of [['run','Run'],['next','Next']]) {
+  for (const [method, label] of [['write','Write'],['read','Read'],['next','Next size'],['remove','Delete']]) {
     assert(hml.includes('onclick="' + method + '">' + label + '</text>'), 'Missing HML action ' + method);
   }
   checkProbe(page);
@@ -180,10 +227,10 @@ function textValues(node) {
   return [typeof value === 'function' ? value() : value].concat((node.children || []).flatMap(textValues));
 }
 const labels = textValues(view);
-for (const label of ['P0 Size', 'Done - W/R ms', '8192 OK 7/14', '16384 OK 7/28', 'L4097 FAIL 302', 'UTF8 OK split M', '2/2', 'Run', 'Next']) {
+for (const label of ['P0 Safe', 'Delete OK', '1024 bytes', '7 ms', 'Write', 'Read', 'Next size', 'Delete']) {
   assert(labels.includes(label), 'Missing packed render value: ' + label);
 }
-console.log('PASS: packed size-probe render bindings and labels.');
+console.log('PASS: packed bounded-probe render bindings and labels.');
 
 if (process.argv[3]) {
   const baseline = readBin(process.argv[3]);
