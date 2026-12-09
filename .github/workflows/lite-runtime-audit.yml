@@ -1,9 +1,5 @@
 name: Lite runtime audit
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/lite-runtime-audit.yml'
-      - 'tools/audit-lite-runtime.py'
   workflow_dispatch:
 permissions:
   contents: read

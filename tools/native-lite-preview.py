@@ -138,7 +138,8 @@ def main():
     sim = pathlib.Path(sys.argv[1]).resolve(strict=True)
     root = pathlib.Path(sys.argv[2]).resolve()
     results = {}
-    for name, hap in zip(("old", "cjs", "meta"), sys.argv[3:], strict=True):
+    names = ("current",) if len(sys.argv) == 4 else ("old", "cjs", "meta")
+    for name, hap in zip(names, sys.argv[3:], strict=True):
         out = root / name
         out.mkdir(parents=True, exist_ok=True)
         try:
@@ -148,7 +149,10 @@ def main():
             results[name] = {"expected_screen": False, "error": repr(err)}
         print(name, json.dumps(results[name]), flush=True)
     (root / "results.json").write_text(json.dumps(results, indent=2))
-    if results["old"]["expected_screen"] or not all(results[n]["expected_screen"] for n in ("cjs", "meta")):
+    if names == ("current",):
+        if not results["current"]["expected_screen"]:
+            sys.exit("Current app did not render the expected screen")
+    elif results["old"]["expected_screen"] or not all(results[n]["expected_screen"] for n in ("cjs", "meta")):
         sys.exit("Native preview did not reproduce the expected negative/positive controls")
 
 

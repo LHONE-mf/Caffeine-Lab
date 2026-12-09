@@ -7,3 +7,5 @@ local.properties
 *.cer
 *.csr
 *.p7b
+
+/entry/src/main/js/MainAbility/common/caffeine.js

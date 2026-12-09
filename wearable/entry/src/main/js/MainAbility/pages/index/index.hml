@@ -1,1 +1,14 @@
-<div class="container"><text class="title">{{ title }}</text></div>
+<div class="container">
+  <text class="title">{{ title }}</text>
+  <text class="today">{{ todayText }}</text>
+  <text class="remaining">{{ remainingText }}</text>
+  <text class="caption">Remaining (estimate)</text>
+  <text class="threshold">{{ thresholdText }}</text>
+  <div class="buttons">
+    <text class="dose" onclick="add60">+60</text>
+    <text class="dose" onclick="add100">+100</text>
+    <text class="dose" onclick="add150">+150</text>
+  </div>
+  <text class="undo" onclick="undo">Undo last</text>
+  <text class="session">{{ sessionText }}</text>
+</div>

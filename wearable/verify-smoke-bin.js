@@ -73,6 +73,7 @@ function evaluate(path) {
   assert(model instanceof ViewModel, path + ' did not return a ViewModel');
   return model;
 }
+vm.runInContext('Date.now = function () { return 1765368000000; };', context);
 const app = evaluate(root + 'app.js');
 assert.equal(typeof app.onCreate, 'function');
 assert.equal(typeof app.onDestroy, 'function');
@@ -80,12 +81,32 @@ const page = evaluate(root + route.pages[0] + '.js');
 assert.equal(typeof page.render, 'function');
 assert(page.styleSheet && page.data, 'Missing page styles or data');
 Object.assign(page, page.data);
-const view = page.render(page);
-assert.equal(view.tag, 'div');
-assert.equal(view.children[0].tag, 'text');
-assert.equal(view.children[0].props.attrs.value(), page.title);
-assert.equal(typeof page.title, 'string');
-console.log('PASS: packed app and initial page return ViewModel; smoke render resolves text.');
+function checkText(expectedToday, expectedRemaining) {
+  const view = page.render(page);
+  assert.equal(view.tag, 'div');
+  assert.equal(view.children[0].props.attrs.value(), 'CaffeineLab');
+  assert.equal(view.children[1].props.attrs.value(), expectedToday);
+  assert.equal(view.children[2].props.attrs.value(), expectedRemaining);
+}
+page.onInit();
+checkText('Today: 0 mg', '0 mg');
+page.add60();
+checkText('Today: 60 mg', '60 mg');
+page.add100();
+page.add150();
+checkText('Today: 310 mg', '310 mg');
+assert.equal(page.thresholdText, '25 mg in 18h 10m');
+page.undo();
+checkText('Today: 160 mg', '160 mg');
+vm.runInContext('Date.now = function () { return 1765386000000; };', context);
+page.onShow();
+checkText('Today: 160 mg', '80 mg');
+page.undo();
+page.undo();
+page.undo();
+checkText('Today: 0 mg', '0 mg');
+assert.equal(page.thresholdText, 'Below 25 mg');
+console.log('PASS: packed page add, undo, decay and render bindings.');
 
 if (process.argv[3]) {
   const baseline = readBin(process.argv[3]);

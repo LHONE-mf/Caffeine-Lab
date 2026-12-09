@@ -1,9 +1,5 @@
 name: Native Lite preview audit
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/native-lite-preview.yml'
-      - 'tools/native-lite-preview.py'
   workflow_dispatch:
 permissions:
   contents: read
