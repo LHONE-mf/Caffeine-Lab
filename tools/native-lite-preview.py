@@ -1,0 +1,156 @@
+"""Capture native SDK simulator frames from existing, unmodified BIN payloads.
+
+Protocol: https://github.com/ohosvscode/previewer-frontend/blob/main/docs/protocol.md
+This drives ACE Lite, not a mock. It doesn't test the on-watch installer or firmware.
+"""
+import io
+import json
+import pathlib
+import socket
+import struct
+import subprocess
+import sys
+import threading
+import time
+import uuid
+import zipfile
+
+from PIL import Image
+from websockets.sync.client import connect
+
+
+def unpack(hap, target):
+    with zipfile.ZipFile(hap) as archive:
+        names = archive.namelist()
+        if len(names) != 1 or not names[0].endswith(".bin"):
+            raise ValueError("Expected one unsigned BIN")
+        stream = io.BytesIO(archive.read(names[0]))
+
+    def take(size):
+        if size > len(stream.getbuffer()) - stream.tell():
+            raise ValueError("Truncated BIN")
+        return stream.read(size)
+
+    def string():
+        return take(struct.unpack(">I", take(4))[0]).decode()
+
+    if take(1) != b"\xbe":
+        raise ValueError("Invalid magic")
+    bundle = string()
+    seen = set()
+    while stream.tell() < len(stream.getbuffer()):
+        name, directory = string(), string()
+        path = pathlib.PurePosixPath(directory.lstrip("/")) / name
+        if path.is_absolute() or ".." in path.parts or path in seen:
+            raise ValueError("Unsafe or duplicate path")
+        seen.add(path)
+        dest = target / path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(take(struct.unpack(">Q", take(8))[0]))
+    config = json.loads((target / "config.json").read_text())
+    if config["app"]["bundleName"] != bundle:
+        raise ValueError("Bundle mismatch")
+    mod = config["module"]
+    ability = next(a for a in mod["abilities"] if a["name"] == mod["mainAbility"])
+    route = next(r for r in mod["js"] if r["name"] == ability["name"])
+    app = target / "assets/js" / ability["srcPath"]
+    return app, bundle, route["pages"][0]
+
+
+def drain(listener, filename):
+    listener.settimeout(8)
+    try:
+        conn, _ = listener.accept()
+        with conn, filename.open("wb") as log:
+            while data := conn.recv(4096):
+                log.write(data)
+                log.flush()
+    except OSError:
+        pass
+
+
+def score_frame(frame, dest):
+    if not isinstance(frame, bytes) or len(frame) < 43:
+        raise ValueError("Invalid frame")
+    magic, ow, oh, w, h, version = struct.unpack_from(">IiiiiH", frame)
+    if (magic, ow, oh, w, h, version) != (0x12345678, 466, 466, 466, 466, 2):
+        raise ValueError("Unexpected frame header")
+    payload = frame[40:]
+    img = Image.open(io.BytesIO(payload)).convert("RGB")
+    if img.size != (466, 466):
+        raise ValueError("Unexpected JPEG dimensions")
+    dest.write_bytes(payload)
+    pixels = list(img.crop((83, 83, 383, 383)).getdata())
+    green = sum(1 for r, g, b in pixels if g > r + 25 and g > b + 15 and 40 < g < 140)
+    white = sum(1 for r, g, b in pixels if min(r, g, b) > 200)
+    return {"green_pixels": green, "white_pixels": white,
+            "expected_screen": green > 15000 and white > 50}
+
+
+def capture(sim, app, bundle, route, out):
+    sid = uuid.uuid4().hex
+    base = "lite" + sid[:16]
+    pipe = pathlib.Path("/tmp") / (base + "_commandPipe")
+    with socket.socket() as reserve:
+        reserve.bind(("127.0.0.1", 0))
+        port = reserve.getsockname()[1]
+    result = {"expected_screen": False, "frames": [], "errors": []}
+    with socket.socket(socket.AF_UNIX) as listener:
+        listener.bind(str(pipe))
+        listener.listen(1)
+        thread = threading.Thread(target=drain, args=(listener, out / "commands.log"), daemon=True)
+        thread.start()
+        try:
+            with (out / "simulator.log").open("wb") as log:
+                args = [str(sim), "-device", "liteWearable", "-shape", "circle",
+                        "-or", "466", "466", "-cr", "466", "466", "-j", str(app),
+                        "-n", bundle, "-url", route, "-s", base,
+                        "-lws", str(port), "-sid", sid]
+                with subprocess.Popen(args, cwd=sim.parent, stdout=log, stderr=subprocess.STDOUT) as proc:
+                    try:
+                        deadline = time.monotonic() + 20
+                        while time.monotonic() < deadline and proc.poll() is None:
+                            try:
+                                with connect(f"ws://127.0.0.1:{port}/{sid}", open_timeout=2, close_timeout=1) as ws:
+                                    frame = ws.recv(timeout=3)
+                                    stats = score_frame(frame, out / f"frame-{len(result['frames'])}.jpg")
+                                    result["frames"].append(stats)
+                                    if stats["expected_screen"]:
+                                        result["expected_screen"] = True
+                                        break
+                            except (OSError, TimeoutError, ValueError) as err:
+                                result["errors"].append(str(err))
+                            except Exception as err:
+                                result["errors"].append(f"{type(err).__name__}: {err}")
+                            time.sleep(0.25)
+                        result["exit_before_cleanup"] = proc.poll()
+                    finally:
+                        if proc.poll() is None:
+                            proc.kill()
+                        proc.wait(timeout=5)
+        finally:
+            pipe.unlink(missing_ok=True)
+            thread.join(timeout=1)
+    return result
+
+
+def main():
+    sim = pathlib.Path(sys.argv[1]).resolve(strict=True)
+    root = pathlib.Path(sys.argv[2]).resolve()
+    results = {}
+    for name, hap in zip(("old", "cjs", "meta"), sys.argv[3:], strict=True):
+        out = root / name
+        out.mkdir(parents=True, exist_ok=True)
+        try:
+            app, bundle, route = unpack(hap, out / "payload")
+            results[name] = capture(sim, app, bundle, route, out)
+        except Exception as err:
+            results[name] = {"expected_screen": False, "error": repr(err)}
+        print(name, json.dumps(results[name]), flush=True)
+    (root / "results.json").write_text(json.dumps(results, indent=2))
+    if results["old"]["expected_screen"] or not all(results[n]["expected_screen"] for n in ("cjs", "meta")):
+        sys.exit("Native preview did not reproduce the expected negative/positive controls")
+
+
+if __name__ == "__main__":
+    main()
