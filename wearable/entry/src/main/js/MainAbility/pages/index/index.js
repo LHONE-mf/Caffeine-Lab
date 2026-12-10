@@ -1,25 +1,20 @@
 import file from '@system.file';
 
-var original = 'internal://app/p0_utf8.json';
-var moved = 'internal://app/p0_utf8_moved.json';
-var copy = 'internal://app/p0_utf8_copy.json';
-var tail = 'я茶Z"}';
+var a = 'internal://app/p0_recovery_a.json';
+var b = 'internal://app/p0_recovery_b.json';
+var oldText = '{"version":1,"dose":80,"name":"чай"}';
+var newText = '{"version":2,"dose":120,"name":"咖啡"}';
+var partial = '{"version":2,"dose":120';
 var timerId = null;
 var generation = 0;
 
-function firstPart() {
-  var ascii = '0123456789ABCDEF';
-  while (ascii.length < 4096) ascii += ascii;
-  return '{"s":"' + ascii.slice(0, 4089);
-}
-
 export default {
   data: {
-    title: 'P0 Queue 4',
-    status: 'Ready - read only',
-    detail: 'Check copy',
+    title: 'P0 Recovery',
+    status: 'Ready - no writes',
+    detail: 'Old A or Recover',
     timeText: '-- ms',
-    phase: 'get',
+    phase: 'ready',
     busy: false
   },
   onHide() { this.cancel(); },
@@ -32,115 +27,106 @@ export default {
       this.busy = false;
       this.phase = 'stopped';
       this.status = 'Cancelled';
-      this.detail = 'Reopen to retry';
+      this.detail = 'Reopen to recover';
     }
   },
-  check() {
-    if (this.busy) return;
-    var phase = this.phase;
-    if (phase !== 'get' && phase !== 'first' && phase !== 'tail') return;
+  old() {
+    if (!this.busy && this.phase === 'ready') this.write(a, oldText, 'Old A', 'oldWritten', 'Partial B next');
+  },
+  partial() {
+    if (!this.busy && this.phase === 'oldWritten') this.write(b, partial, 'Partial B', 'partialWritten', 'Reopen - Recover');
+  },
+  commit() {
+    if (!this.busy && this.phase === 'oldRecovered') this.write(b, newText, 'New B', 'newWritten', 'Reopen - Recover');
+  },
+  write(uri, text, label, phase, detail) {
     var page = this;
     var token = ++generation;
     var start = Date.now();
     this.busy = true;
-    this.status = 'Copy ' + phase + ' pending';
-    this.timeText = '-- ms';
-    function finish(status, next, detail) {
-      if (token !== generation || !page.busy) return;
-      page.status = status;
-      page.phase = next;
-      page.detail = detail;
-      page.timeText = (Date.now() - start) + ' ms';
-      page.busy = false;
-    }
-    try {
-      if (phase === 'get') {
-        file.get({
-          uri: copy,
-          recursive: false,
-          success: function (data) {
-            if (data && data.type === 'file' && data.length === 4103) finish('Copy EXISTS', 'first', '4103 B - Check again');
-            else finish('Copy META MISMATCH', 'stopped', 'STOP - report');
-          },
-          fail: function (message, code) {
-            if (code === 301) finish('Copy ABSENT 301', 'auto', 'Auto 4 next');
-            else finish('Get FAIL ' + code, 'stopped', 'STOP - report');
-          }
-        });
-      } else {
-        file.readText({
-          uri: copy,
-          position: phase === 'first' ? 0 : 4095,
-          length: phase === 'first' ? 4095 : 8,
-          success: function (data) {
-            if (token !== generation || !page.busy) return;
-            if (!data || data.text !== (phase === 'first' ? firstPart() : tail)) {
-              finish('Copy MISMATCH', 'stopped', 'STOP - report');
-            } else if (phase === 'first') finish('Copy FIRST EXACT', 'tail', 'Check again');
-            else finish('Copy BOTH EXACT', 'auto', 'Auto 4 next');
-          },
-          fail: function (message, code) { finish('Copy FAIL ' + code, 'stopped', 'STOP - report'); }
-        });
-      }
-    } catch (error) { finish('Check THROW', 'stopped', 'STOP - report'); }
-  },
-  auto() {
-    if (this.busy || this.phase !== 'auto') return;
-    var page = this;
-    var token = ++generation;
-    var start = Date.now();
-    this.busy = true;
+    this.status = label + ' pending';
     this.timeText = '-- ms';
     function finish(status, passed) {
       if (token !== generation || !page.busy) return;
       page.status = status;
-      page.detail = passed ? '4/4 exact - 8206 B' : 'STOP - report';
+      page.detail = passed ? detail : 'STOP - report';
+      page.phase = passed ? phase : 'stopped';
       page.timeText = (Date.now() - start) + ' ms';
-      page.phase = passed ? 'done' : 'stopped';
       page.busy = false;
     }
-    function read(index) {
+    try {
+      file.writeText({
+        uri: uri,
+        text: text,
+        append: false,
+        success: function () { finish(label + ' OK', true); },
+        fail: function (message, code) { finish(label + ' FAIL ' + code, false); }
+      });
+    } catch (error) { finish(label + ' THROW', false); }
+  },
+  recover() {
+    if (this.busy || this.phase === 'stopped') return;
+    var page = this;
+    var token = ++generation;
+    var start = Date.now();
+    this.busy = true;
+    this.status = 'Read A pending';
+    this.detail = 'Two-slot check';
+    this.timeText = '-- ms';
+    function finish(status, phase, detail) {
+      if (token !== generation || !page.busy) return;
+      page.status = status;
+      page.detail = detail;
+      page.phase = phase;
+      page.timeText = (Date.now() - start) + ' ms';
+      page.busy = false;
+    }
+    function read(isA) {
       if (token !== generation || !page.busy) return;
       var completed = false;
-      var first = index % 2 === 0;
-      page.status = 'Read ' + (index + 1) + '/4 pending';
-      page.detail = index < 2 ? 'Original' : 'Moved';
+      var label = isA ? 'A' : 'B';
       try {
         file.readText({
-          uri: index < 2 ? original : moved,
-          position: first ? 0 : 4095,
-          length: first ? 4095 : 8,
+          uri: isA ? a : b,
+          position: 0,
+          length: 128,
           success: function (data) {
             if (completed || token !== generation || !page.busy) return;
             completed = true;
-            if (!data || data.text !== (first ? firstPart() : tail)) {
-              finish('Read ' + (index + 1) + ' MISMATCH', false);
-              return;
+            var text = data && data.text;
+            if (isA) {
+              if (text !== oldText) {
+                finish('A MISMATCH', 'stopped', 'STOP - report');
+                return;
+              }
+              page.status = 'A EXACT';
+              page.detail = 'Waiting 100 ms';
+              try {
+                timerId = setTimeout(function () {
+                  if (token !== generation) return;
+                  timerId = null;
+                  page.status = 'Read B pending';
+                  read(false);
+                }, 100);
+              } catch (error) { finish('Timer THROW', 'stopped', 'STOP - report'); }
+            } else if (text === partial) {
+              finish('Recover A1', 'oldRecovered', 'A exact / B partial');
+            } else if (text === newText) {
+              finish('Recover B2', 'done', 'A exact / B exact');
+            } else {
+              finish('B MISMATCH', 'stopped', 'STOP - report');
             }
-            if (index === 3) {
-              finish('Auto 4 OK', true);
-              return;
-            }
-            page.status = 'Read ' + (index + 1) + '/4 OK';
-            page.detail = 'Waiting 100 ms';
-            try {
-              timerId = setTimeout(function () {
-                if (token !== generation) return;
-                timerId = null;
-                read(index + 1);
-              }, 100);
-            } catch (error) { finish('Timer THROW', false); }
           },
           fail: function (message, code) {
             if (completed) return;
             completed = true;
-            finish('Read ' + (index + 1) + ' FAIL ' + code, false);
+            finish(label + ' FAIL ' + code, 'stopped', 'STOP - report');
           }
         });
       } catch (error) {
-        if (!completed) finish('Read ' + (index + 1) + ' THROW', false);
+        if (!completed) finish(label + ' THROW', 'stopped', 'STOP - report');
       }
     }
-    read(0);
+    read(true);
   }
 };

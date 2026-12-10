@@ -47,11 +47,13 @@ if (process.argv[2] === '--normalize-config') {
   process.exit(0);
 }
 
-// The filesystem and timer mocks are deterministic, not hardware evidence.
-const originalUri = 'internal://app/p0_utf8.json';
-const movedUri = 'internal://app/p0_utf8_moved.json';
-const copyUri = 'internal://app/p0_utf8_copy.json';
-const bytes = Buffer.from('{"s":"' + '0123456789ABCDEF'.repeat(256).slice(0,4089) + 'я茶Z"}');
+// Exact synthetic fixtures model a deliberately partial replacement, not a power-loss event.
+const a = 'internal://app/p0_recovery_a.json';
+const b = 'internal://app/p0_recovery_b.json';
+const oldText = '{"version":1,"dose":80,"name":"чай"}';
+const newText = '{"version":2,"dose":120,"name":"咖啡"}';
+const partial = '{"version":2,"dose":120';
+const disk = new Map();
 let now = 1000;
 let pending;
 let timer;
@@ -59,21 +61,23 @@ let nextId = 0;
 let calls = 0;
 let inside = false;
 let synchronous = false;
-let copyExists = true;
 function respond(method,op) {
-  if(op.uri===copyUri && !copyExists) {
-    op.fail('not found',301);
-    return;
-  }
-  if(method==='get') op.success({length:bytes.length,type:'file'});
-  else op.success({text:bytes.subarray(op.position,op.position+op.length).toString('utf8')});
+  if(method==='write') {
+    disk.set(op.uri,op.text);
+    op.success();
+  } else if(!disk.has(op.uri)) op.fail('not found',301);
+  else op.success({text:disk.get(op.uri)});
 }
 function enqueue(method,op) {
   assert(!inside && !pending,'Nested or parallel native call');
-  assert([originalUri,movedUri,copyUri].includes(op.uri));
+  assert([a,b].includes(op.uri));
   if(method==='read') {
-    assert(op.length<=4096 && op.position+op.length<=bytes.length);
-    assert(op.position===0 ? op.length===4095 : op.position===4095 && op.length===8);
+    assert.equal(op.position,0);
+    assert.equal(op.length,128);
+  } else {
+    assert.equal(op.append,false);
+    assert(Buffer.byteLength(op.text)<=128);
+    assert(op.uri===a ? op.text===oldText : [partial,newText].includes(op.text));
   }
   calls++;
   if(synchronous) {
@@ -89,7 +93,7 @@ const context=vm.createContext({
   _c:(tag,props,children)=>({tag,props,children}),
   requireNative:name=>{
     assert.equal(name,'system.file');
-    return {get:op=>enqueue('get',op),readText:op=>enqueue('read',op)};
+    return {writeText:op=>enqueue('write',op),readText:op=>enqueue('read',op)};
   },
   Date:{now:()=>now},
   setTimeout:(fn,delay)=>{
@@ -101,30 +105,29 @@ const context=vm.createContext({
   clearTimeout:id=>{if(timer && timer.id===id) timer=undefined;}
 });
 function checkProbe(page) {
-  assert.equal(bytes.length,4103);
-  function reset() {
+  assert.equal(JSON.parse(oldText).version,1);
+  assert.equal(JSON.parse(newText).version,2);
+  assert.throws(()=>JSON.parse(partial));
+  function reopen() {
     assert(!pending && !timer);
     Object.assign(page,page.data);
-    copyExists=true;
     const before=calls;
     if(page.onInit) page.onInit();
     if(page.onShow) page.onShow();
-    assert.equal(calls,before);
-    assert.equal(page.status,'Ready - read only');
+    assert.equal(calls,before,'No startup I/O');
+    assert.equal(page.status,'Ready - no writes');
   }
   function ignored() {
     const before=calls;
-    page.check();page.auto();
+    page.old();page.partial();page.commit();page.recover();
     assert.equal(calls,before);
   }
-  function callback(method,uri,position,fn) {
+  function callback(method,uri,fn) {
     assert(pending,'Missing native call');
     assert.equal(pending.method,method);
     const op=pending.op;
     pending=undefined;
     assert.equal(op.uri,uri);
-    if(method==='get') assert.equal(op.recursive,false);
-    else assert.equal(op.position,position);
     const before=calls;
     inside=true;
     now+=7;
@@ -140,84 +143,76 @@ function checkProbe(page) {
     now+=100;
     fn();
   }
-  function checkCopy() {
-    page.check();ignored();
-    callback('get',copyUri);
-    assert.equal(page.status,'Copy EXISTS');
-    page.check();ignored();
-    callback('read',copyUri,0);
-    assert.equal(page.status,'Copy FIRST EXACT');
-    page.check();ignored();
-    callback('read',copyUri,4095);
-    assert.equal(page.status,'Copy BOTH EXACT');
+  function recover() {
+    page.recover();ignored();
+    callback('read',a);
+    assert.equal(page.status,'A EXACT');
+    ignored();fire();
+    callback('read',b);
+    assert.equal(page.timeText,'114 ms');
   }
-  reset();
-  page.auto();
-  assert.equal(calls,0);
-  page.check();
-  callback('get',copyUri,undefined,op=>op.success({length:4102,type:'file'}));
-  assert.equal(page.status,'Copy META MISMATCH');
+  disk.clear();reopen();
+  page.partial();page.commit();
+  assert.equal(pending,undefined);
+  page.recover();
+  callback('read',a);
+  assert.equal(page.status,'A FAIL 301');
   ignored();
-  reset();
-  page.check();
-  callback('get',copyUri,undefined,op=>op.fail('IO',300));
-  assert.equal(page.status,'Get FAIL 300');
+  reopen();
+  page.old();ignored();
+  callback('write',a);
+  assert.equal(page.status,'Old A OK');
+  page.partial();ignored();
+  callback('write',b);
+  assert.equal(page.status,'Partial B OK');
+  assert.equal(disk.get(a),oldText);
+  page.onHide();reopen();
+  recover();
+  assert.equal(page.status,'Recover A1');
+  page.commit();ignored();
+  callback('write',b,op=>op.fail('IO',300));
+  assert.equal(page.status,'New B FAIL 300');
+  assert.equal(disk.get(a),oldText);
   ignored();
-  reset();
-  copyExists=false;
-  page.check();
-  callback('get',copyUri);
-  assert.equal(page.status,'Copy ABSENT 301');
-  page.auto();
-  callback('read',originalUri,0,op=>op.fail('IO',300));
-  assert.equal(page.status,'Read 1 FAIL 300');
-  ignored();
-  reset();checkCopy();
-  page.auto();
-  callback('read',originalUri,0);
+  reopen();recover();
+  assert.equal(page.status,'Recover A1');
+  page.commit();
+  callback('write',b);
+  assert.equal(page.status,'New B OK');
+  page.onDestroy();reopen();recover();
+  assert.equal(page.status,'Recover B2');
+  assert.equal(disk.get(a),oldText);
+  assert.equal(disk.get(b),newText);
+  reopen();
+  page.recover();
+  callback('read',a);
   const stale=timer.fn;
   page.onHide();
-  assert.equal(timer,undefined);
   const before=calls;
   stale();
   assert.equal(calls,before);
   assert.equal(page.status,'Cancelled');
   ignored();
-  reset();checkCopy();
-  page.auto();
-  const previous=callback('read',originalUri,0);
-  previous.success({text:'bad'});
-  assert.equal(page.status,'Read 1/4 OK');
-  assert.equal(pending,undefined);
-  fire();
-  callback('read',originalUri,4095);
-  fire();
-  callback('read',movedUri,0);
-  fire();
-  callback('read',movedUri,4095,op=>op.success({text:'bad'}));
-  assert.equal(page.status,'Read 4 MISMATCH');
+  reopen();
+  disk.set(b,'invalid');
+  page.recover();
+  callback('read',a);
+  fire();callback('read',b);
+  assert.equal(page.status,'B MISMATCH');
   ignored();
-  reset();checkCopy();
-  page.auto();
-  for(let i=0;i<4;i++) {
-    callback('read',i<2?originalUri:movedUri,i%2===0?0:4095);
-    if(i<3) {ignored();fire();}
-  }
-  assert.equal(page.status,'Auto 4 OK');
-  assert.equal(page.timeText,'328 ms');
-  assert.equal(page.detail,'4/4 exact - 8206 B');
-  ignored();
-  reset();
+  disk.clear();reopen();
   synchronous=true;
-  page.check();page.check();page.check();
-  assert.equal(page.status,'Copy BOTH EXACT');
-  page.auto();
-  fire();fire();fire();
-  assert.equal(page.status,'Auto 4 OK');
-  assert.equal(page.timeText,'328 ms');
+  page.old();page.partial();
+  assert.equal(page.status,'Partial B OK');
+  page.recover();fire();
+  assert.equal(page.status,'Recover A1');
+  page.commit();
+  page.recover();fire();
+  assert.equal(page.status,'Recover B2');
+  assert.equal(page.detail,'A exact / B exact');
+  assert.equal(page.timeText,'114 ms');
   synchronous=false;
-  ignored();
-  console.log('PASS: independent copy get/read, absent case, four bounded read-only calls, byte ranges, cancellation and no native reentry (mock API).');
+  console.log('PASS: exact two-slot fixtures, incomplete/new recovery, lifecycle, no startup I/O, failure and single-flight gates (mock API).');
 }
 
 if (process.argv[2] === '--source') {
@@ -228,7 +223,7 @@ if (process.argv[2] === '--source') {
     .replace('export default {','({').replace(/};\s*$/,'})');
   const page=vm.runInContext(transformed,context,{filename:root+'.js',timeout:1000});
   const hml=fs.readFileSync(root+'.hml','utf8');
-  for(const [method,label] of [['check','Check'],['auto','Auto 4']]) {
+  for(const [method,label] of [['old','Old A'],['partial','Partial B'],['recover','Recover'],['commit','New B']]) {
     assert(hml.includes('onclick="'+method+'">'+label+'</text>'));
   }
   checkProbe(page);
@@ -266,10 +261,10 @@ function textValues(node) {
   return [typeof value === 'function' ? value() : value].concat((node.children || []).flatMap(textValues));
 }
 const labels = textValues(view);
-for (const label of ['P0 Queue 4', 'Auto 4 OK', '4/4 exact - 8206 B', '328 ms', 'Check', 'Auto 4']) {
+for (const label of ['P0 Recovery', 'Recover B2', 'A exact / B exact', '114 ms', 'Old A', 'Partial B', 'Recover', 'New B']) {
   assert(labels.includes(label), 'Missing packed render value: ' + label);
 }
-console.log('PASS: packed four-read queue probe render bindings and labels.');
+console.log('PASS: packed two-slot recovery probe render bindings and labels.');
 
 if (process.argv[3]) {
   const baseline = readBin(process.argv[3]);
