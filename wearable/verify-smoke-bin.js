@@ -47,185 +47,63 @@ if (process.argv[2] === '--normalize-config') {
   process.exit(0);
 }
 
-// Exact synthetic fixtures model a deliberately partial replacement, not a power-loss event.
-const a = 'internal://app/p0_recovery_a.json';
-const b = 'internal://app/p0_recovery_b.json';
-const oldText = '{"version":1,"dose":80,"name":"чай"}';
-const newText = '{"version":2,"dose":120,"name":"咖啡"}';
-const partial = '{"version":2,"dose":120';
-const disk = new Map();
-let now = 1000;
-let pending;
-let timer;
-let nextId = 0;
-let calls = 0;
-let inside = false;
-let synchronous = false;
-function respond(method,op) {
-  if(method==='write') {
-    disk.set(op.uri,op.text);
-    op.success();
-  } else if(!disk.has(op.uri)) op.fail('not found',301);
-  else op.success({text:disk.get(op.uri)});
-}
-function enqueue(method,op) {
-  assert(!inside && !pending,'Nested or parallel native call');
-  assert([a,b].includes(op.uri));
-  if(method==='read') {
-    assert.equal(op.position,0);
-    assert.equal(op.length,128);
-  } else {
-    assert.equal(op.append,false);
-    assert(Buffer.byteLength(op.text)<=128);
-    assert(op.uri===a ? op.text===oldText : [partial,newText].includes(op.text));
-  }
-  calls++;
-  if(synchronous) {
-    inside=true;
-    now+=7;
-    respond(method,op);
-    inside=false;
-  } else pending={method,op};
-}
+// Source and packed checks verify data and bindings, not the native chart renderer.
 function ViewModel(options) { Object.assign(this,options); }
 const context=vm.createContext({
   ViewModel,
-  _c:(tag,props,children)=>({tag,props,children}),
-  requireNative:name=>{
-    assert.equal(name,'system.file');
-    return {writeText:op=>enqueue('write',op),readText:op=>enqueue('read',op)};
-  },
-  Date:{now:()=>now},
-  setTimeout:(fn,delay)=>{
-    assert(!timer);
-    assert.equal(delay,100);
-    timer={fn,id:++nextId};
-    return timer.id;
-  },
-  clearTimeout:id=>{if(timer && timer.id===id) timer=undefined;}
+  _c:(tag,props,children)=>({tag,props,children})
 });
 function checkProbe(page) {
-  assert.equal(JSON.parse(oldText).version,1);
-  assert.equal(JSON.parse(newText).version,2);
-  assert.throws(()=>JSON.parse(partial));
-  function reopen() {
-    assert(!pending && !timer);
-    Object.assign(page,page.data);
-    const before=calls;
-    if(page.onInit) page.onInit();
-    if(page.onShow) page.onShow();
-    assert.equal(calls,before,'No startup I/O');
-    assert.equal(page.status,'Ready - no writes');
+  Object.assign(page,page.data);
+  assert.equal(page.title,'P0 Chart');
+  assert.equal(page.status,'2 lines - tap chart');
+  assert.equal(page.lineOps.xAxis.max,16);
+  assert.equal(page.lineOps.yAxis.max,160);
+  assert.equal(page.lineOps.series.lineStyle.smooth,false);
+  function checkSeries(count) {
+    assert.equal(page.lineData.length,count);
+    for(const series of page.lineData) {
+      assert.equal(series.data.length,17);
+      assert.equal(series.gradient,false);
+      assert(series.data.every(value=>Number.isInteger(value)&&value>=0&&value<=160));
+    }
+    assert.equal(page.lineData[0].data[8],131);
+    assert.equal(page.lineData[1].data[8],45);
+    if(count===4) {
+      for(let i=0;i<17;i++) {
+        assert(page.lineData[3].data[i]<=page.lineData[0].data[i]);
+        assert(page.lineData[2].data[i]>=page.lineData[0].data[i]);
+      }
+    }
   }
-  function ignored() {
-    const before=calls;
-    page.old();page.partial();page.commit();page.recover();
-    assert.equal(calls,before);
+  checkSeries(2);
+  page.tap();
+  assert.equal(page.status,'Chart tap 1');
+  for(let i=0;i<3;i++) {
+    page.range();
+    assert.equal(page.showRange,true);
+    assert.equal(page.status,'4 lines - tap chart');
+    checkSeries(4);
+    page.range();
+    assert.equal(page.showRange,false);
+    checkSeries(2);
   }
-  function callback(method,uri,fn) {
-    assert(pending,'Missing native call');
-    assert.equal(pending.method,method);
-    const op=pending.op;
-    pending=undefined;
-    assert.equal(op.uri,uri);
-    const before=calls;
-    inside=true;
-    now+=7;
-    if(fn) fn(op); else respond(method,op);
-    inside=false;
-    assert.equal(calls,before,'Callback started native I/O');
-    return op;
-  }
-  function fire() {
-    assert(!inside && timer);
-    const fn=timer.fn;
-    timer=undefined;
-    now+=100;
-    fn();
-  }
-  function recover() {
-    page.recover();ignored();
-    callback('read',a);
-    assert.equal(page.status,'A EXACT');
-    ignored();fire();
-    callback('read',b);
-    assert.equal(page.timeText,'114 ms');
-  }
-  disk.clear();reopen();
-  page.partial();page.commit();
-  assert.equal(pending,undefined);
-  page.recover();
-  callback('read',a);
-  assert.equal(page.status,'A FAIL 301');
-  ignored();
-  reopen();
-  page.old();ignored();
-  callback('write',a);
-  assert.equal(page.status,'Old A OK');
-  page.partial();ignored();
-  callback('write',b);
-  assert.equal(page.status,'Partial B OK');
-  assert.equal(disk.get(a),oldText);
-  page.onHide();reopen();
-  recover();
-  assert.equal(page.status,'Recover A1');
-  page.commit();ignored();
-  callback('write',b,op=>op.fail('IO',300));
-  assert.equal(page.status,'New B FAIL 300');
-  assert.equal(disk.get(a),oldText);
-  ignored();
-  reopen();recover();
-  assert.equal(page.status,'Recover A1');
-  page.commit();
-  callback('write',b);
-  assert.equal(page.status,'New B OK');
-  page.onDestroy();reopen();recover();
-  assert.equal(page.status,'Recover B2');
-  assert.equal(disk.get(a),oldText);
-  assert.equal(disk.get(b),newText);
-  reopen();
-  page.recover();
-  callback('read',a);
-  const stale=timer.fn;
-  page.onHide();
-  const before=calls;
-  stale();
-  assert.equal(calls,before);
-  assert.equal(page.status,'Cancelled');
-  ignored();
-  reopen();
-  disk.set(b,'invalid');
-  page.recover();
-  callback('read',a);
-  fire();callback('read',b);
-  assert.equal(page.status,'B MISMATCH');
-  ignored();
-  disk.clear();reopen();
-  synchronous=true;
-  page.old();page.partial();
-  assert.equal(page.status,'Partial B OK');
-  page.recover();fire();
-  assert.equal(page.status,'Recover A1');
-  page.commit();
-  page.recover();fire();
-  assert.equal(page.status,'Recover B2');
-  assert.equal(page.detail,'A exact / B exact');
-  assert.equal(page.timeText,'114 ms');
-  synchronous=false;
-  console.log('PASS: exact two-slot fixtures, incomplete/new recovery, lifecycle, no startup I/O, failure and single-flight gates (mock API).');
+  page.range();
+  page.tap();
+  assert.equal(page.taps,2);
+  assert.equal(page.status,'Chart tap 2');
+  checkSeries(4);
+  console.log('PASS: bounded synthetic datasets, two/four series, range toggle and click handler.');
 }
-
-if (process.argv[2] === '--source') {
+if(process.argv[2]==='--source') {
   const root=__dirname+'/entry/src/main/js/MainAbility/pages/index/index';
   const source=fs.readFileSync(root+'.js','utf8');
-  assert(source.includes("import file from '@system.file';"));
-  const transformed=source.replace("import file from '@system.file';","var file = requireNative('system.file');")
-    .replace('export default {','({').replace(/};\s*$/,'})');
+  assert(!source.includes('import '),'Chart probe must not use a native storage module');
+  const transformed=source.replace('export default {','({').replace(/};\s*$/,'})');
   const page=vm.runInContext(transformed,context,{filename:root+'.js',timeout:1000});
   const hml=fs.readFileSync(root+'.hml','utf8');
-  for(const [method,label] of [['old','Old A'],['partial','Partial B'],['recover','Recover'],['commit','New B']]) {
-    assert(hml.includes('onclick="'+method+'">'+label+'</text>'));
-  }
+  assert(hml.includes('type="line" options="{{ lineOps }}" datasets="{{ lineData }}" onclick="tap"'));
+  assert(hml.includes('onclick="range">Range</text>'));
   checkProbe(page);
   process.exit(0);
 }
@@ -261,10 +139,14 @@ function textValues(node) {
   return [typeof value === 'function' ? value() : value].concat((node.children || []).flatMap(textValues));
 }
 const labels = textValues(view);
-for (const label of ['P0 Recovery', 'Recover B2', 'A exact / B exact', '114 ms', 'Old A', 'Partial B', 'Recover', 'New B']) {
+for (const label of ['P0 Chart', 'Chart tap 2', 'R bounds added', 'Past | Now | Future', 'Range']) {
   assert(labels.includes(label), 'Missing packed render value: ' + label);
 }
-console.log('PASS: packed two-slot recovery probe render bindings and labels.');
+function hasChart(node) {
+  return node.tag === 'chart' || (node.children || []).some(hasChart);
+}
+assert(hasChart(view),'Missing compiled chart component');
+console.log('PASS: packed chart component, render bindings and labels.');
 
 if (process.argv[3]) {
   const baseline = readBin(process.argv[3]);

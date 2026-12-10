@@ -1,14 +1,10 @@
 <div class="container">
   <text class="title">{{ title }}</text>
   <text class="status">{{ status }}</text>
+  <chart class="plot" type="line" options="{{ lineOps }}" datasets="{{ lineData }}" onclick="tap"></chart>
+  <text class="detail">Past | Now | Future</text>
   <text class="detail">{{ detail }}</text>
-  <text class="time">{{ timeText }}</text>
   <div class="buttons">
-    <text class="action" onclick="old">Old A</text>
-    <text class="action" onclick="partial">Partial B</text>
-  </div>
-  <div class="buttons">
-    <text class="action" onclick="recover">Recover</text>
-    <text class="action" onclick="commit">New B</text>
+    <text class="action" onclick="range">Range</text>
   </div>
 </div>
