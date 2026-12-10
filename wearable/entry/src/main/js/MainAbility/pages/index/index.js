@@ -1,20 +1,25 @@
 import file from '@system.file';
 
-var uri = 'internal://app/p0_utf8.json';
-var movedUri = 'internal://app/p0_utf8_moved.json';
-var oldCopy = 'internal://app/p0_utf8_copy.json';
+var original = 'internal://app/p0_utf8.json';
+var moved = 'internal://app/p0_utf8_moved.json';
+var copy = 'internal://app/p0_utf8_copy.json';
+var tail = 'я茶Z"}';
 var timerId = null;
 var generation = 0;
-var entries = [];
-var entryIndex = 0;
+
+function firstPart() {
+  var ascii = '0123456789ABCDEF';
+  while (ascii.length < 4096) ascii += ascii;
+  return '{"s":"' + ascii.slice(0, 4089);
+}
 
 export default {
   data: {
-    title: 'P0 Queue',
+    title: 'P0 Queue 4',
     status: 'Ready - read only',
-    detail: 'List first',
+    detail: 'Check copy',
     timeText: '-- ms',
-    phase: 'list',
+    phase: 'get',
     busy: false
   },
   onHide() { this.cancel(); },
@@ -30,103 +35,66 @@ export default {
       this.detail = 'Reopen to retry';
     }
   },
-  next() {
-    if (this.busy || this.phase !== 'timer' || !entries.length) return;
-    var item = entries[entryIndex];
-    this.title = 'File ' + (entryIndex + 1) + '/' + entries.length;
-    this.status = item.name.slice(0, 23);
-    this.detail = item.name.slice(23, 58) + (item.name.length > 58 ? '...' : '');
-    this.timeText = item.meta;
-    entryIndex = (entryIndex + 1) % entries.length;
-  },
-  list() {
-    if (this.busy || this.phase !== 'list') return;
-    this.busy = true;
-    this.status = 'List pending';
+  check() {
+    if (this.busy) return;
+    var phase = this.phase;
+    if (phase !== 'get' && phase !== 'first' && phase !== 'tail') return;
     var page = this;
     var token = ++generation;
     var start = Date.now();
-    function finish(status, passed, detail) {
+    this.busy = true;
+    this.status = 'Copy ' + phase + ' pending';
+    this.timeText = '-- ms';
+    function finish(status, next, detail) {
       if (token !== generation || !page.busy) return;
       page.status = status;
+      page.phase = next;
       page.detail = detail;
       page.timeText = (Date.now() - start) + ' ms';
-      page.phase = passed ? 'timer' : 'stopped';
       page.busy = false;
     }
     try {
-      file.list({
-        uri: 'internal://app/',
-        success: function (data) {
-          var files = data && data.fileList;
-          if (!files || typeof files.length !== 'number') {
-            finish('List MISMATCH', false, 'No fileList');
-            return;
+      if (phase === 'get') {
+        file.get({
+          uri: copy,
+          recursive: false,
+          success: function (data) {
+            if (data && data.type === 'file' && data.length === 4103) finish('Copy EXISTS', 'first', '4103 B - Check again');
+            else finish('Copy META MISMATCH', 'stopped', 'STOP - report');
+          },
+          fail: function (message, code) {
+            if (code === 301) finish('Copy ABSENT 301', 'auto', 'Auto 4 next');
+            else finish('Get FAIL ' + code, 'stopped', 'STOP - report');
           }
-          if (files.length > 8) {
-            finish('List too large', false, 'Count ' + files.length);
-            return;
-          }
-          entries = [];
-          entryIndex = 0;
-          var original = false;
-          var moved = false;
-          var copy = false;
-          for (var i = 0; i < files.length; i++) {
-            var item = files[i] || {};
-            entries.push({
-              name: String(item.uri),
-              meta: String(item.length).slice(0, 12) + ' B / ' + String(item.type).slice(0, 10)
-            });
-            if (item.uri === uri || item.uri === 'p0_utf8.json') original = item.length === 4103 && item.type === 'file';
-            if (item.uri === movedUri || item.uri === 'p0_utf8_moved.json') moved = item.length === 4103 && item.type === 'file';
-            if (item.uri === oldCopy || item.uri === 'p0_utf8_copy.json') copy = true;
-          }
-          var passed = original && moved && !copy;
-          finish(passed ? 'List OK' : 'List MISMATCH', true, 'Count ' + files.length);
-        },
-        fail: function (message, code) { finish('List FAIL ' + code, false, 'STOP - report'); }
-      });
-    } catch (error) { finish('List THROW', false, 'STOP - report'); }
-  },
-  timer() {
-    if (this.busy || this.phase !== 'timer') return;
-    this.busy = true;
-    this.title = 'P0 Queue';
-    this.status = 'Timer pending';
-    this.detail = 'One-shot 100 ms';
-    this.timeText = '-- ms';
-    var page = this;
-    var token = ++generation;
-    var start = Date.now();
-    try {
-      timerId = setTimeout(function () {
-        if (token !== generation) return;
-        timerId = null;
-        page.status = 'Timer OK';
-        page.detail = 'Auto 2 next';
-        page.timeText = (Date.now() - start) + ' ms';
-        page.phase = 'auto';
-        page.busy = false;
-      }, 100);
-    } catch (error) {
-      this.status = 'Timer THROW';
-      this.phase = 'stopped';
-      this.busy = false;
-    }
+        });
+      } else {
+        file.readText({
+          uri: copy,
+          position: phase === 'first' ? 0 : 4095,
+          length: phase === 'first' ? 4095 : 8,
+          success: function (data) {
+            if (token !== generation || !page.busy) return;
+            if (!data || data.text !== (phase === 'first' ? firstPart() : tail)) {
+              finish('Copy MISMATCH', 'stopped', 'STOP - report');
+            } else if (phase === 'first') finish('Copy FIRST EXACT', 'tail', 'Check again');
+            else finish('Copy BOTH EXACT', 'auto', 'Auto 4 next');
+          },
+          fail: function (message, code) { finish('Copy FAIL ' + code, 'stopped', 'STOP - report'); }
+        });
+      }
+    } catch (error) { finish('Check THROW', 'stopped', 'STOP - report'); }
   },
   auto() {
     if (this.busy || this.phase !== 'auto') return;
-    this.busy = true;
-    this.status = 'Read 1 pending';
-    this.detail = 'Two small reads';
     var page = this;
     var token = ++generation;
     var start = Date.now();
+    this.busy = true;
+    this.timeText = '-- ms';
     function finish(status, passed) {
       if (token !== generation || !page.busy) return;
       page.status = status;
-      page.detail = passed ? '2/2 exact' : 'STOP - report';
+      page.detail = passed ? '4/4 exact - 8206 B' : 'STOP - report';
       page.timeText = (Date.now() - start) + ' ms';
       page.phase = passed ? 'done' : 'stopped';
       page.busy = false;
@@ -134,44 +102,45 @@ export default {
     function read(index) {
       if (token !== generation || !page.busy) return;
       var completed = false;
-      var first = index === 1;
+      var first = index % 2 === 0;
+      page.status = 'Read ' + (index + 1) + '/4 pending';
+      page.detail = index < 2 ? 'Original' : 'Moved';
       try {
         file.readText({
-          uri: uri,
+          uri: index < 2 ? original : moved,
           position: first ? 0 : 4095,
-          length: first ? 6 : 8,
+          length: first ? 4095 : 8,
           success: function (data) {
             if (completed || token !== generation || !page.busy) return;
             completed = true;
-            if (!data || data.text !== (first ? '{"s":"' : 'я茶Z"}')) {
-              finish('Read ' + index + ' MISMATCH', false);
+            if (!data || data.text !== (first ? firstPart() : tail)) {
+              finish('Read ' + (index + 1) + ' MISMATCH', false);
               return;
             }
-            if (!first) {
-              finish('Auto 2 OK', true);
+            if (index === 3) {
+              finish('Auto 4 OK', true);
               return;
             }
-            page.status = 'Read 1 OK';
+            page.status = 'Read ' + (index + 1) + '/4 OK';
             page.detail = 'Waiting 100 ms';
             try {
               timerId = setTimeout(function () {
                 if (token !== generation) return;
                 timerId = null;
-                page.status = 'Read 2 pending';
-                read(2);
+                read(index + 1);
               }, 100);
             } catch (error) { finish('Timer THROW', false); }
           },
           fail: function (message, code) {
             if (completed) return;
             completed = true;
-            finish('Read ' + index + ' FAIL ' + code, false);
+            finish('Read ' + (index + 1) + ' FAIL ' + code, false);
           }
         });
       } catch (error) {
-        if (!completed) finish('Read ' + index + ' THROW', false);
+        if (!completed) finish('Read ' + (index + 1) + ' THROW', false);
       }
     }
-    read(1);
+    read(0);
   }
 };

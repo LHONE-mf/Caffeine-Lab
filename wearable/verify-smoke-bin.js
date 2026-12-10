@@ -47,7 +47,11 @@ if (process.argv[2] === '--normalize-config') {
   process.exit(0);
 }
 
-// Deterministic native/timer mocks. Never execute a timer inside a native callback.
+// The filesystem and timer mocks are deterministic, not hardware evidence.
+const originalUri = 'internal://app/p0_utf8.json';
+const movedUri = 'internal://app/p0_utf8_moved.json';
+const copyUri = 'internal://app/p0_utf8_copy.json';
+const bytes = Buffer.from('{"s":"' + '0123456789ABCDEF'.repeat(256).slice(0,4089) + 'я茶Z"}');
 let now = 1000;
 let pending;
 let timer;
@@ -55,17 +59,22 @@ let nextId = 0;
 let calls = 0;
 let inside = false;
 let synchronous = false;
-const uri = 'internal://app/p0_utf8.json';
-const mockFiles = [
-  {uri, length:4103, type:'file'},
-  {uri:'p0_utf8_moved.json',length:4103,type:'file'}
-];
+let copyExists = true;
 function respond(method,op) {
-  if(method==='list') op.success({fileList:mockFiles});
-  else op.success({text:op.position===0?'{"s":"':'я茶Z"}'});
+  if(op.uri===copyUri && !copyExists) {
+    op.fail('not found',301);
+    return;
+  }
+  if(method==='get') op.success({length:bytes.length,type:'file'});
+  else op.success({text:bytes.subarray(op.position,op.position+op.length).toString('utf8')});
 }
 function enqueue(method,op) {
   assert(!inside && !pending,'Nested or parallel native call');
+  assert([originalUri,movedUri,copyUri].includes(op.uri));
+  if(method==='read') {
+    assert(op.length<=4096 && op.position+op.length<=bytes.length);
+    assert(op.position===0 ? op.length===4095 : op.position===4095 && op.length===8);
+  }
   calls++;
   if(synchronous) {
     inside=true;
@@ -80,7 +89,7 @@ const context=vm.createContext({
   _c:(tag,props,children)=>({tag,props,children}),
   requireNative:name=>{
     assert.equal(name,'system.file');
-    return {list:op=>enqueue('list',op),readText:op=>enqueue('read',op)};
+    return {get:op=>enqueue('get',op),readText:op=>enqueue('read',op)};
   },
   Date:{now:()=>now},
   setTimeout:(fn,delay)=>{
@@ -92,8 +101,11 @@ const context=vm.createContext({
   clearTimeout:id=>{if(timer && timer.id===id) timer=undefined;}
 });
 function checkProbe(page) {
+  assert.equal(bytes.length,4103);
   function reset() {
+    assert(!pending && !timer);
     Object.assign(page,page.data);
+    copyExists=true;
     const before=calls;
     if(page.onInit) page.onInit();
     if(page.onShow) page.onShow();
@@ -102,19 +114,23 @@ function checkProbe(page) {
   }
   function ignored() {
     const before=calls;
-    page.list();page.timer();page.auto();
+    page.check();page.auto();
     assert.equal(calls,before);
   }
-  function callback(method,fn) {
+  function callback(method,uri,position,fn) {
+    assert(pending,'Missing native call');
     assert.equal(pending.method,method);
     const op=pending.op;
     pending=undefined;
+    assert.equal(op.uri,uri);
+    if(method==='get') assert.equal(op.recursive,false);
+    else assert.equal(op.position,position);
     const before=calls;
     inside=true;
     now+=7;
-    fn(op);
+    if(fn) fn(op); else respond(method,op);
     inside=false;
-    assert.equal(calls,before);
+    assert.equal(calls,before,'Callback started native I/O');
     return op;
   }
   function fire() {
@@ -124,64 +140,41 @@ function checkProbe(page) {
     now+=100;
     fn();
   }
-  function list() {
-    page.list();ignored();
-    callback('list',op=>{assert.equal(op.uri,'internal://app/');respond('list',op);});
-    assert.equal(page.status,'List OK');
-  }
-  function testTimer() {
-    page.timer();ignored();fire();
-    assert.equal(page.status,'Timer OK');
-    assert.equal(page.timeText,'100 ms');
-  }
-  function first() {
-    page.auto();ignored();
-    return callback('read',op=>{
-      assert.equal(op.uri,uri);
-      assert.equal(op.position,0);
-      assert.equal(op.length,6);
-      respond('read',op);
-    });
+  function checkCopy() {
+    page.check();ignored();
+    callback('get',copyUri);
+    assert.equal(page.status,'Copy EXISTS');
+    page.check();ignored();
+    callback('read',copyUri,0);
+    assert.equal(page.status,'Copy FIRST EXACT');
+    page.check();ignored();
+    callback('read',copyUri,4095);
+    assert.equal(page.status,'Copy BOTH EXACT');
   }
   reset();
-  page.auto();page.timer();
-  assert.equal(calls,0);
-  page.list();
-  callback('list',op=>op.success({fileList:[mockFiles[0]]}));
-  assert.equal(page.status,'List MISMATCH');
-  assert.equal(page.detail,'Count 1');
-  page.next();
-  assert.equal(page.title,'File 1/1');
-  assert.equal(page.status,uri.slice(0,23));
-  assert.equal(page.detail,uri.slice(23,58));
-  assert.equal(page.timeText,'4103 B / file');
-  const listBefore=calls;
-  testTimer();
-  assert.equal(calls,listBefore,'Independent timer must not call native API');
-  reset();
-  page.list();
-  callback('list',op=>op.success({fileList:Array(9).fill(mockFiles[0])}));
-  assert.equal(page.status,'List too large');
-  ignored();
-  reset();
-  page.list();
-  callback('list',op=>op.fail('IO',300));
-  assert.equal(page.status,'List FAIL 300');
-  ignored();
-  reset();list();
-  page.next();
-  assert.equal(page.title,'File 1/2');
-  page.next();
-  assert.equal(page.title,'File 2/2');
-  assert.equal(page.status,'p0_utf8_moved.json');
-  assert.equal(page.timeText,'4103 B / file');
-  testTimer();
   page.auto();
-  callback('read',op=>op.fail('IO',300));
-  assert.equal(page.status,'Read 1 FAIL 300');
-  assert.equal(timer,undefined);
+  assert.equal(calls,0);
+  page.check();
+  callback('get',copyUri,undefined,op=>op.success({length:4102,type:'file'}));
+  assert.equal(page.status,'Copy META MISMATCH');
   ignored();
-  reset();list();testTimer();first();
+  reset();
+  page.check();
+  callback('get',copyUri,undefined,op=>op.fail('IO',300));
+  assert.equal(page.status,'Get FAIL 300');
+  ignored();
+  reset();
+  copyExists=false;
+  page.check();
+  callback('get',copyUri);
+  assert.equal(page.status,'Copy ABSENT 301');
+  page.auto();
+  callback('read',originalUri,0,op=>op.fail('IO',300));
+  assert.equal(page.status,'Read 1 FAIL 300');
+  ignored();
+  reset();checkCopy();
+  page.auto();
+  callback('read',originalUri,0);
   const stale=timer.fn;
   page.onHide();
   assert.equal(timer,undefined);
@@ -190,32 +183,41 @@ function checkProbe(page) {
   assert.equal(calls,before);
   assert.equal(page.status,'Cancelled');
   ignored();
-  reset();list();testTimer();
-  const previous=first();
-  assert.equal(page.status,'Read 1 OK');
+  reset();checkCopy();
+  page.auto();
+  const previous=callback('read',originalUri,0);
   previous.success({text:'bad'});
-  assert.equal(page.status,'Read 1 OK');
+  assert.equal(page.status,'Read 1/4 OK');
   assert.equal(pending,undefined);
   fire();
-  callback('read',op=>{
-    assert.equal(op.uri,uri);
-    assert.equal(op.position,4095);
-    assert.equal(op.length,8);
-    respond('read',op);
-  });
-  assert.equal(page.status,'Auto 2 OK');
-  assert.equal(page.timeText,'114 ms');
+  callback('read',originalUri,4095);
+  fire();
+  callback('read',movedUri,0);
+  fire();
+  callback('read',movedUri,4095,op=>op.success({text:'bad'}));
+  assert.equal(page.status,'Read 4 MISMATCH');
+  ignored();
+  reset();checkCopy();
+  page.auto();
+  for(let i=0;i<4;i++) {
+    callback('read',i<2?originalUri:movedUri,i%2===0?0:4095);
+    if(i<3) {ignored();fire();}
+  }
+  assert.equal(page.status,'Auto 4 OK');
+  assert.equal(page.timeText,'328 ms');
+  assert.equal(page.detail,'4/4 exact - 8206 B');
   ignored();
   reset();
   synchronous=true;
-  page.list();testTimer();page.auto();
-  assert.equal(page.status,'Read 1 OK');
-  fire();
-  assert.equal(page.status,'Auto 2 OK');
-  assert.equal(page.detail,'2/2 exact');
+  page.check();page.check();page.check();
+  assert.equal(page.status,'Copy BOTH EXACT');
+  page.auto();
+  fire();fire();fire();
+  assert.equal(page.status,'Auto 4 OK');
+  assert.equal(page.timeText,'328 ms');
   synchronous=false;
   ignored();
-  console.log('PASS: list metadata, one-shot timer, two bounded read-only calls, no native reentry, stop and lifecycle cancellation (mock API).');
+  console.log('PASS: independent copy get/read, absent case, four bounded read-only calls, byte ranges, cancellation and no native reentry (mock API).');
 }
 
 if (process.argv[2] === '--source') {
@@ -226,7 +228,7 @@ if (process.argv[2] === '--source') {
     .replace('export default {','({').replace(/};\s*$/,'})');
   const page=vm.runInContext(transformed,context,{filename:root+'.js',timeout:1000});
   const hml=fs.readFileSync(root+'.hml','utf8');
-  for(const [method,label] of [['list','List'],['timer','Timer'],['next','Next file'],['auto','Auto 2']]) {
+  for(const [method,label] of [['check','Check'],['auto','Auto 4']]) {
     assert(hml.includes('onclick="'+method+'">'+label+'</text>'));
   }
   checkProbe(page);
@@ -264,10 +266,10 @@ function textValues(node) {
   return [typeof value === 'function' ? value() : value].concat((node.children || []).flatMap(textValues));
 }
 const labels = textValues(view);
-for (const label of ['P0 Queue', 'Auto 2 OK', '2/2 exact', '114 ms', 'List', 'Timer', 'Next file', 'Auto 2']) {
+for (const label of ['P0 Queue 4', 'Auto 4 OK', '4/4 exact - 8206 B', '328 ms', 'Check', 'Auto 4']) {
   assert(labels.includes(label), 'Missing packed render value: ' + label);
 }
-console.log('PASS: packed queue probe render bindings and labels.');
+console.log('PASS: packed four-read queue probe render bindings and labels.');
 
 if (process.argv[3]) {
   const baseline = readBin(process.argv[3]);
