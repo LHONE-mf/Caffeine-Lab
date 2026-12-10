@@ -8,6 +8,7 @@
     <text class="action" onclick="timer">Timer</text>
   </div>
   <div class="buttons">
+    <text class="action" onclick="next">Next file</text>
     <text class="action" onclick="auto">Auto 2</text>
   </div>
 </div>

@@ -149,8 +149,33 @@ function checkProbe(page) {
   page.list();
   callback('list',op=>op.success({fileList:[mockFiles[0]]}));
   assert.equal(page.status,'List MISMATCH');
+  assert.equal(page.detail,'Count 1');
+  page.next();
+  assert.equal(page.title,'File 1/1');
+  assert.equal(page.status,uri.slice(0,23));
+  assert.equal(page.detail,uri.slice(23,58));
+  assert.equal(page.timeText,'4103 B / file');
+  const listBefore=calls;
+  testTimer();
+  assert.equal(calls,listBefore,'Independent timer must not call native API');
+  reset();
+  page.list();
+  callback('list',op=>op.success({fileList:Array(9).fill(mockFiles[0])}));
+  assert.equal(page.status,'List too large');
   ignored();
-  reset();list();testTimer();
+  reset();
+  page.list();
+  callback('list',op=>op.fail('IO',300));
+  assert.equal(page.status,'List FAIL 300');
+  ignored();
+  reset();list();
+  page.next();
+  assert.equal(page.title,'File 1/2');
+  page.next();
+  assert.equal(page.title,'File 2/2');
+  assert.equal(page.status,'p0_utf8_moved.json');
+  assert.equal(page.timeText,'4103 B / file');
+  testTimer();
   page.auto();
   callback('read',op=>op.fail('IO',300));
   assert.equal(page.status,'Read 1 FAIL 300');
@@ -201,7 +226,7 @@ if (process.argv[2] === '--source') {
     .replace('export default {','({').replace(/};\s*$/,'})');
   const page=vm.runInContext(transformed,context,{filename:root+'.js',timeout:1000});
   const hml=fs.readFileSync(root+'.hml','utf8');
-  for(const [method,label] of [['list','List'],['timer','Timer'],['auto','Auto 2']]) {
+  for(const [method,label] of [['list','List'],['timer','Timer'],['next','Next file'],['auto','Auto 2']]) {
     assert(hml.includes('onclick="'+method+'">'+label+'</text>'));
   }
   checkProbe(page);
@@ -239,7 +264,7 @@ function textValues(node) {
   return [typeof value === 'function' ? value() : value].concat((node.children || []).flatMap(textValues));
 }
 const labels = textValues(view);
-for (const label of ['P0 Queue', 'Auto 2 OK', '2/2 exact', '114 ms', 'List', 'Timer', 'Auto 2']) {
+for (const label of ['P0 Queue', 'Auto 2 OK', '2/2 exact', '114 ms', 'List', 'Timer', 'Next file', 'Auto 2']) {
   assert(labels.includes(label), 'Missing packed render value: ' + label);
 }
 console.log('PASS: packed queue probe render bindings and labels.');

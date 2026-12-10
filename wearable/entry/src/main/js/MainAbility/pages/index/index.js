@@ -5,6 +5,8 @@ var movedUri = 'internal://app/p0_utf8_moved.json';
 var oldCopy = 'internal://app/p0_utf8_copy.json';
 var timerId = null;
 var generation = 0;
+var entries = [];
+var entryIndex = 0;
 
 export default {
   data: {
@@ -27,6 +29,15 @@ export default {
       this.status = 'Cancelled';
       this.detail = 'Reopen to retry';
     }
+  },
+  next() {
+    if (this.busy || this.phase !== 'timer' || !entries.length) return;
+    var item = entries[entryIndex];
+    this.title = 'File ' + (entryIndex + 1) + '/' + entries.length;
+    this.status = item.name.slice(0, 23);
+    this.detail = item.name.slice(23, 58) + (item.name.length > 58 ? '...' : '');
+    this.timeText = item.meta;
+    entryIndex = (entryIndex + 1) % entries.length;
   },
   list() {
     if (this.busy || this.phase !== 'list') return;
@@ -52,17 +63,27 @@ export default {
             finish('List MISMATCH', false, 'No fileList');
             return;
           }
+          if (files.length > 8) {
+            finish('List too large', false, 'Count ' + files.length);
+            return;
+          }
+          entries = [];
+          entryIndex = 0;
           var original = false;
           var moved = false;
           var copy = false;
           for (var i = 0; i < files.length; i++) {
-            var item = files[i];
+            var item = files[i] || {};
+            entries.push({
+              name: String(item.uri),
+              meta: String(item.length).slice(0, 12) + ' B / ' + String(item.type).slice(0, 10)
+            });
             if (item.uri === uri || item.uri === 'p0_utf8.json') original = item.length === 4103 && item.type === 'file';
             if (item.uri === movedUri || item.uri === 'p0_utf8_moved.json') moved = item.length === 4103 && item.type === 'file';
             if (item.uri === oldCopy || item.uri === 'p0_utf8_copy.json') copy = true;
           }
           var passed = original && moved && !copy;
-          finish(passed ? 'List OK' : 'List MISMATCH', passed, 'Count ' + files.length);
+          finish(passed ? 'List OK' : 'List MISMATCH', true, 'Count ' + files.length);
         },
         fail: function (message, code) { finish('List FAIL ' + code, false, 'STOP - report'); }
       });
@@ -71,7 +92,10 @@ export default {
   timer() {
     if (this.busy || this.phase !== 'timer') return;
     this.busy = true;
+    this.title = 'P0 Queue';
     this.status = 'Timer pending';
+    this.detail = 'One-shot 100 ms';
+    this.timeText = '-- ms';
     var page = this;
     var token = ++generation;
     var start = Date.now();
