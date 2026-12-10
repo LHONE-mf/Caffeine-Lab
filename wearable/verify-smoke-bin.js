@@ -56,12 +56,12 @@ let calls = 0;
 let inside = false;
 let synchronous = false;
 const uri = 'internal://app/p0_utf8.json';
-const files = [
+const mockFiles = [
   {uri, length:4103, type:'file'},
   {uri:'p0_utf8_moved.json',length:4103,type:'file'}
 ];
 function respond(method,op) {
-  if(method==='list') op.success({fileList:files});
+  if(method==='list') op.success({fileList:mockFiles});
   else op.success({text:op.position===0?'{"s":"':'я茶Z"}'});
 }
 function enqueue(method,op) {
@@ -147,7 +147,7 @@ function checkProbe(page) {
   page.auto();page.timer();
   assert.equal(calls,0);
   page.list();
-  callback('list',op=>op.success({fileList:[files[0]]}));
+  callback('list',op=>op.success({fileList:[mockFiles[0]]}));
   assert.equal(page.status,'List MISMATCH');
   ignored();
   reset();list();testTimer();
