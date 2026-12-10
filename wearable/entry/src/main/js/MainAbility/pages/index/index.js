@@ -1,104 +1,153 @@
 import file from '@system.file';
 
 var uri = 'internal://app/p0_utf8.json';
-var prefix = '{"s":"';
-var tail = 'я茶Z"}';
-var byteLength = 4103;
-
-function firstPart() {
-  var ascii = '0123456789ABCDEF';
-  while (ascii.length < 4096) ascii += ascii;
-  return prefix + ascii.slice(0, 4095 - prefix.length);
-}
-
-var copyUri = 'internal://app/p0_utf8_copy.json';
 var movedUri = 'internal://app/p0_utf8_moved.json';
-var steps = [
-  ['Old size', 'get', uri],
-  ['Old first', 'readText', uri, 0, 4095],
-  ['Old tail', 'readText', uri, 4095, 8],
-  ['Copy', 'copy', uri, copyUri],
-  ['Copy size', 'get', copyUri],
-  ['Copy first', 'readText', copyUri, 0, 4095],
-  ['Copy tail', 'readText', copyUri, 4095, 8],
-  ['Move', 'move', copyUri, movedUri],
-  ['Moved away', 'get', copyUri],
-  ['Moved size', 'get', movedUri],
-  ['Moved first', 'readText', movedUri, 0, 4095],
-  ['Moved tail', 'readText', movedUri, 4095, 8]
-];
+var oldCopy = 'internal://app/p0_utf8_copy.json';
+var timerId = null;
+var generation = 0;
 
 export default {
   data: {
-    title: 'P0 Update',
-    status: 'Ready - no writes',
-    detail: '1/12 Old size',
+    title: 'P0 Queue',
+    status: 'Ready - read only',
+    detail: 'List first',
     timeText: '-- ms',
-    step: 0,
-    busy: false,
-    stopped: false
+    phase: 'list',
+    busy: false
   },
-  advance() {
-    if (this.busy || this.stopped || this.step >= steps.length) return;
-    var step = steps[this.step];
-    var label = step[0];
-    var method = step[1];
+  onHide() { this.cancel(); },
+  onDestroy() { this.cancel(); },
+  cancel() {
+    generation++;
+    if (timerId !== null) clearTimeout(timerId);
+    timerId = null;
+    if (this.busy) {
+      this.busy = false;
+      this.phase = 'stopped';
+      this.status = 'Cancelled';
+      this.detail = 'Reopen to retry';
+    }
+  },
+  list() {
+    if (this.busy || this.phase !== 'list') return;
     this.busy = true;
-    this.status = label + ' pending';
-    this.timeText = '-- ms';
+    this.status = 'List pending';
     var page = this;
+    var token = ++generation;
     var start = Date.now();
-    var finished = false;
-    function finish(status, passed) {
-      if (finished) return;
-      finished = true;
+    function finish(status, passed, detail) {
+      if (token !== generation || !page.busy) return;
       page.status = status;
+      page.detail = detail;
       page.timeText = (Date.now() - start) + ' ms';
-      if (passed) {
-        page.step++;
-        page.detail = page.step === steps.length ? 'Done - files retained' : (page.step + 1) + '/12 ' + steps[page.step][0];
-      } else {
-        page.stopped = true;
-        page.detail = 'STOP - report';
-      }
+      page.phase = passed ? 'timer' : 'stopped';
       page.busy = false;
     }
-    var options = {
-      success: function (data) {
-        if (finished) return;
-        var exact;
-        if (label === 'Moved away') {
-          finish('Source still exists', false);
-          return;
-        }
-        if (method === 'get') exact = !!data && data.type === 'file' && data.length === byteLength;
-        else if (method === 'readText') exact = !!data && data.text === (step[3] === 0 ? firstPart() : tail);
-        else exact = data === step[3];
-        finish(label + (exact ? ' OK' : ' MISMATCH'), exact);
-      },
-      fail: function (message, code) {
-        if (label === 'Moved away' && code === 301) finish('Moved away OK', true);
-        else finish(label + ' FAIL ' + code, false);
-      }
-    };
     try {
-      if (method === 'copy' || method === 'move') {
-        options.srcUri = step[2];
-        options.dstUri = step[3];
-      } else {
-        options.uri = step[2];
-        if (method === 'get') options.recursive = false;
-        else {
-          options.position = step[3];
-          options.length = step[4];
-        }
-      }
-      if (method === 'get') file.get(options);
-      else if (method === 'readText') file.readText(options);
-      else if (method === 'copy') file.copy(options);
-      else file.move(options);
+      file.list({
+        uri: 'internal://app/',
+        success: function (data) {
+          var files = data && data.fileList;
+          if (!files || typeof files.length !== 'number') {
+            finish('List MISMATCH', false, 'No fileList');
+            return;
+          }
+          var original = false;
+          var moved = false;
+          var copy = false;
+          for (var i = 0; i < files.length; i++) {
+            var item = files[i];
+            if (item.uri === uri || item.uri === 'p0_utf8.json') original = item.length === 4103 && item.type === 'file';
+            if (item.uri === movedUri || item.uri === 'p0_utf8_moved.json') moved = item.length === 4103 && item.type === 'file';
+            if (item.uri === oldCopy || item.uri === 'p0_utf8_copy.json') copy = true;
+          }
+          var passed = original && moved && !copy;
+          finish(passed ? 'List OK' : 'List MISMATCH', passed, 'Count ' + files.length);
+        },
+        fail: function (message, code) { finish('List FAIL ' + code, false, 'STOP - report'); }
+      });
+    } catch (error) { finish('List THROW', false, 'STOP - report'); }
+  },
+  timer() {
+    if (this.busy || this.phase !== 'timer') return;
+    this.busy = true;
+    this.status = 'Timer pending';
+    var page = this;
+    var token = ++generation;
+    var start = Date.now();
+    try {
+      timerId = setTimeout(function () {
+        if (token !== generation) return;
+        timerId = null;
+        page.status = 'Timer OK';
+        page.detail = 'Auto 2 next';
+        page.timeText = (Date.now() - start) + ' ms';
+        page.phase = 'auto';
+        page.busy = false;
+      }, 100);
     } catch (error) {
-      finish(label + ' THROW', false);
+      this.status = 'Timer THROW';
+      this.phase = 'stopped';
+      this.busy = false;
     }
+  },
+  auto() {
+    if (this.busy || this.phase !== 'auto') return;
+    this.busy = true;
+    this.status = 'Read 1 pending';
+    this.detail = 'Two small reads';
+    var page = this;
+    var token = ++generation;
+    var start = Date.now();
+    function finish(status, passed) {
+      if (token !== generation || !page.busy) return;
+      page.status = status;
+      page.detail = passed ? '2/2 exact' : 'STOP - report';
+      page.timeText = (Date.now() - start) + ' ms';
+      page.phase = passed ? 'done' : 'stopped';
+      page.busy = false;
+    }
+    function read(index) {
+      if (token !== generation || !page.busy) return;
+      var completed = false;
+      var first = index === 1;
+      try {
+        file.readText({
+          uri: uri,
+          position: first ? 0 : 4095,
+          length: first ? 6 : 8,
+          success: function (data) {
+            if (completed || token !== generation || !page.busy) return;
+            completed = true;
+            if (!data || data.text !== (first ? '{"s":"' : 'я茶Z"}')) {
+              finish('Read ' + index + ' MISMATCH', false);
+              return;
+            }
+            if (!first) {
+              finish('Auto 2 OK', true);
+              return;
+            }
+            page.status = 'Read 1 OK';
+            page.detail = 'Waiting 100 ms';
+            try {
+              timerId = setTimeout(function () {
+                if (token !== generation) return;
+                timerId = null;
+                page.status = 'Read 2 pending';
+                read(2);
+              }, 100);
+            } catch (error) { finish('Timer THROW', false); }
+          },
+          fail: function (message, code) {
+            if (completed) return;
+            completed = true;
+            finish('Read ' + index + ' FAIL ' + code, false);
+          }
+        });
+      } catch (error) {
+        if (!completed) finish('Read ' + index + ' THROW', false);
+      }
+    }
+    read(1);
   }
 };

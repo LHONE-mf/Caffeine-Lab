@@ -4,6 +4,10 @@
   <text class="detail">{{ detail }}</text>
   <text class="time">{{ timeText }}</text>
   <div class="buttons">
-    <text class="action" onclick="advance">Step</text>
+    <text class="action" onclick="list">List</text>
+    <text class="action" onclick="timer">Timer</text>
+  </div>
+  <div class="buttons">
+    <text class="action" onclick="auto">Auto 2</text>
   </div>
 </div>
