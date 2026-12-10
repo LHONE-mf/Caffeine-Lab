@@ -24,18 +24,19 @@ jobs:
       - name: Fetch and verify Huawei command-line tools
         shell: bash
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           sdk=commandline-tools-linux-x64-6.0.1.251.zip
           url=https://huggingface.co/csukuangfj/harmonyos-commandline-tools/resolve/e6ab6ea0b1a0dddd6973fb2862f45b3b22e6b22c
           cd "$RUNNER_TEMP"
           curl --fail --location --retry 2 --max-time 1200 "$url/$sdk" -o "$sdk"
           printf '%s  %s\n' e971348eabe959b41b1d07fae037b3cc53ab2c0a8306f0895357dd45f98ad421 "$sdk" | sha256sum -c -
+          df -h "$RUNNER_TEMP"
           unzip -q "$sdk" -d huawei-tools
           rm "$sdk"
-          hvigor=$(find "$RUNNER_TEMP/huawei-tools" -type f -name hvigorw -print -quit)
-          test -n "$hvigor"
-          chmod +x "$hvigor"
-          tools_dir=$(dirname "$(dirname "$hvigor")")
+          tools_dir="$RUNNER_TEMP/huawei-tools/command-line-tools"
+          ls -ld "$tools_dir" "$tools_dir/bin" "$tools_dir/sdk" "$tools_dir/tool/node/bin"
+          test -f "$tools_dir/bin/hvigorw"
+          chmod +x "$tools_dir/bin/hvigorw"
           test -d "$tools_dir/sdk"
           test -d "$tools_dir/tool/node/bin"
           printf '%s\n' "$tools_dir/bin" "$tools_dir/tool/node/bin" >> "$GITHUB_PATH"
