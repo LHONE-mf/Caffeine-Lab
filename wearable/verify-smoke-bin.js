@@ -56,7 +56,7 @@ let synchronous = false;
 let stored = '';
 function enqueue(method, options) {
   assert(!inNative && !pending, 'Nested or parallel native call');
-  assert.equal(options.uri, 'internal://app/p0_safe.txt');
+  assert.equal(options.uri, 'internal://app/p0_16k.txt');
   callCount++;
   const op = {method, options};
   if (synchronous) {
@@ -65,7 +65,7 @@ function enqueue(method, options) {
     if (method === 'write') {
       stored = options.text;
       options.success();
-    } else if (method === 'read') options.success({text: stored});
+    } else if (method === 'read') options.success({text: stored.slice(options.position, options.position + options.length)});
     else options.success();
     inNative = false;
   } else pending = op;
@@ -95,7 +95,8 @@ function checkProbe(page) {
     if (page.onInit) page.onInit();
     if (page.onShow) page.onShow();
     assert.equal(callCount, before);
-    assert.equal(page.size, 128);
+    assert.equal(page.size, 2048);
+    assert.equal(page.offset, 0);
     assert.equal(page.status, 'Ready - no writes');
   }
   function callback(method, fn) {
@@ -148,7 +149,7 @@ function checkProbe(page) {
   synchronous = false;
 
   reset();
-  for (const size of [128, 256, 512, 1024]) {
+  for (const size of [2048, 4096, 8192, 16384]) {
     assert.equal(page.size, size);
     page.write();
     assert.equal(page.status, 'Write pending');
@@ -156,31 +157,81 @@ function checkProbe(page) {
     callback('write', op => {
       assert.equal(op.append, false);
       assert.equal(Buffer.byteLength(op.text), size);
-      assert.equal(op.text, '0123456789ABCDEF'.repeat(size / 16));
+      for (let position = 0; position < size; position += 4096) {
+        const length = Math.min(4096, size - position);
+        const expected = ('0123456789ABCDE' + String(position / 4096)).repeat(length / 16);
+        assert.equal(op.text.slice(position, position + length), expected);
+      }
       stored = op.text;
       op.success();
     });
     assert.equal(page.status, 'Write OK');
     page.next();
     assert.equal(page.size, size);
-    page.read();
-    ignored();
-    callback('read', op => {
-      assert.equal(op.position, 0);
-      assert.equal(op.length, size + 1);
-      op.success({text: stored});
-    });
-    assert.equal(page.status, 'Read EXACT');
+    for (let position = 0; position < size; position += 4096) {
+      const length = Math.min(4096, size - position);
+      assert.equal(page.offset, position);
+      page.read();
+      ignored();
+      callback('read', op => {
+        assert.equal(op.position, position);
+        assert.equal(op.length, Math.min(4096, length + (position + length === size ? 1 : 0)));
+        assert(op.length <= 4096);
+        op.success({text: stored.slice(op.position, op.position + op.length)});
+      });
+      const last = position + length === size;
+      assert.equal(page.status, last ? 'Read EXACT' : 'Part EXACT');
+      if (!last) {
+        const before = callCount;
+        page.next();
+        page.remove();
+        assert.equal(callCount, before);
+        assert.equal(page.size, size);
+        assert.equal(page.offset, position + length);
+        assert.equal(page.detail, size + ' B @' + (position + length));
+      }
+    }
     const before = callCount;
     page.next();
     assert.equal(callCount, before);
-    assert.equal(page.size, Math.min(size * 2, 1024));
+    assert.equal(page.size, Math.min(size * 2, 16384));
   }
   page.remove();
   callback('delete', op => op.success());
   assert.equal(page.status, 'Delete OK');
   ignored();
-  console.log('PASS: single explicit operation, synchronous/deferred callbacks, bounded payloads, size gate, error/mismatch halt, cleanup (mock API).');
+  // A wrong chunk at a nonzero offset must stop, even if it matches chunk zero.
+  reset();
+  for (const size of [2048, 4096, 8192]) {
+    page.write();
+    callback('write', op => { stored = op.text; op.success(); });
+    page.read();
+    callback('read', op => op.success({text: stored.slice(0, op.length)}));
+    if (size === 8192) {
+      assert.equal(page.status, 'Part EXACT');
+      page.read();
+      callback('read', op => {
+        assert.equal(op.position, 4096);
+        op.success({text: stored.slice(0, 4096)});
+      });
+      assert.equal(page.status, 'Read MISMATCH');
+      ignored();
+    } else page.next();
+  }
+  reset();
+  for (const size of [2048, 4096, 8192, 16384]) {
+    page.write();
+    callback('write', op => { stored = op.text; op.success(); });
+    for (let position = 0; position < size; position += 4096) {
+      page.read();
+      callback('read', op => op.success({text: stored.slice(op.position, op.position + op.length)}));
+    }
+    page.next();
+  }
+  page.remove();
+  callback('delete', op => op.success());
+  assert.equal(page.status, 'Delete OK');
+  console.log('PASS: explicit operations, synchronous/deferred callbacks, 2/4/8/16 KiB, distinct positional chunks, error/mismatch halt, cleanup (mock API).');
 }
 
 if (process.argv[2] === '--source') {
@@ -227,7 +278,7 @@ function textValues(node) {
   return [typeof value === 'function' ? value() : value].concat((node.children || []).flatMap(textValues));
 }
 const labels = textValues(view);
-for (const label of ['P0 Safe', 'Delete OK', '1024 bytes', '7 ms', 'Write', 'Read', 'Next size', 'Delete']) {
+for (const label of ['P0 16K', 'Delete OK', '16384 bytes', '7 ms', 'Write', 'Read', 'Next size', 'Delete']) {
   assert(labels.includes(label), 'Missing packed render value: ' + label);
 }
 console.log('PASS: packed bounded-probe render bindings and labels.');
