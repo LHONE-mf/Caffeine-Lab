@@ -5,6 +5,5 @@
   <text class="time">{{ timeText }}</text>
   <div class="buttons">
     <text class="action" onclick="advance">Step</text>
-    <text class="action" onclick="split">Split</text>
   </div>
 </div>

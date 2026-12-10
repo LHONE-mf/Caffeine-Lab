@@ -11,31 +11,40 @@ function firstPart() {
   return prefix + ascii.slice(0, 4095 - prefix.length);
 }
 
-var steps = ['Write JSON', 'Get bytes', 'Read first', 'Read tail', 'Read EOF'];
+var copyUri = 'internal://app/p0_utf8_copy.json';
+var movedUri = 'internal://app/p0_utf8_moved.json';
+var steps = [
+  ['Old size', 'get', uri],
+  ['Old first', 'readText', uri, 0, 4095],
+  ['Old tail', 'readText', uri, 4095, 8],
+  ['Copy', 'copy', uri, copyUri],
+  ['Copy size', 'get', copyUri],
+  ['Copy first', 'readText', copyUri, 0, 4095],
+  ['Copy tail', 'readText', copyUri, 4095, 8],
+  ['Move', 'move', copyUri, movedUri],
+  ['Moved away', 'get', copyUri],
+  ['Moved size', 'get', movedUri],
+  ['Moved first', 'readText', movedUri, 0, 4095],
+  ['Moved tail', 'readText', movedUri, 4095, 8]
+];
 
 export default {
   data: {
-    title: 'P0 UTF8',
+    title: 'P0 Update',
     status: 'Ready - no writes',
-    detail: '1/5 Write JSON',
+    detail: '1/12 Old size',
     timeText: '-- ms',
     step: 0,
     busy: false,
-    stopped: false,
-    splitDone: false
+    stopped: false
   },
   advance() {
     if (this.busy || this.stopped || this.step >= steps.length) return;
-    this.run(steps[this.step]);
-  },
-  split() {
-    if (this.busy || this.stopped || this.step !== steps.length || this.splitDone) return;
-    this.run('Split byte');
-  },
-  run(action) {
-    if (this.busy) return;
+    var step = steps[this.step];
+    var label = step[0];
+    var method = step[1];
     this.busy = true;
-    this.status = action + ' pending';
+    this.status = label + ' pending';
     this.timeText = '-- ms';
     var page = this;
     var start = Date.now();
@@ -45,12 +54,9 @@ export default {
       finished = true;
       page.status = status;
       page.timeText = (Date.now() - start) + ' ms';
-      if (action === 'Split byte') {
-        page.splitDone = true;
-        page.detail = 'File retained';
-      } else if (passed) {
+      if (passed) {
         page.step++;
-        page.detail = page.step === steps.length ? 'Done - Split optional' : (page.step + 1) + '/5 ' + steps[page.step];
+        page.detail = page.step === steps.length ? 'Done - files retained' : (page.step + 1) + '/12 ' + steps[page.step][0];
       } else {
         page.stopped = true;
         page.detail = 'STOP - report';
@@ -58,47 +64,41 @@ export default {
       page.busy = false;
     }
     var options = {
-      uri: uri,
       success: function (data) {
         if (finished) return;
-        if (action === 'Write JSON') finish('Write OK', true);
-        else if (action === 'Get bytes') {
-          if (data && data.length === byteLength && data.type === 'file') finish('Get 4103 OK', true);
-          else finish('Get M ' + (data ? data.length : '?'), false);
-        } else if (action === 'Read first' || action === 'Read tail') {
-          var exact = !!data && data.text === (action === 'Read first' ? firstPart() : tail);
-          var label = action === 'Read first' ? 'First' : 'Tail';
-          finish(label + (exact ? ' EXACT' : ' MISMATCH'), exact);
+        var exact;
+        if (label === 'Moved away') {
+          finish('Source still exists', false);
+          return;
         }
-        else if (action === 'Read EOF') {
-          if (data && data.text === '') finish('EOF EMPTY', true);
-          else finish('EOF OTHER', false);
-        } else {
-          var text = data && data.text;
-          if (text === '') finish('Split EMPTY', true);
-          else if (text === '\uFFFD') finish('Split REPLACE', true);
-          else finish('Split chars ' + (typeof text === 'string' ? text.length : '?'), true);
-        }
+        if (method === 'get') exact = !!data && data.type === 'file' && data.length === byteLength;
+        else if (method === 'readText') exact = !!data && data.text === (step[3] === 0 ? firstPart() : tail);
+        else exact = data === step[3];
+        finish(label + (exact ? ' OK' : ' MISMATCH'), exact);
       },
       fail: function (message, code) {
-        finish(action + ' FAIL ' + code, false);
+        if (label === 'Moved away' && code === 301) finish('Moved away OK', true);
+        else finish(label + ' FAIL ' + code, false);
       }
     };
     try {
-      if (action === 'Write JSON') {
-        options.text = firstPart() + tail;
-        options.append = false;
-        file.writeText(options);
-      } else if (action === 'Get bytes') {
-        options.recursive = false;
-        file.get(options);
+      if (method === 'copy' || method === 'move') {
+        options.srcUri = step[2];
+        options.dstUri = step[3];
       } else {
-        options.position = action === 'Read first' ? 0 : (action === 'Read EOF' ? byteLength : 4095);
-        options.length = action === 'Read first' ? 4095 : (action === 'Read tail' ? 8 : 1);
-        file.readText(options);
+        options.uri = step[2];
+        if (method === 'get') options.recursive = false;
+        else {
+          options.position = step[3];
+          options.length = step[4];
+        }
       }
+      if (method === 'get') file.get(options);
+      else if (method === 'readText') file.readText(options);
+      else if (method === 'copy') file.copy(options);
+      else file.move(options);
     } catch (error) {
-      finish(action + ' THROW', false);
+      finish(label + ' THROW', false);
     }
   }
 };
