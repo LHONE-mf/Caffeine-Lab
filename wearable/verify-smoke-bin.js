@@ -47,33 +47,38 @@ if (process.argv[2] === '--normalize-config') {
   process.exit(0);
 }
 
-// The mock supports immediate and deferred callbacks. No callback may start I/O.
+// The mock's UTF-8 decoder models expected bytes, not native device behavior.
 let now = 1000;
 let pending;
 let callCount = 0;
-let inNative = false;
+let insideCallback = false;
 let synchronous = false;
-let stored = '';
+let stored;
+function respond(method, options) {
+  if (method === 'write') {
+    stored = Buffer.from(options.text, 'utf8');
+    options.success();
+  } else if (method === 'get') {
+    options.success({length: stored.length, type: 'file'});
+  } else {
+    options.success({text: stored.subarray(options.position, options.position + options.length).toString('utf8')});
+  }
+}
 function enqueue(method, options) {
-  assert(!inNative && !pending, 'Nested or parallel native call');
-  assert.equal(options.uri, 'internal://app/p0_16k.txt');
+  assert(!insideCallback && !pending, 'Nested or parallel native call');
+  assert.equal(options.uri, 'internal://app/p0_utf8.json');
   callCount++;
-  const op = {method, options};
   if (synchronous) {
-    inNative = true;
+    insideCallback = true;
     now += 7;
-    if (method === 'write') {
-      stored = options.text;
-      options.success();
-    } else if (method === 'read') options.success({text: stored.slice(options.position, options.position + options.length)});
-    else options.success();
-    inNative = false;
-  } else pending = op;
+    respond(method, options);
+    insideCallback = false;
+  } else pending = {method, options};
 }
 const file = {
   writeText: options => enqueue('write', options),
-  readText: options => enqueue('read', options),
-  delete: options => enqueue('delete', options)
+  get: options => enqueue('get', options),
+  readText: options => enqueue('read', options)
 };
 function ViewModel(options) {
   assert(options && typeof options === 'object', 'Missing ViewModel options');
@@ -95,143 +100,117 @@ function checkProbe(page) {
     if (page.onInit) page.onInit();
     if (page.onShow) page.onShow();
     assert.equal(callCount, before);
-    assert.equal(page.size, 2048);
-    assert.equal(page.offset, 0);
+    assert.equal(page.step, 0);
     assert.equal(page.status, 'Ready - no writes');
   }
+  function ignored() {
+    const before = callCount;
+    page.advance();
+    page.split();
+    assert.equal(callCount, before);
+  }
   function callback(method, fn) {
+    assert(pending, 'Missing native call');
     assert.equal(pending.method, method);
     const options = pending.options;
     pending = undefined;
     const before = callCount;
-    inNative = true;
+    insideCallback = true;
     now += 7;
     fn(options);
-    inNative = false;
+    insideCallback = false;
     assert.equal(callCount, before, 'Callback started I/O');
     assert.equal(page.busy, false);
     assert.equal(page.timeText, '7 ms');
   }
-  function ignored() {
-    const before = callCount;
-    page.write();
-    page.read();
-    page.next();
-    page.remove();
-    assert.equal(callCount, before);
-  }
-  reset();
-  page.read();
-  page.next();
-  page.remove();
-  assert.equal(callCount, 0);
-  page.write();
-  ignored();
-  callback('write', op => op.fail('I/O', 300));
-  assert.equal(page.status, 'Write FAIL 300');
-  ignored();
-
-  reset();
-  page.write();
-  callback('write', op => op.success());
-  page.read();
-  callback('read', op => op.success({text: 'wrong'}));
-  assert.equal(page.status, 'Read MISMATCH');
-  ignored();
-
-  reset();
-  synchronous = true;
-  page.write();
-  assert.equal(page.status, 'Write OK');
-  page.read();
-  assert.equal(page.status, 'Read EXACT');
-  assert.equal(page.busy, false);
-  synchronous = false;
-
-  reset();
-  for (const size of [2048, 4096, 8192, 16384]) {
-    assert.equal(page.size, size);
-    page.write();
-    assert.equal(page.status, 'Write pending');
+  function write() {
+    page.advance();
     ignored();
     callback('write', op => {
       assert.equal(op.append, false);
-      assert.equal(Buffer.byteLength(op.text), size);
-      for (let position = 0; position < size; position += 4096) {
-        const length = Math.min(4096, size - position);
-        const expected = ('0123456789ABCDE' + String(position / 4096)).repeat(length / 16);
-        assert.equal(op.text.slice(position, position + length), expected);
-      }
-      stored = op.text;
+      stored = Buffer.from(op.text, 'utf8');
+      assert.equal(stored.length, 4103);
+      assert.equal(stored.subarray(4095).toString('utf8'), 'я茶Z"}');
+      assert.equal(JSON.parse(op.text).s.slice(-3), 'я茶Z');
       op.success();
     });
     assert.equal(page.status, 'Write OK');
-    page.next();
-    assert.equal(page.size, size);
-    for (let position = 0; position < size; position += 4096) {
-      const length = Math.min(4096, size - position);
-      assert.equal(page.offset, position);
-      page.read();
-      ignored();
-      callback('read', op => {
-        assert.equal(op.position, position);
-        assert.equal(op.length, Math.min(4096, length + (position + length === size ? 1 : 0)));
-        assert(op.length <= 4096);
-        op.success({text: stored.slice(op.position, op.position + op.length)});
-      });
-      const last = position + length === size;
-      assert.equal(page.status, last ? 'Read EXACT' : 'Part EXACT');
-      if (!last) {
-        const before = callCount;
-        page.next();
-        page.remove();
-        assert.equal(callCount, before);
-        assert.equal(page.size, size);
-        assert.equal(page.offset, position + length);
-        assert.equal(page.detail, size + ' B @' + (position + length));
-      }
-    }
-    const before = callCount;
-    page.next();
-    assert.equal(callCount, before);
-    assert.equal(page.size, Math.min(size * 2, 16384));
   }
-  page.remove();
-  callback('delete', op => op.success());
-  assert.equal(page.status, 'Delete OK');
+  function getBytes(length) {
+    page.advance();
+    callback('get', op => {
+      assert.equal(op.recursive, false);
+      op.success({length, type: 'file'});
+    });
+  }
+  function read(position, length, result) {
+    page.advance();
+    ignored();
+    callback('read', op => {
+      assert.equal(op.position, position);
+      assert.equal(op.length, length);
+      assert(op.length <= 4096);
+      if (result !== undefined) op.success({text: result});
+      else respond('read', op);
+    });
+  }
+  reset();
+  page.split();
+  assert.equal(callCount, 0);
+  page.advance();
+  callback('write', op => op.fail('I/O', 300));
+  assert.equal(page.status, 'Write JSON FAIL 300');
   ignored();
-  // A wrong chunk at a nonzero offset must stop, even if it matches chunk zero.
   reset();
-  for (const size of [2048, 4096, 8192]) {
-    page.write();
-    callback('write', op => { stored = op.text; op.success(); });
-    page.read();
-    callback('read', op => op.success({text: stored.slice(0, op.length)}));
-    if (size === 8192) {
-      assert.equal(page.status, 'Part EXACT');
-      page.read();
-      callback('read', op => {
-        assert.equal(op.position, 4096);
-        op.success({text: stored.slice(0, 4096)});
-      });
-      assert.equal(page.status, 'Read MISMATCH');
-      ignored();
-    } else page.next();
-  }
+  write();
+  getBytes(4102);
+  assert.equal(page.status, 'Get M 4102');
+  ignored();
   reset();
-  for (const size of [2048, 4096, 8192, 16384]) {
-    page.write();
-    callback('write', op => { stored = op.text; op.success(); });
-    for (let position = 0; position < size; position += 4096) {
-      page.read();
-      callback('read', op => op.success({text: stored.slice(op.position, op.position + op.length)}));
-    }
-    page.next();
-  }
-  page.remove();
-  callback('delete', op => op.success());
-  assert.equal(page.status, 'Delete OK');
-  console.log('PASS: explicit operations, synchronous/deferred callbacks, 2/4/8/16 KiB, distinct positional chunks, error/mismatch halt, cleanup (mock API).');
+  write();
+  getBytes(4103);
+  assert.equal(page.status, 'Get 4103 OK');
+  read(0, 4095, 'wrong');
+  assert.equal(page.status, 'First MISMATCH');
+  ignored();
+  reset();
+  synchronous = true;
+  for (let i = 0; i < 5; i++) page.advance();
+  assert.equal(page.status, 'EOF EMPTY');
+  assert.equal(page.step, 5);
+  synchronous = false;
+  reset();
+  write();
+  getBytes(4103);
+  read(0, 4095);
+  assert.equal(page.status, 'First EXACT');
+  read(4095, 8);
+  assert.equal(page.status, 'Tail EXACT');
+  page.advance();
+  callback('read', op => op.fail('EOF', 202));
+  assert.equal(page.status, 'Read EOF FAIL 202');
+  ignored();
+  reset();
+  write();
+  getBytes(4103);
+  read(0, 4095);
+  read(4095, 8);
+  read(4103, 1);
+  assert.equal(page.status, 'EOF EMPTY');
+  assert.equal(page.detail, 'Done - Split optional');
+  page.advance();
+  assert.equal(pending, undefined);
+  page.split();
+  ignored();
+  callback('read', op => {
+    assert.equal(op.position, 4095);
+    assert.equal(op.length, 1);
+    respond('read', op);
+  });
+  assert.equal(page.status, 'Split REPLACE');
+  assert.equal(page.detail, 'File retained');
+  ignored();
+  console.log('PASS: exact UTF-8 bytes, get length, aligned positions, EOF and optional split observations, no chained calls, stop on error (mock API).');
 }
 
 if (process.argv[2] === '--source') {
@@ -242,7 +221,7 @@ if (process.argv[2] === '--source') {
     .replace('export default {', '({').replace(/};\s*$/, '})');
   const page = vm.runInContext(transformed, context, {filename: root + '.js', timeout: 1000});
   const hml = fs.readFileSync(root + '.hml', 'utf8');
-  for (const [method, label] of [['write','Write'],['read','Read'],['next','Next size'],['remove','Delete']]) {
+  for (const [method, label] of [['advance','Step'],['split','Split']]) {
     assert(hml.includes('onclick="' + method + '">' + label + '</text>'), 'Missing HML action ' + method);
   }
   checkProbe(page);
@@ -278,10 +257,10 @@ function textValues(node) {
   return [typeof value === 'function' ? value() : value].concat((node.children || []).flatMap(textValues));
 }
 const labels = textValues(view);
-for (const label of ['P0 16K', 'Delete OK', '16384 bytes', '7 ms', 'Write', 'Read', 'Next size', 'Delete']) {
+for (const label of ['P0 UTF8', 'Split REPLACE', 'File retained', '7 ms', 'Step', 'Split']) {
   assert(labels.includes(label), 'Missing packed render value: ' + label);
 }
-console.log('PASS: packed bounded-probe render bindings and labels.');
+console.log('PASS: packed UTF-8 probe render bindings and labels.');
 
 if (process.argv[3]) {
   const baseline = readBin(process.argv[3]);

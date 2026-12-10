@@ -4,11 +4,7 @@
   <text class="detail">{{ detail }}</text>
   <text class="time">{{ timeText }}</text>
   <div class="buttons">
-    <text class="action" onclick="write">Write</text>
-    <text class="action" onclick="read">Read</text>
-  </div>
-  <div class="buttons">
-    <text class="action" onclick="next">Next size</text>
-    <text class="action" onclick="remove">Delete</text>
+    <text class="action" onclick="advance">Step</text>
+    <text class="action" onclick="split">Split</text>
   </div>
 </div>
