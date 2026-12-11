@@ -57,8 +57,8 @@ const context=vm.createContext({
 });
 function checkProbe(page) {
   Object.assign(page,page.data);
-  assert.equal(page.title,'P0 Canvas 2');
-  let paths=[],path,clears=0;
+  assert.equal(page.title,'P0 Canvas 3');
+  let paths=[],path,clears=0,contexts=0;
   const ctx={
     fillRect(x,y,w,h){assert.equal(JSON.stringify([x,y,w,h]),'[0,0,256,160]');assert.equal(this.fillStyle,'#000000');clears++;paths=[];},
     beginPath(){path=[];},
@@ -66,7 +66,7 @@ function checkProbe(page) {
     lineTo(x,y){path.push(['L',x,y]);},
     stroke(){paths.push({color:this.strokeStyle,points:path});}
   };
-  page.$refs={plot:{getContext(type){assert.equal(type,'2d');return ctx;}}};
+  page.$refs={plot:{getContext(type){contexts++;assert.equal(type,'2d');return ctx;}}};
   page.load128();page.prev();assert.equal(clears,0);
   function geometry(count,cursor) {
     assert.equal(paths.length,cursor===128?6:7);
@@ -82,25 +82,42 @@ function checkProbe(page) {
     if(cursor!==128) assert.equal(JSON.stringify(paths[6].points),JSON.stringify([['M',cursor,8],['L',cursor,152]]));
     for(const p of paths) for(const [,x,y] of p.points) assert(Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<=256&&y>=0&&y<=160);
   }
+  // Accepted and suppressed event-only requests may not acquire a native context.
+  page.tap({globalX:140,globalY:200,offsetX:30,offsetY:70});
+  assert.equal(page.events,'Tap 1 G140,200');
+  assert.equal(page.coords,'O30,70 L-,-');
+  page.tap({globalX:240});
+  assert.equal(page.taps,1);
+  clock+=300;
+  page.tap({localX:38,localY:80});
+  assert.equal(page.coords,'O-,- L38,80');
+  assert.equal(contexts,0);
+  assert.equal(page.cursor,128);
   page.load64();assert.equal(page.status,'64x2 #1 JS 1ms');geometry(64,128);
   assert.equal(page.detail,'0min R94 M85');
-  page.load128();geometry(128,128);
-  page.prev();geometry(128,108);
-  page.next();geometry(128,128);
-  page.tap({x:100,y:200});assert.equal(page.cursor,128);assert.equal(page.events,'Tap 1 x100 y200 L-,-');
-  page.tap({localX:38,localY:80});geometry(128,38);assert.equal(page.detail,'-270min R72 M0');
-  page.tap({localX:999});assert.equal(page.cursor,38);
-  page.select(0);assert.equal(page.cursor,8);assert.equal(page.detail,'-360min R0 M0');
-  page.select(300);assert.equal(page.cursor,248);assert.equal(page.detail,'360min R40 M35');
-  page.now();geometry(128,128);
+  page.load128();page.prev();page.draw();
+  assert.equal(contexts,1);assert.equal(page.count,64);assert.equal(page.cursor,128);
+  clock+=300;page.load128();geometry(128,128);
+  clock+=300;page.prev();geometry(128,108);
+  clock+=300;page.next();geometry(128,128);
+  clock+=300;page.tap({globalX:100,globalY:200,localX:38,localY:80});
+  assert.equal(page.cursor,128);assert.equal(contexts,4);
+  clock+=300;page.select(0);assert.equal(page.cursor,8);assert.equal(page.detail,'-360min R0 M0');
+  clock+=300;page.select(300);assert.equal(page.cursor,248);assert.equal(page.detail,'360min R40 M35');
+  clock+=300;page.now();geometry(128,128);
+  // No delayed work is scheduled; dropped requests do not mutate selection.
   for(let i=0;i<50;i++)page.draw();
-  assert.equal(clears,40);assert.equal(page.frames,40);
+  assert.equal(clears,7);
+  for(let i=0;i<50;i++){clock+=300;page.draw();}
+  assert.equal(clears,20);assert.equal(page.frames,20);assert.equal(contexts,20);
+  for(let i=0;i<50;i++){clock+=300;page.tap({});}
+  assert.equal(page.taps,20);assert.equal(contexts,20);
   if(page.render)checkView(page);
   page.frames=0;page.$refs={plot:{getContext(){return {};}}};
-  page.draw();assert.equal(page.status,'Canvas API missing');assert.equal(page.failed,true);
+  page.draw();assert.equal(page.status,'Canvas API missing');assert.equal(page.failed,true);assert.equal(page.busy,false);
   page.failed=false;page.$refs={plot:{getContext(){throw Error('native unavailable');}}};
-  page.draw();assert.equal(page.status,'Canvas draw failed');
-  console.log('PASS: 64/128 vertices per series, exact jumps/dashes, clear/redraw, bounded frames, cursor, event diagnostics and failure paths.');
+  page.draw();assert.equal(page.status,'Canvas draw failed');assert.equal(page.busy,false);
+  console.log('PASS: geometry, event-only isolation, 250ms redraw/tap gates, unchanged dropped state, 20-frame cap, cursor and failure paths.');
 }
 function checkView(page) {
   const view=page.render(page);

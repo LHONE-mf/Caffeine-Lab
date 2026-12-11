@@ -1,7 +1,7 @@
 export default {
   data: {
-    title: 'P0 Canvas 2',
-    status: 'Press 64 first',
+    title: 'P0 Canvas 3',
+    status: 'Tap first / then 64',
     events: 'Tap 0',
     coords: 'Coordinates unknown',
     detail: 'Cursor at Now',
@@ -10,22 +10,22 @@ export default {
     frames: 0,
     taps: 0,
     drawn: false,
-    failed: false
+    failed: false,
+    busy: false,
+    lastDrawEnd: 0,
+    lastTap: 0
   },
-  load64() {
-    this.count = 64;
-    this.draw();
-  },
+  load64() { this.drawFrame(64, this.cursor); },
   load128() {
-    if (!this.drawn) return;
-    this.count = 128;
-    this.draw();
+    if (this.drawn) this.drawFrame(128, this.cursor);
   },
-  draw() {
-    if (this.failed || this.frames >= 40) return;
+  draw() { this.drawFrame(this.count, this.cursor); },
+  drawFrame(count, cursor) {
+    if (this.failed || this.busy || this.frames >= 20) return;
     var start = Date.now();
-    var count = this.count;
-    var cursor = this.cursor;
+    // Drop early requests, never queue them. Conservative 4 Hz ceiling.
+    if (this.frames > 0 && start - this.lastDrawEnd < 250) return;
+    this.busy = true;
     var r = [[8,152],[38,152],[38,80],[88,105],[88,32],[128,58]];
     var m = [[8,152],[38,152],[58,110],[88,119],[108,76],[128,67]];
     try {
@@ -55,6 +55,8 @@ export default {
       var elapsed = Date.now() - start;
       var rv = 152 - this.valueAt(r, 112, cursor);
       var mv = 152 - this.valueAt(m, 117, cursor);
+      this.count = count;
+      this.cursor = cursor;
       this.frames++;
       this.drawn = true;
       this.status = count + 'x2 #' + this.frames + ' JS ' + elapsed + 'ms';
@@ -62,6 +64,9 @@ export default {
     } catch (e) {
       this.failed = true;
       this.status = 'Canvas draw failed';
+    } finally {
+      this.lastDrawEnd = Date.now();
+      this.busy = false;
     }
   },
   marker(ctx, x, color) {
@@ -110,9 +115,8 @@ export default {
     return points[5][1];
   },
   select(x) {
-    if (!this.drawn || this.failed || this.frames >= 40) return;
-    this.cursor = Math.max(8, Math.min(248, Math.round(x)));
-    this.draw();
+    if (!this.drawn) return;
+    this.drawFrame(this.count, Math.max(8, Math.min(248, Math.round(x))));
   },
   prev() { this.select(this.cursor - 20); },
   now() { this.select(128); },
@@ -125,14 +129,15 @@ export default {
     } catch (e) { return '-'; }
   },
   tap(event) {
+    // Diagnostic only: this handler must never call Canvas, even if coordinates exist.
+    var now = Date.now();
+    if (this.taps >= 20 || (this.taps > 0 && now - this.lastTap < 250)) return;
+    this.lastTap = now;
     this.taps++;
-    var x = this.numeric(event, 'x'), y = this.numeric(event, 'y');
+    var gx = this.numeric(event, 'globalX'), gy = this.numeric(event, 'globalY');
+    var ox = this.numeric(event, 'offsetX'), oy = this.numeric(event, 'offsetY');
     var lx = this.numeric(event, 'localX'), ly = this.numeric(event, 'localY');
-    var keys = '';
-    try { if (event) keys = Object.keys(event).slice(0, 6).join(','); } catch (e) {}
-    this.events = 'Tap ' + this.taps + ' x' + x + ' y' + y + ' L' + lx + ',' + ly;
-    this.coords = keys ? keys.slice(0, 38) : 'No enumerable keys';
-    // Raw x/y may be screen coordinates. Do not silently interpret them as local.
-    if (typeof lx === 'number' && lx >= 0 && lx <= 256) this.select(lx);
+    this.events = 'Tap ' + this.taps + ' G' + gx + ',' + gy;
+    this.coords = 'O' + ox + ',' + oy + ' L' + lx + ',' + ly;
   }
 };
