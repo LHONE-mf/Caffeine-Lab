@@ -1,11 +1,12 @@
 export default {
   data: {
-    title: 'P0 Canvas 4',
-    status: 'Press 64 / tap plot',
+    title: 'P0 Canvas 5',
+    status: 'Press 64 / Range',
     events: 'Tap 0',
     coords: 'Coordinates unknown',
     detail: 'Cursor at Now',
     count: 64,
+    showRange: false,
     cursor: 128,
     frames: 0,
     taps: 0,
@@ -15,12 +16,14 @@ export default {
     lastDrawEnd: 0,
     lastTap: 0
   },
-  load64() { this.drawFrame(64, this.cursor); },
+  load64() { this.drawFrame(64, this.cursor, this.showRange); },
   load128() {
-    if (this.drawn) this.drawFrame(128, this.cursor);
+    if (this.drawn) this.drawFrame(128, this.cursor, this.showRange);
   },
-  draw() { this.drawFrame(this.count, this.cursor); },
-  drawFrame(count, cursor) {
+  range() {
+    if (this.drawn) this.drawFrame(this.count, this.cursor, !this.showRange);
+  },
+  drawFrame(count, cursor, showRange) {
     if (this.failed || this.busy || this.frames >= 20) return;
     var start = Date.now();
     // Drop early requests, never queue them. Conservative 4 Hz ceiling.
@@ -47,6 +50,10 @@ export default {
       ctx.lineTo(248, 152);
       ctx.stroke();
       this.marker(ctx, 128, '#ffffff');
+      if (showRange) {
+        this.bound(ctx, '#eddf85', r, 1.2, count / 2);
+        this.bound(ctx, '#9abf85', r, 0.8, count / 2);
+      }
       this.history(ctx, '#ffac50', r, count / 2);
       this.history(ctx, '#61c9ff', m, count / 2);
       this.forecast(ctx, '#ffac50', 58, 112, count / 2);
@@ -56,10 +63,11 @@ export default {
       var rv = 152 - this.valueAt(r, 112, cursor);
       var mv = 152 - this.valueAt(m, 117, cursor);
       this.count = count;
+      this.showRange = showRange;
       this.cursor = cursor;
       this.frames++;
       this.drawn = true;
-      this.status = count + 'x2 #' + this.frames + ' JS ' + elapsed + 'ms';
+      this.status = count + (showRange ? 'x4 #' : 'x2 #') + this.frames + ' JS ' + elapsed + 'ms';
       this.detail = ((cursor - 128) * 3) + 'min R' + rv + ' M' + mv;
     } catch (e) {
       this.failed = true;
@@ -68,6 +76,14 @@ export default {
       this.lastDrawEnd = Date.now();
       this.busy = false;
     }
+  },
+  bound(ctx, color, points, scale, count) {
+    var bound = [];
+    for (var i = 0; i < points.length; i++) {
+      bound.push([points[i][0], 152 - Math.round((152 - points[i][1]) * scale)]);
+    }
+    this.history(ctx, color, bound, count);
+    this.forecast(ctx, color, bound[5][1], 152 - Math.round(40 * scale), count);
   },
   marker(ctx, x, color) {
     ctx.strokeStyle = color;
@@ -116,7 +132,7 @@ export default {
   },
   select(x) {
     if (!this.drawn) return;
-    this.drawFrame(this.count, Math.max(8, Math.min(248, Math.round(x))));
+    this.drawFrame(this.count, Math.max(8, Math.min(248, Math.round(x))), this.showRange);
   },
   prev() { this.select(this.cursor - 20); },
   now() { this.select(128); },

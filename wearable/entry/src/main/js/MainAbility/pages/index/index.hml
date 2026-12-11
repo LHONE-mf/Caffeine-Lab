@@ -8,7 +8,7 @@
   <div class="buttons">
     <text class="action" onclick="load64">64</text>
     <text class="action" onclick="load128">128</text>
-    <text class="action" onclick="draw">Draw</text>
+    <text class="action" onclick="range">Range</text>
   </div>
   <div class="buttons">
     <text class="action" onclick="prev">Prev</text>

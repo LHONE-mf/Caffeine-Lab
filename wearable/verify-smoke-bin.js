@@ -57,7 +57,7 @@ const context=vm.createContext({
 });
 function checkProbe(page) {
   Object.assign(page,page.data);
-  assert.equal(page.title,'P0 Canvas 4');
+  assert.equal(page.title,'P0 Canvas 5');
   let paths=[],path,clears=0,contexts=0;
   const ctx={
     fillRect(x,y,w,h){assert.equal(JSON.stringify([x,y,w,h]),'[0,0,256,160]');assert.equal(this.fillStyle,'#000000');clears++;paths=[];},
@@ -67,7 +67,7 @@ function checkProbe(page) {
     stroke(){paths.push({color:this.strokeStyle,points:path});}
   };
   page.$refs={plot:{getContext(type){contexts++;assert.equal(type,'2d');return ctx;}}};
-  page.load128();page.prev();assert.equal(clears,0);
+  page.load128();page.prev();page.range();assert.equal(clears,0);
   function geometry(count,cursor) {
     assert.equal(paths.length,cursor===128?6:7);
     assert.equal(JSON.stringify(paths[1].points),JSON.stringify([['M',128,8],['L',128,152]]));
@@ -95,7 +95,7 @@ function checkProbe(page) {
   assert.equal(page.cursor,128);
   page.load64();assert.equal(page.status,'64x2 #1 JS 1ms');geometry(64,128);
   assert.equal(page.detail,'0min R94 M85');
-  page.load128();page.prev();page.draw();
+  page.load128();page.prev();page.range();assert.equal(page.showRange,false);
   assert.equal(contexts,1);assert.equal(page.count,64);assert.equal(page.cursor,128);
   clock+=300;page.load128();geometry(128,128);
   clock+=300;page.prev();geometry(128,108);
@@ -118,19 +118,48 @@ function checkProbe(page) {
   clock+=300;page.select(0);assert.equal(page.cursor,8);assert.equal(page.detail,'-360min R0 M0');
   clock+=300;page.select(300);assert.equal(page.cursor,248);assert.equal(page.detail,'360min R40 M35');
   clock+=300;page.now();geometry(128,128);
+  // Range toggles only on successful frames; no extra M bounds.
+  function rangeGeometry(count) {
+    assert.equal(page.showRange,true);
+    assert.equal(paths.length,10);
+    const colors=['#eddf85','#eddf85','#9abf85','#9abf85','#ffac50','#61c9ff','#ffac50','#61c9ff'];
+    for(let i=0;i<8;i++){
+      assert.equal(paths[i+2].color,colors[i]);
+      assert.equal(paths[i+2].points.length,count/2);
+    }
+    for(const [x,y] of [[38,152],[38,66],[88,96],[88,8]]) assert(paths[2].points.some(p=>p[1]===x&&p[2]===y));
+    for(const [x,y] of [[38,152],[38,94],[88,114],[88,56]]) assert(paths[4].points.some(p=>p[1]===x&&p[2]===y));
+    for(const [upper,lower,central] of [[2,4,6],[3,5,8]]){
+      for(let i=0;i<paths[central].points.length;i++){
+        const a=paths[upper].points[i],b=paths[lower].points[i],c=paths[central].points[i];
+        assert.equal(a[0],c[0]);assert.equal(b[0],c[0]);
+        assert.equal(a[1],c[1]);assert.equal(b[1],c[1]);
+        assert(a[2]<=c[2]&&b[2]>=c[2]);
+      }
+    }
+    for(const i of [3,5]) assert.equal(paths[i].points.filter(p=>p[0]==='M').length,10);
+    for(const p of paths)for(const [,x,y] of p.points)assert(Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<=256&&y>=0&&y<=160);
+    assert.equal(page.detail,'0min R94 M85');
+  }
+  page.range();assert.equal(page.showRange,false);
+  clock+=300;page.range();rangeGeometry(128);
+  assert.equal(page.status,'128x4 #13 JS 1ms');
+  page.range();assert.equal(page.showRange,true);
+  clock+=300;page.load64();rangeGeometry(64);
+  clock+=300;page.range();assert.equal(page.showRange,false);geometry(64,128);
   // No delayed work is scheduled; dropped requests do not mutate selection.
-  for(let i=0;i<50;i++)page.draw();
-  assert.equal(clears,12);
-  for(let i=0;i<50;i++){clock+=300;page.draw();}
+  for(let i=0;i<50;i++)page.load64();
+  assert.equal(clears,15);
+  for(let i=0;i<50;i++){clock+=300;page.load64();}
   assert.equal(clears,20);assert.equal(page.frames,20);assert.equal(contexts,20);
   for(let i=0;i<50;i++){clock+=300;page.tap({});}
   assert.equal(page.taps,20);assert.equal(contexts,20);
   if(page.render)checkView(page);
   page.frames=0;page.$refs={plot:{getContext(){return {};}}};
-  page.draw();assert.equal(page.status,'Canvas API missing');assert.equal(page.failed,true);assert.equal(page.busy,false);
+  page.load64();assert.equal(page.status,'Canvas API missing');assert.equal(page.failed,true);assert.equal(page.busy,false);
   page.failed=false;page.$refs={plot:{getContext(){throw Error('native unavailable');}}};
-  page.draw();assert.equal(page.status,'Canvas draw failed');assert.equal(page.busy,false);
-  console.log('PASS: geometry, globalX transform, edge clamps, no-op and rejected taps, 250ms gates, 20-frame cap and failure paths.');
+  page.load64();assert.equal(page.status,'Canvas draw failed');assert.equal(page.busy,false);
+  console.log('PASS: 64/128 two/four-series geometry, ordered R bounds, globalX selection, 250ms gates and 20-frame cap.');
 }
 function checkView(page) {
   const view=page.render(page);
@@ -149,7 +178,7 @@ function checkView(page) {
   checkClick(canvases[0],'tap');
   const labels=all.map(node=>valueOf(node.props&&node.props.attrs&&node.props.attrs.value));
   for(const label of [page.title,page.status,page.events,page.coords,page.detail]) assert(labels.includes(label),'Missing packed value: '+label);
-  for(const [label,method] of [['64','load64'],['128','load128'],['Draw','draw'],['Prev','prev'],['Now','now'],['Next','next']]) {
+  for(const [label,method] of [['64','load64'],['128','load128'],['Range','range'],['Prev','prev'],['Now','now'],['Next','next']]) {
     const node=all.find(n=>n.tag==='text'&&valueOf(n.props&&n.props.attrs&&n.props.attrs.value)===label);
     assert(node,'Missing control: '+label);
     checkClick(node,method);
@@ -163,7 +192,7 @@ if(process.argv[2]==='--source') {
   const page=vm.runInContext(transformed,context,{filename:root+'.js',timeout:1000});
   const hml=fs.readFileSync(root+'.hml','utf8');
   assert(hml.includes('<canvas ref="plot" class="plot" onclick="tap">'));
-  for(const handler of ['load64','load128','draw','prev','now','next']) assert(hml.includes('onclick="'+handler+'"'));
+  for(const handler of ['load64','load128','range','prev','now','next']) assert(hml.includes('onclick="'+handler+'"'));
   checkProbe(page);
   process.exit(0);
 }
