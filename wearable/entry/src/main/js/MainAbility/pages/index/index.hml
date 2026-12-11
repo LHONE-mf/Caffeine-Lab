@@ -1,17 +1,31 @@
-<div class="container" onswipe="swipe">
+<div class="container">
   <text class="title">{{ title }}</text>
-  <text class="page">{{ pageText }}</text>
-  <text class="detail">{{ swipeText }}</text>
+  <text class="number">{{ entry }}</text>
+  <text class="detail">{{ result }}</text>
   <div class="buttons">
-    <text class="action" onclick="prev">Prev</text>
-    <text class="action" onclick="next">Next</text>
+    <text class="key" onclick="k1">1</text>
+    <text class="key" onclick="k2">2</text>
+    <text class="key" onclick="k3">3</text>
   </div>
-  <text class="detail">{{ focusText }}</text>
-  <slider class="slider" ref="knob" min="0" max="100" value="50" onchange="changed"></slider>
-  <text class="detail">{{ valueText }}</text>
   <div class="buttons">
-    <text class="action" onclick="focus">Focus</text>
-    <text class="action" onclick="release">Release</text>
+    <text class="key" onclick="k4">4</text>
+    <text class="key" onclick="k5">5</text>
+    <text class="key" onclick="k6">6</text>
   </div>
-  <text class="detail">Physical button exits</text>
+  <div class="buttons">
+    <text class="key" onclick="k7">7</text>
+    <text class="key" onclick="k8">8</text>
+    <text class="key" onclick="k9">9</text>
+  </div>
+  <div class="buttons">
+    <text class="key" onclick="point">.</text>
+    <text class="key" onclick="k0">0</text>
+    <text class="key" onclick="back">Del</text>
+  </div>
+  <div class="buttons">
+    <text class="key" onclick="confirm">OK</text>
+    <text class="key" onclick="short">Short</text>
+    <text class="key" onclick="long">Long</text>
+  </div>
+  <text class="detail">{{ status }}</text>
 </div>

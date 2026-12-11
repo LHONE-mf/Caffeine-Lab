@@ -47,78 +47,77 @@ if (process.argv[2] === '--normalize-config') {
   process.exit(0);
 }
 
-// Native event delivery and focus are verified on the device, not by this mock.
+// Mock verifies input and vibration request boundaries, not physical haptics.
 function ViewModel(options) { Object.assign(this,options); }
+let clock=0, pending, calls=0, throws=false;
 const context=vm.createContext({
   ViewModel,
-  _c:(tag,props,children)=>({tag,props,children:(children||[]).filter(Boolean)})
+  Date:{now:()=>++clock},
+  _c:(tag,props,children)=>({tag,props,children:(children||[]).filter(Boolean)}),
+  requireNative:name=>{
+    assert.equal(name,'system.vibrator');
+    return {vibrate(op){assert(!pending);calls++;if(throws)throw Error('native');pending=op;}};
+  }
 });
 function checkProbe(page) {
   Object.assign(page,page.data);
-  const calls=[];
-  page.$refs={knob:{rotation(options){calls.push(options.focus);}}};
-  assert.equal(page.title,'P0 Gestures');
-  assert.equal(page.pageText,'Page 2 / 3');
-  if(page.onShow)page.onShow();
-  assert.equal(calls.length,0);
-  page.swipe({direction:'left'});assert.equal(page.pageIndex,3);
-  page.swipe({direction:'left'});assert.equal(page.pageIndex,3);
-  page.swipe({direction:'right'});assert.equal(page.pageIndex,2);
-  page.swipe({direction:'up'});assert.equal(page.pageIndex,2);
-  page.swipe({direction:'down'});assert.equal(page.swipeText,'Swipe 5 / down');
-  page.swipe({direction:'invalid'});page.swipe();assert.equal(page.swipes,5);
-  page.prev();page.prev();assert.equal(page.pageText,'Page 1 / 3');
-  page.next();assert.equal(page.pageText,'Page 2 / 3');
-  page.changed({value:50});page.changed({value:'60'});page.changed({value:NaN});page.changed({value:101});page.changed();
-  assert.equal(page.changes,0);
-  page.changed({value:60});assert.equal(page.valueText,'Slider: 60 / events 1');
-  page.focus();page.focus();assert.equal(JSON.stringify(calls),'[true]');
-  assert.equal(page.focusText,'Crown: requested');
-  page.changed({value:75});page.changed({value:25});assert.equal(page.valueText,'Slider: 25 / events 3');
-  page.release();page.release();assert.equal(JSON.stringify(calls),'[true,false]');
-  page.focus();page.onHide();page.onDestroy();assert.equal(JSON.stringify(calls),'[true,false,true,false]');
-  page.focus();page.onDestroy();assert.equal(JSON.stringify(calls),'[true,false,true,false,true,false]');
-  page.$refs={knob:{}};page.focus();assert.equal(page.focusText,'Crown API missing');
-  page.focusFailed=false;page.$refs={knob:{rotation(){throw Error('native');}}};page.focus();
-  assert.equal(page.focusText,'Crown focus failed');
-  page.focusFailed=false;page.$refs={knob:{rotation(o){if(!o.focus)throw Error('native');}}};page.focus();page.release();
-  assert.equal(page.focusText,'Release failed / exit');assert.equal(page.focused,false);assert.equal(page.focusFailed,true);
+  assert.equal(page.title,'P0 Input');
+  assert.equal(calls,0);
+  page.k0();page.k0();assert.equal(page.entry,'0');
+  page.k1();page.k2();page.k3();page.k4();assert.equal(page.entry,'123');
+  page.point();page.point();page.confirm();assert.equal(page.result,'Incomplete number');
+  page.k4();page.k5();page.k6();assert.equal(page.entry,'123.45');
+  page.confirm();assert.equal(page.result,'OK: 123.45');
+  page.back();assert.equal(page.entry,'123.4');assert.equal(page.result,'Not confirmed');
+  for(let i=0;i<8;i++)page.back();assert.equal(page.entry,'0');
+  page.point();page.k0();page.k5();page.confirm();assert.equal(page.result,'OK: 0.05');
+  assert.equal(calls,0);
+  page.short();page.long();assert.equal(calls,1);assert.equal(pending.mode,'short');
+  const first=pending;first.success();assert.equal(page.busy,true);
+  pending=undefined;first.complete();assert.equal(page.status,'short OK #1');
+  page.long();assert.equal(calls,1);
+  clock+=1600;page.long();assert.equal(pending.mode,'long');
+  const second=pending;first.complete();assert.equal(page.busy,true);
+  second.fail('denied',201);second.success();pending=undefined;second.complete();
+  assert.equal(page.status,'long FAIL 201 #2');
+  clock+=1600;page.short();const third=pending;pending=undefined;third.complete();
+  assert.equal(page.status,'short UNKNOWN #3');
+  clock+=1600;page.short();const fourth=pending;pending=undefined;fourth.success();fourth.complete();
+  clock+=1600;page.long();assert.equal(calls,4);
+  Object.assign(page,page.data);page.short();const late=pending;pending=undefined;
+  page.onHide();late.success();late.complete();assert.equal(page.status,'Cancelled / reopen');
+  page.long();assert.equal(calls,5);
+  Object.assign(page,page.data);throws=true;page.short();assert.equal(page.status,'short THROW');assert.equal(page.stopped,true);
+  throws=false;
   if(page.render)checkView(page);
-  console.log('PASS: swipe directions, bounded page counter, touch fallback, slider values, explicit focus/release, lifecycle and failures.');
+  console.log('PASS: bounded decimal keypad, confirmation, vibration modes, callback/cooldown/cap, cancellation and throw.');
 }
 function checkView(page) {
   const view=page.render(page);
   assert.equal(view.tag,'div');
-  function event(node,name,method){
-    const props=node.props||{};
-    const events=props.onBubbleEvents||{};
-    const handler=events[name]||(props.on||{})[name];
-    assert(typeof handler==='function'||handler===method,'Missing packed '+name+': '+method+' keys '+Object.keys(props));
-    assert.equal(typeof page[method],'function');
-  }
-  event(view,'swipe','swipe');
   function nodes(node){return [node].concat((node.children||[]).flatMap(nodes));}
   function valueOf(v){return typeof v==='function'?v():v;}
-  const all=nodes(view), sliders=all.filter(n=>n.tag==='slider');
-  assert.equal(sliders.length,1);
-  event(sliders[0],'change','changed');
+  const all=nodes(view);
   const labels=all.map(n=>valueOf(n.props&&n.props.attrs&&n.props.attrs.value));
-  for(const label of [page.title,page.pageText,page.swipeText,page.focusText,page.valueText])assert(labels.includes(label),'Missing packed value: '+label);
-  for(const [label,method] of [['Prev','prev'],['Next','next'],['Focus','focus'],['Release','release']]){
-    const node=all.find(n=>n.tag==='text'&&valueOf(n.props&&n.props.attrs&&n.props.attrs.value)===label);
-    assert(node,'Missing control: '+label);event(node,'click',method);
+  for(const label of [page.title,page.entry,page.result,page.status])assert(labels.includes(label),'Missing packed value: '+label);
+  for(const [label,method] of [["0","k0"],["1","k1"],["2","k2"],["3","k3"],["4","k4"],["5","k5"],["6","k6"],["7","k7"],["8","k8"],["9","k9"],[".","point"],["Del","back"],["OK","confirm"],["Short","short"],["Long","long"]]){
+    const node=all.find(n=>n.tag==='text'&&valueOf(n.props&&n.props.attrs&&n.props.attrs.value)===label&&n.props.onBubbleEvents&&n.props.onBubbleEvents.click);
+    assert(node,'Missing control: '+label);
+    const handler=node.props.onBubbleEvents.click;
+    assert(typeof handler==='function'||handler===method,'Missing binding: '+method);
+    assert.equal(typeof page[method],'function');
   }
 }
 if(process.argv[2]==='--source') {
   const root=__dirname+'/entry/src/main/js/MainAbility/pages/index/index';
   const source=fs.readFileSync(root+'.js','utf8');
-  assert(!source.includes('import '),'No native module imports for gesture probe');
-  const transformed=source.replace('export default {','({').replace(/};\s*$/,'})');
+  assert(source.includes("import vibrator from '@system.vibrator';"));
+  const transformed=source.replace("import vibrator from '@system.vibrator';","var vibrator = requireNative('system.vibrator');").replace('export default {','({').replace(/};\s*$/,'})');
   const page=vm.runInContext(transformed,context,{filename:root+'.js',timeout:1000});
   const hml=fs.readFileSync(root+'.hml','utf8');
-  assert(hml.includes('class="container" onswipe="swipe"'));
-  assert(hml.includes('ref="knob" min="0" max="100" value="50" onchange="changed"'));
-  for(const handler of ['prev','next','focus','release'])assert(hml.includes('onclick="'+handler+'"'));
+  for(const [label,method] of [["0","k0"],["1","k1"],["2","k2"],["3","k3"],["4","k4"],["5","k5"],["6","k6"],["7","k7"],["8","k8"],["9","k9"],[".","point"],["Del","back"],["OK","confirm"],["Short","short"],["Long","long"]])assert(hml.includes('onclick="'+method+'">'+label+'</text>'));
+  const config=JSON.parse(fs.readFileSync(__dirname+'/entry/src/main/config.json','utf8'));
+  assert(config.module.reqPermissions.some(p=>p.name==='ohos.permission.VIBRATE'));
   checkProbe(page);
   process.exit(0);
 }
@@ -129,6 +128,7 @@ assert.equal(config.app.bundleName, bundle);
 assert.equal(config.app.version.code, 5);
 assert.equal(config.app.version.name, '0.1.4');
 const moduleConfig = config.module;
+assert(moduleConfig.reqPermissions.some(p=>p.name==='ohos.permission.VIBRATE'));
 const ability = moduleConfig.abilities.find(item => item.name === moduleConfig.mainAbility);
 assert(ability, 'Missing main ability');
 const route = moduleConfig.js.find(item => item.name === ability.name);
@@ -147,7 +147,7 @@ const page = evaluate(root + route.pages[0] + '.js');
 assert.equal(typeof page.render, 'function');
 assert(page.styleSheet && page.data, 'Missing page styles or data');
 checkProbe(page);
-console.log('PASS: packed gesture and slider bindings and labels.');
+console.log('PASS: packed keypad and vibration bindings, labels and permission.');
 
 if (process.argv[3]) {
   const baseline = readBin(process.argv[3]);
