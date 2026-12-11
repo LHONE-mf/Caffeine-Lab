@@ -152,7 +152,7 @@ if(process.argv[2]==='--source') {
   const root=__dirname+'/entry/src/main/js/MainAbility/pages/index/index';
   const source=fs.readFileSync(root+'.js','utf8');
   assert(!source.includes('import '),'Chart probe must not use a native storage module');
-  const transformed=source.replace('export default {','({').replace(/};\\s*$/,'})');
+  const transformed=source.replace('export default {','({').replace(/};\s*$/,'})');
   const page=vm.runInContext(transformed,context,{filename:root+'.js',timeout:1000});
   const hml=fs.readFileSync(root+'.hml','utf8');
   for(const points of [17,64,128]) {
