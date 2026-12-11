@@ -142,18 +142,19 @@ function checkView(page) {
   assert.equal(valueOf(attrs.options).xAxis.max,page['ops'+page.points].xAxis.max);
   assert.equal(valueOf(attrs.datasets).length,page['data'+page.points].length);
   assert.equal(valueOf(attrs.datasets)[0].data.length,page.points);
-  // A chart click is a capability under test, not a prerequisite for the
-  // density probe. The previous SDK build emitted no chart props.on.
-  const chartClick=charts[0].props.on && charts[0].props.on.click;
-  if(chartClick!==undefined) {
-    assert.equal(typeof chartClick,'function','Malformed packed chart click');
+  const bindings = [['64','load64'],['128','load128'],['Range','range'],['Prev','prev'],['Next','next'],['Update','update']];
+  function checkClick(node,method) {
+    const events=node.props.onBubbleEvents;
+    const click=events && events.click;
+    assert(typeof click==='function'||click===method,
+      'Missing or invalid packed click for '+method+'; events='+Object.keys(events||{}).join(',')+'; value='+String(click));
+    assert.equal(typeof page[method],'function');
   }
-  console.log('Chart '+page.points+' click binding: '+(chartClick===undefined?'ABSENT in props.on (not verified)':'PRESENT in props.on (native delivery unverified)')+'; props='+Object.keys(charts[0].props).join(','));
-  for(const label of ['64','128','Range','Prev','Next','Update']) {
+  checkClick(charts[0],'tap');
+  for(const [label,method] of bindings) {
     const control=all.find(node=>node.tag==='text'&&valueOf(node.props&&node.props.attrs&&node.props.attrs.value)===label);
     assert(control,'Missing control: '+label);
-    const click=control.props.on && control.props.on.click;
-    assert.equal(typeof click,'function','Missing packed control click: '+label+'; props='+Object.keys(control.props).join(','));
+    checkClick(control,method);
   }
   const labels=all.map(node=>valueOf(node.props&&node.props.attrs&&node.props.attrs.value));
   for(const label of [page.title,page.status,page.events,page.detail,'64','128','Range','Prev','Next','Update']) {
