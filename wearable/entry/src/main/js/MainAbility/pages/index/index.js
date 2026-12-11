@@ -1,17 +1,9 @@
-import vibrator from '@system.vibrator';
-
-var generation = 0;
-
 export default {
   data: {
-    title: 'P0 Input',
+    title: 'P0 Input 2',
     entry: '0',
     result: 'Enter / OK',
-    status: 'Vibration ready',
-    busy: false,
-    stopped: false,
-    calls: 0,
-    lastEnd: 0
+    status: 'Keypad only'
   },
   digit(d) {
     var value = this.entry;
@@ -47,41 +39,8 @@ export default {
     }
     this.result = 'OK: ' + Number(this.entry);
   },
-  short() { this.pulse('short'); },
-  long() { this.pulse('long'); },
-  pulse(mode) {
-    var now = Date.now();
-    if (this.busy || this.stopped || this.calls >= 4 ||
-        (this.calls > 0 && now - this.lastEnd < 1500)) return;
-    var page = this, token = ++generation;
-    var outcome = '';
-    this.calls++;
-    this.busy = true;
-    this.status = mode + ' pending';
-    function active() { return token === generation && page.busy; }
-    function finish(label) {
-      if (!active()) return;
-      page.status = label;
-      page.lastEnd = Date.now();
-      page.busy = false;
-    }
-    try {
-      vibrator.vibrate({
-        mode: mode,
-        success: function () { if (active() && !outcome) outcome = 'OK'; },
-        fail: function (message, code) { if (active() && !outcome) outcome = 'FAIL ' + code; },
-        complete: function () { finish(mode + ' ' + (outcome || 'UNKNOWN') + ' #' + page.calls); }
-      });
-    } catch (e) { finish(mode + ' THROW'); page.stopped = true; }
-  },
-  onHide() { this.cancel(); },
-  onDestroy() { this.cancel(); },
-  cancel() {
-    generation++;
-    if (this.busy) {
-      this.busy = false;
-      this.stopped = true;
-      this.status = 'Cancelled / reopen';
-    }
+  clear() {
+    this.entry = '0';
+    this.result = 'Not confirmed';
   }
 };

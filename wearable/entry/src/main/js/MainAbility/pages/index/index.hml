@@ -24,8 +24,7 @@
   </div>
   <div class="buttons">
     <text class="key" onclick="confirm">OK</text>
-    <text class="key" onclick="short">Short</text>
-    <text class="key" onclick="long">Long</text>
+    <text class="key" onclick="clear">Clear</text>
   </div>
   <text class="detail">{{ status }}</text>
 </div>
