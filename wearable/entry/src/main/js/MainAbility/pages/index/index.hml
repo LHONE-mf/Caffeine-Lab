@@ -3,13 +3,16 @@
   <text class="status">{{ status }}</text>
   <canvas ref="plot" class="plot" onclick="tap"></canvas>
   <text class="detail">{{ events }}</text>
+  <text class="detail">{{ coords }}</text>
   <text class="detail">{{ detail }}</text>
   <div class="buttons">
+    <text class="action" onclick="load64">64</text>
+    <text class="action" onclick="load128">128</text>
     <text class="action" onclick="draw">Draw</text>
   </div>
   <div class="buttons">
-    <text class="action" onclick="left">-6h</text>
+    <text class="action" onclick="prev">Prev</text>
     <text class="action" onclick="now">Now</text>
-    <text class="action" onclick="right">+6h</text>
+    <text class="action" onclick="next">Next</text>
   </div>
 </div>
