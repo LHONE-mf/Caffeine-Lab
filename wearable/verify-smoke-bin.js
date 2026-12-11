@@ -57,7 +57,7 @@ const context=vm.createContext({
 });
 function checkProbe(page) {
   Object.assign(page,page.data);
-  assert.equal(page.title,'P0 Canvas 3');
+  assert.equal(page.title,'P0 Canvas 4');
   let paths=[],path,clears=0,contexts=0;
   const ctx={
     fillRect(x,y,w,h){assert.equal(JSON.stringify([x,y,w,h]),'[0,0,256,160]');assert.equal(this.fillStyle,'#000000');clears++;paths=[];},
@@ -82,15 +82,15 @@ function checkProbe(page) {
     if(cursor!==128) assert.equal(JSON.stringify(paths[6].points),JSON.stringify([['M',cursor,8],['L',cursor,152]]));
     for(const p of paths) for(const [,x,y] of p.points) assert(Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<=256&&y>=0&&y<=160);
   }
-  // Accepted and suppressed event-only requests may not acquire a native context.
+  // Pre-draw taps and suppressed requests may not acquire a native context.
   page.tap({globalX:140,globalY:200,offsetX:30,offsetY:70});
   assert.equal(page.events,'Tap 1 G140,200');
-  assert.equal(page.coords,'O30,70 L-,-');
+  assert.equal(page.coords,'Local 35 / target 35');
   page.tap({globalX:240});
   assert.equal(page.taps,1);
   clock+=300;
   page.tap({localX:38,localY:80});
-  assert.equal(page.coords,'O-,- L38,80');
+  assert.equal(page.coords,'Outside / no globalX');
   assert.equal(contexts,0);
   assert.equal(page.cursor,128);
   page.load64();assert.equal(page.status,'64x2 #1 JS 1ms');geometry(64,128);
@@ -102,12 +102,25 @@ function checkProbe(page) {
   clock+=300;page.next();geometry(128,128);
   clock+=300;page.tap({globalX:100,globalY:200,localX:38,localY:80});
   assert.equal(page.cursor,128);assert.equal(contexts,4);
+  clock+=300;page.tap({globalX:134,globalY:193});
+  geometry(128,29);assert.equal(page.coords,'Local 29 / target 29');
+  page.tap({globalX:337});assert.equal(page.cursor,29);assert.equal(contexts,5);
+  clock+=300;page.tap({globalX:231,globalY:153});
+  geometry(128,126);assert.equal(page.detail,'-6min R95 M84');
+  clock+=300;page.tap({globalX:337,globalY:168});
+  geometry(128,232);assert.equal(page.detail,'312min R47 M42');
+  clock+=300;page.tap({globalX:337});assert.equal(contexts,7);
+  clock+=300;page.tap({globalX:105});
+  geometry(128,8);assert.equal(page.detail,'-360min R0 M0');
+  clock+=300;page.tap({globalX:361});
+  geometry(128,248);assert.equal(page.detail,'360min R40 M35');
+  clock+=300;page.tap({globalX:362});assert.equal(page.cursor,248);assert.equal(contexts,9);
   clock+=300;page.select(0);assert.equal(page.cursor,8);assert.equal(page.detail,'-360min R0 M0');
   clock+=300;page.select(300);assert.equal(page.cursor,248);assert.equal(page.detail,'360min R40 M35');
   clock+=300;page.now();geometry(128,128);
   // No delayed work is scheduled; dropped requests do not mutate selection.
   for(let i=0;i<50;i++)page.draw();
-  assert.equal(clears,7);
+  assert.equal(clears,12);
   for(let i=0;i<50;i++){clock+=300;page.draw();}
   assert.equal(clears,20);assert.equal(page.frames,20);assert.equal(contexts,20);
   for(let i=0;i<50;i++){clock+=300;page.tap({});}
@@ -117,7 +130,7 @@ function checkProbe(page) {
   page.draw();assert.equal(page.status,'Canvas API missing');assert.equal(page.failed,true);assert.equal(page.busy,false);
   page.failed=false;page.$refs={plot:{getContext(){throw Error('native unavailable');}}};
   page.draw();assert.equal(page.status,'Canvas draw failed');assert.equal(page.busy,false);
-  console.log('PASS: geometry, event-only isolation, 250ms redraw/tap gates, unchanged dropped state, 20-frame cap, cursor and failure paths.');
+  console.log('PASS: geometry, globalX transform, edge clamps, no-op and rejected taps, 250ms gates, 20-frame cap and failure paths.');
 }
 function checkView(page) {
   const view=page.render(page);

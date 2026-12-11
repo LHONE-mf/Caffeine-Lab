@@ -1,7 +1,7 @@
 export default {
   data: {
-    title: 'P0 Canvas 3',
-    status: 'Tap first / then 64',
+    title: 'P0 Canvas 4',
+    status: 'Press 64 / tap plot',
     events: 'Tap 0',
     coords: 'Coordinates unknown',
     detail: 'Cursor at Now',
@@ -129,15 +129,21 @@ export default {
     } catch (e) { return '-'; }
   },
   tap(event) {
-    // Diagnostic only: this handler must never call Canvas, even if coordinates exist.
     var now = Date.now();
-    if (this.taps >= 20 || (this.taps > 0 && now - this.lastTap < 250)) return;
+    if (this.failed || this.taps >= 20 || (this.taps > 0 && now - this.lastTap < 250)) return;
     this.lastTap = now;
     this.taps++;
     var gx = this.numeric(event, 'globalX'), gy = this.numeric(event, 'globalY');
-    var ox = this.numeric(event, 'offsetX'), oy = this.numeric(event, 'offsetY');
-    var lx = this.numeric(event, 'localX'), ly = this.numeric(event, 'localY');
     this.events = 'Tap ' + this.taps + ' G' + gx + ',' + gy;
-    this.coords = 'O' + ox + ',' + oy + ' L' + lx + ',' + ly;
+    // Diagnostic layout: 466px root, centered 256px plot, nominal origin 105px.
+    // The device test must confirm the coordinate system and scale.
+    if (typeof gx !== 'number' || gx < 105 || gx > 361) {
+      this.coords = 'Outside / no globalX';
+      return;
+    }
+    var local = gx - 105;
+    var target = Math.max(8, Math.min(248, local));
+    this.coords = 'Local ' + local + ' / target ' + target;
+    if (this.drawn && target !== this.cursor) this.select(target);
   }
 };
