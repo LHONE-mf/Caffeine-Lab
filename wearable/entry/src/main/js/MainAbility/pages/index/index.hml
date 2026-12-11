@@ -6,9 +6,9 @@
   <text class="detail">{{ coords }}</text>
   <text class="detail">{{ detail }}</text>
   <div class="buttons">
-    <text class="action" onclick="load64">64</text>
-    <text class="action" onclick="load128">128</text>
-    <text class="action" onclick="range">Range</text>
+    <text class="action" onclick="saveA">Save A</text>
+    <text class="action" onclick="saveB">Save B</text>
+    <text class="action" onclick="load">Load</text>
   </div>
   <div class="buttons">
     <text class="action" onclick="prev">Prev</text>

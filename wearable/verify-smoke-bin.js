@@ -47,119 +47,99 @@ if (process.argv[2] === '--normalize-config') {
   process.exit(0);
 }
 
-// Mock verifies geometry and bounded calls, not native rendering.
+// Deterministic native mocks; no device timing or persistence guarantee.
 function ViewModel(options) { Object.assign(this,options); }
-let clock = 0;
+let clock=0, pending, timer, timerSeq=0, inside=false, calls=0;
+const uri='internal://app/p0_combined_graph.json';
+const a='{"version":1,"scale":60}', b='{"version":2,"scale":100}';
+let disk;
+function enqueue(method,op) {
+  assert(!inside && !pending && !timer,'Native I/O overlap');
+  assert.equal(op.uri,uri);
+  calls++;
+  pending={method,op};
+}
 const context=vm.createContext({
   ViewModel,
-  Date: {now:()=>++clock},
-  _c:(tag,props,children)=>({tag,props,children:(children||[]).filter(Boolean)})
+  Date:{now:()=>++clock},
+  _c:(tag,props,children)=>({tag,props,children:(children||[]).filter(Boolean)}),
+  requireNative:name=>{
+    assert.equal(name,'system.file');
+    return {writeText:op=>enqueue('write',op),readText:op=>enqueue('read',op)};
+  },
+  setTimeout:(fn,delay)=>{assert(!timer);assert(delay===100||delay===250);timer={fn,delay,id:++timerSeq};return timer.id;},
+  clearTimeout:id=>{if(timer&&timer.id===id)timer=undefined;}
 });
 function checkProbe(page) {
-  Object.assign(page,page.data);
-  assert.equal(page.title,'P0 Canvas 5');
-  let paths=[],path,clears=0,contexts=0;
+  let paths=[],path,clears=0;
   const ctx={
-    fillRect(x,y,w,h){assert.equal(JSON.stringify([x,y,w,h]),'[0,0,256,160]');assert.equal(this.fillStyle,'#000000');clears++;paths=[];},
+    fillRect(x,y,w,h){assert.equal(JSON.stringify([x,y,w,h]),'[0,0,256,160]');clears++;paths=[];},
     beginPath(){path=[];},
     moveTo(x,y){path.push(['M',x,y]);},
     lineTo(x,y){path.push(['L',x,y]);},
     stroke(){paths.push({color:this.strokeStyle,points:path});}
   };
-  page.$refs={plot:{getContext(type){contexts++;assert.equal(type,'2d');return ctx;}}};
-  page.load128();page.prev();page.range();assert.equal(clears,0);
-  function geometry(count,cursor) {
-    assert.equal(paths.length,cursor===128?6:7);
-    assert.equal(JSON.stringify(paths[1].points),JSON.stringify([['M',128,8],['L',128,152]]));
-    for(let i=2;i<6;i++) assert.equal(paths[i].points.length,count/2);
-    const jumps=paths[2].points;
-    for(const [x,y] of [[38,152],[38,80],[88,105],[88,32]]) assert(jumps.some(p=>p[1]===x&&p[2]===y),'Missing exact jump endpoint');
-    for(let i=4;i<6;i++) {
-      const dash=paths[i].points;
-      assert.equal(dash.filter(p=>p[0]==='M').length,10);
-      for(let j=1;j<dash.length;j++) if(dash[j][0]==='M') assert.equal(dash[j][1]-dash[j-1][1],4);
-    }
-    if(cursor!==128) assert.equal(JSON.stringify(paths[6].points),JSON.stringify([['M',cursor,8],['L',cursor,152]]));
-    for(const p of paths) for(const [,x,y] of p.points) assert(Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<=256&&y>=0&&y<=160);
+  function reopen(){
+    assert(!pending&&!timer);
+    Object.assign(page,page.data);
+    page.$refs={plot:{getContext(type){assert(!inside&&!pending&&!timer,'Canvas overlapped I/O');assert.equal(type,'2d');return ctx;}}};
+    assert.equal(page.title,'P0 Combined');
   }
-  // Pre-draw taps and suppressed requests may not acquire a native context.
-  page.tap({globalX:140,globalY:200,offsetX:30,offsetY:70});
-  assert.equal(page.events,'Tap 1 G140,200');
-  assert.equal(page.coords,'Local 35 / target 35');
-  page.tap({globalX:240});
-  assert.equal(page.taps,1);
-  clock+=300;
-  page.tap({localX:38,localY:80});
-  assert.equal(page.coords,'Outside / no globalX');
-  assert.equal(contexts,0);
-  assert.equal(page.cursor,128);
-  page.load64();assert.equal(page.status,'64x2 #1 JS 1ms');geometry(64,128);
-  assert.equal(page.detail,'0min R94 M85');
-  page.load128();page.prev();page.range();assert.equal(page.showRange,false);
-  assert.equal(contexts,1);assert.equal(page.count,64);assert.equal(page.cursor,128);
-  clock+=300;page.load128();geometry(128,128);
-  clock+=300;page.prev();geometry(128,108);
-  clock+=300;page.next();geometry(128,128);
-  clock+=300;page.tap({globalX:100,globalY:200,localX:38,localY:80});
-  assert.equal(page.cursor,128);assert.equal(contexts,4);
-  clock+=300;page.tap({globalX:134,globalY:193});
-  geometry(128,29);assert.equal(page.coords,'Local 29 / target 29');
-  page.tap({globalX:337});assert.equal(page.cursor,29);assert.equal(contexts,5);
-  clock+=300;page.tap({globalX:231,globalY:153});
-  geometry(128,126);assert.equal(page.detail,'-6min R95 M84');
-  clock+=300;page.tap({globalX:337,globalY:168});
-  geometry(128,232);assert.equal(page.detail,'312min R47 M42');
-  clock+=300;page.tap({globalX:337});assert.equal(contexts,7);
-  clock+=300;page.tap({globalX:105});
-  geometry(128,8);assert.equal(page.detail,'-360min R0 M0');
-  clock+=300;page.tap({globalX:361});
-  geometry(128,248);assert.equal(page.detail,'360min R40 M35');
-  clock+=300;page.tap({globalX:362});assert.equal(page.cursor,248);assert.equal(contexts,9);
-  clock+=300;page.select(0);assert.equal(page.cursor,8);assert.equal(page.detail,'-360min R0 M0');
-  clock+=300;page.select(300);assert.equal(page.cursor,248);assert.equal(page.detail,'360min R40 M35');
-  clock+=300;page.now();geometry(128,128);
-  // Range toggles only on successful frames; no extra M bounds.
-  function rangeGeometry(count) {
-    assert.equal(page.showRange,true);
-    assert.equal(paths.length,10);
-    const colors=['#eddf85','#eddf85','#9abf85','#9abf85','#ffac50','#61c9ff','#ffac50','#61c9ff'];
-    for(let i=0;i<8;i++){
-      assert.equal(paths[i+2].color,colors[i]);
-      assert.equal(paths[i+2].points.length,count/2);
-    }
-    for(const [x,y] of [[38,152],[38,66],[88,96],[88,8]]) assert(paths[2].points.some(p=>p[1]===x&&p[2]===y));
-    for(const [x,y] of [[38,152],[38,94],[88,114],[88,56]]) assert(paths[4].points.some(p=>p[1]===x&&p[2]===y));
-    for(const [upper,lower,central] of [[2,4,6],[3,5,8]]){
-      for(let i=0;i<paths[central].points.length;i++){
-        const a=paths[upper].points[i],b=paths[lower].points[i],c=paths[central].points[i];
-        assert.equal(a[0],c[0]);assert.equal(b[0],c[0]);
-        assert.equal(a[1],c[1]);assert.equal(b[1],c[1]);
-        assert(a[2]<=c[2]&&b[2]>=c[2]);
-      }
-    }
-    for(const i of [3,5]) assert.equal(paths[i].points.filter(p=>p[0]==='M').length,10);
-    for(const p of paths)for(const [,x,y] of p.points)assert(Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<=256&&y>=0&&y<=160);
-    assert.equal(page.detail,'0min R94 M85');
+  function ignored(){
+    const n=calls,c=clears;
+    page.saveA();page.saveB();page.load();page.prev();page.tap({globalX:140});
+    assert.equal(calls,n);assert.equal(clears,c);
   }
-  page.range();assert.equal(page.showRange,false);
-  clock+=300;page.range();rangeGeometry(128);
-  assert.equal(page.status,'128x4 #13 JS 1ms');
-  page.range();assert.equal(page.showRange,true);
-  clock+=300;page.load64();rangeGeometry(64);
-  clock+=300;page.range();assert.equal(page.showRange,false);geometry(64,128);
-  // No delayed work is scheduled; dropped requests do not mutate selection.
-  for(let i=0;i<50;i++)page.load64();
-  assert.equal(clears,15);
-  for(let i=0;i<50;i++){clock+=300;page.load64();}
-  assert.equal(clears,20);assert.equal(page.frames,20);assert.equal(contexts,20);
-  for(let i=0;i<50;i++){clock+=300;page.tap({});}
-  assert.equal(page.taps,20);assert.equal(contexts,20);
+  function respond(method,custom){
+    assert(pending);assert.equal(pending.method,method);
+    const op=pending.op;pending=undefined;
+    const c=clears,n=calls;
+    inside=true;clock+=7;
+    if(custom)custom(op);
+    else if(method==='write'){assert.equal(op.append,false);assert(op.text===a||op.text===b);disk=op.text;op.success();}
+    else {assert.equal(op.position,0);assert.equal(op.length,128);op.success({text:disk});}
+    inside=false;
+    assert.equal(clears,c);assert.equal(calls,n);
+    return op;
+  }
+  function fire(delay){
+    assert(timer);assert.equal(timer.delay,delay);
+    const fn=timer.fn;timer=undefined;clock+=delay;fn();
+  }
+  function geometry(scale){
+    assert.equal(page.scale,scale);assert.equal(paths.length,10);
+    for(let i=2;i<10;i++)assert.equal(paths[i].points.length,64);
+    for(const [u,l,c] of [[2,4,6],[3,5,8]])for(let i=0;i<64;i++){
+      assert(paths[u].points[i][2]<=paths[c].points[i][2]);
+      assert(paths[l].points[i][2]>=paths[c].points[i][2]);
+    }
+    for(const p of paths)for(const [,x,y] of p.points)assert(x>=0&&x<=256&&y>=0&&y<=160);
+    assert.equal(page.detail,scale===60?'0min R56 M51':'0min R94 M85');
+  }
+  reopen();assert.equal(calls,0);assert.equal(clears,0);
+  page.saveA();ignored();const old=respond('write');ignored();
+  old.success();fire(100);ignored();respond('read');ignored();
+  assert.equal(page.scale,0);fire(250);geometry(60);assert.equal(clears,1);
+  assert.equal(page.coords,'File A / 60%');
+  page.saveB();assert(!pending);clock+=300;
+  page.saveB();respond('write');fire(100);respond('read');fire(250);geometry(100);
+  assert.equal(clears,2);
+  page.onHide();reopen();page.load();respond('read');fire(250);geometry(100);
+  assert.equal(clears,3);
+  clock+=300;page.tap({globalX:317,globalY:221});
+  assert.equal(page.cursor,212);assert.equal(page.detail,'252min R56 M50');assert.equal(clears,4);
+  clock+=300;page.saveA();respond('write');fire(100);
+  respond('read',op=>op.success({text:b}));assert.equal(page.events,'Read MISMATCH');ignored();
+  assert.equal(clears,4);assert.equal(page.scale,100);
+  reopen();page.saveB();respond('write',op=>op.fail('IO',300));assert.equal(page.events,'Write FAIL 300');ignored();
+  reopen();page.load();respond('read',op=>op.fail('Missing',301));assert.equal(page.events,'Read FAIL 301');ignored();
+  reopen();page.saveA();respond('write');const stale=timer.fn;page.onHide();stale();assert(!pending&&!timer);ignored();
+  reopen();page.load();const late=pending.op;page.onDestroy();pending=undefined;late.success({text:a});assert(!timer);ignored();
+  reopen();page.load();respond('read',op=>op.success({text:a}));const lateDraw=timer.fn;page.onHide();lateDraw();assert.equal(clears,4);ignored();
+  reopen();page.load();respond('read',op=>op.success({text:b}));fire(250);
+  clock+=300;page.frames=20;ignored();
   if(page.render)checkView(page);
-  page.frames=0;page.$refs={plot:{getContext(){return {};}}};
-  page.load64();assert.equal(page.status,'Canvas API missing');assert.equal(page.failed,true);assert.equal(page.busy,false);
-  page.failed=false;page.$refs={plot:{getContext(){throw Error('native unavailable');}}};
-  page.load64();assert.equal(page.status,'Canvas draw failed');assert.equal(page.busy,false);
-  console.log('PASS: 64/128 two/four-series geometry, ordered R bounds, globalX selection, 250ms gates and 20-frame cap.');
+  console.log('PASS: verified A/B file-to-Canvas flow, 100/250ms separation, single flight, exact mismatch/error stops, lifecycle cancellation, cursor and limits.');
 }
 function checkView(page) {
   const view=page.render(page);
@@ -178,7 +158,7 @@ function checkView(page) {
   checkClick(canvases[0],'tap');
   const labels=all.map(node=>valueOf(node.props&&node.props.attrs&&node.props.attrs.value));
   for(const label of [page.title,page.status,page.events,page.coords,page.detail]) assert(labels.includes(label),'Missing packed value: '+label);
-  for(const [label,method] of [['64','load64'],['128','load128'],['Range','range'],['Prev','prev'],['Now','now'],['Next','next']]) {
+  for(const [label,method] of [['Save A','saveA'],['Save B','saveB'],['Load','load'],['Prev','prev'],['Now','now'],['Next','next']]) {
     const node=all.find(n=>n.tag==='text'&&valueOf(n.props&&n.props.attrs&&n.props.attrs.value)===label);
     assert(node,'Missing control: '+label);
     checkClick(node,method);
@@ -187,12 +167,12 @@ function checkView(page) {
 if(process.argv[2]==='--source') {
   const root=__dirname+'/entry/src/main/js/MainAbility/pages/index/index';
   const source=fs.readFileSync(root+'.js','utf8');
-  assert(!source.includes('import '),'Chart probe must not use a native storage module');
-  const transformed=source.replace('export default {','({').replace(/};\s*$/,'})');
+  assert(source.includes("import file from '@system.file';"));
+  const transformed=source.replace("import file from '@system.file';","var file = requireNative('system.file');").replace('export default {','({').replace(/};\s*$/,'})');
   const page=vm.runInContext(transformed,context,{filename:root+'.js',timeout:1000});
   const hml=fs.readFileSync(root+'.hml','utf8');
   assert(hml.includes('<canvas ref="plot" class="plot" onclick="tap">'));
-  for(const handler of ['load64','load128','range','prev','now','next']) assert(hml.includes('onclick="'+handler+'"'));
+  for(const handler of ['saveA','saveB','load','prev','now','next']) assert(hml.includes('onclick="'+handler+'"'));
   checkProbe(page);
   process.exit(0);
 }
