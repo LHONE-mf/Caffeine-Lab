@@ -58,7 +58,7 @@ const context=vm.createContext({
 });
 function checkProbe(page) {
   Object.assign(page,page.data);
-  assert.equal(page.title,'P0 Chart 2');
+  assert.equal(page.title,'P0 Chart 3');
   assert.equal(page.status,'17 x2 baseline');
   function checkSeries(points,count,scale) {
     assert.equal(page.points,points);
@@ -78,6 +78,22 @@ function checkProbe(page) {
       if(count===4) {
         assert(data[3].data[i]<=data[0].data[i]);
         assert(data[2].data[i]>=data[0].data[i]);
+      }
+    }
+    const baseR=[0,0,80,74,68,62,56,51,131,119,108,98,89,80,72,65,58];
+    const baseM=[0,0,0,38,53,55,53,49,45,79,99,94,86,78,70,63,56];
+    function expected(base,i) {
+      const x=i*16/(points-1);
+      const left=Math.floor(x);
+      return Math.round(scale*(base[left]+(x-left)*(base[Math.min(16,left+1)]-base[left])));
+    }
+    for(let i=0;i<points;i++) {
+      const r=expected(baseR,i);
+      assert.equal(data[0].data[i],r);
+      assert.equal(data[1].data[i],expected(baseM,i));
+      if(count===4) {
+        assert.equal(data[2].data[i],Math.round(r*1.2));
+        assert.equal(data[3].data[i],Math.round(r*0.8));
       }
     }
     assert.equal(data[0].data[0],0);
