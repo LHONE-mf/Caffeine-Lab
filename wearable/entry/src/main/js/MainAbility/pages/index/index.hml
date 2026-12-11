@@ -1,19 +1,15 @@
 <div class="container">
   <text class="title">{{ title }}</text>
   <text class="status">{{ status }}</text>
-  <chart if="{{ points === 17 }}" class="plotBaseline" type="line" options="{{ ops17 }}" datasets="{{ data17 }}" onclick="tap"></chart>
-  <chart if="{{ points === 64 }}" class="plot" type="line" options="{{ ops64 }}" datasets="{{ data64 }}" onclick="tap"></chart>
-  <chart if="{{ points === 128 }}" class="plot" type="line" options="{{ ops128 }}" datasets="{{ data128 }}" onclick="tap"></chart>
+  <canvas ref="plot" class="plot" onclick="tap"></canvas>
   <text class="detail">{{ events }}</text>
   <text class="detail">{{ detail }}</text>
   <div class="buttons">
-    <text class="action" onclick="load64">64</text>
-    <text class="action" onclick="load128">128</text>
-    <text class="action" onclick="range">Range</text>
+    <text class="action" onclick="draw">Draw</text>
   </div>
   <div class="buttons">
-    <text class="action" onclick="prev">Prev</text>
-    <text class="action" onclick="next">Next</text>
-    <text class="action" onclick="update">Update</text>
+    <text class="action" onclick="left">-6h</text>
+    <text class="action" onclick="now">Now</text>
+    <text class="action" onclick="right">+6h</text>
   </div>
 </div>

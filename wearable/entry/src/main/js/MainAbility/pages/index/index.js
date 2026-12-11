@@ -1,110 +1,78 @@
 export default {
   data: {
-    title: 'P0 Chart 3',
-    status: '17 x2 baseline',
-    events: 'Tap 0 / Update 0',
-    detail: 'i0 R0 M0',
-    points: 17,
-    selected: 0,
-    taps: 0,
-    updates: 0,
-    showRange: false,
-    ops17: {
-      xAxis: {min: 0, max: 16, axisTick: 4, display: true, color: '#b0b0b0'},
-      yAxis: {min: 0, max: 160, axisTick: 4, display: true, color: '#b0b0b0'},
-      series: {lineStyle: {width: '2px', smooth: false}}
-    },
-    ops64: {
-      xAxis: {min: 0, max: 64, axisTick: 4, display: true, color: '#b0b0b0'},
-      yAxis: {min: 0, max: 160, axisTick: 4, display: true, color: '#b0b0b0'},
-      series: {lineStyle: {width: '2px', smooth: false}}
-    },
-    ops128: {
-      xAxis: {min: 0, max: 128, axisTick: 4, display: true, color: '#b0b0b0'},
-      yAxis: {min: 0, max: 160, axisTick: 4, display: true, color: '#b0b0b0'},
-      series: {lineStyle: {width: '2px', smooth: false}}
-    },
-    data17: [
-      {strokeColor: '#ffac50', gradient: false, data: [0,0,80,74,68,62,56,51,131,119,108,98,89,80,72,65,58]},
-      {strokeColor: '#61c9ff', gradient: false, data: [0,0,0,38,53,55,53,49,45,79,99,94,86,78,70,63,56]}
-    ],
-    data64: [],
-    data128: []
+    title: 'P0 Canvas',
+    status: 'Press Draw',
+    events: 'Tap 0',
+    detail: 'R orange / M blue',
+    attempted: false,
+    drawn: false,
+    taps: 0
   },
-  tap() {
-    this.taps++;
-    this.showEvents();
-  },
-  showEvents() {
-    this.events = 'Tap ' + this.taps + ' / Update ' + this.updates;
-  },
-  load64() {
-    this.load(64);
-  },
-  load128() {
-    if (this.points === 17) {
-      this.status = '64 first';
-      return;
-    }
-    this.load(128);
-  },
-  range() {
-    this.showRange = !this.showRange;
-    this.load(this.points);
-  },
-  update() {
-    this.updates++;
-    this.load(this.points);
-    this.showEvents();
-  },
-  load(count) {
-    var started = Date.now();
-    var r = [], m = [], upper = [], lower = [];
-    var scale = this.updates % 2 ? 0.8 : 1;
-    var showRange = this.showRange;
-    // Synthetic fixtures are plain local arrays, not reactive page data.
-    var baseR = [0,0,80,74,68,62,56,51,131,119,108,98,89,80,72,65,58];
-    var baseM = [0,0,0,38,53,55,53,49,45,79,99,94,86,78,70,63,56];
-    for (var i = 0; i < count; i++) {
-      var x = i * 16 / (count - 1);
-      var left = Math.floor(x);
-      var right = Math.min(16, left + 1);
-      var fraction = x - left;
-      var rv = Math.round(scale * (baseR[left] + fraction * (baseR[right] - baseR[left])));
-      var mv = Math.round(scale * (baseM[left] + fraction * (baseM[right] - baseM[left])));
-      r.push(rv);
-      m.push(mv);
-      if (showRange) {
-        upper.push(Math.round(rv * 1.2));
-        lower.push(Math.round(rv * 0.8));
+  draw() {
+    if (this.attempted) return;
+    this.attempted = true;
+    var start = Date.now();
+    try {
+      var ctx = this.$refs.plot.getContext('2d');
+      if (!ctx || typeof ctx.beginPath !== 'function' ||
+          typeof ctx.moveTo !== 'function' || typeof ctx.lineTo !== 'function' ||
+          typeof ctx.stroke !== 'function') {
+        this.status = 'Canvas API missing';
+        return;
       }
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#b0b0b0';
+      ctx.beginPath();
+      ctx.moveTo(8, 8);
+      ctx.lineTo(8, 152);
+      ctx.lineTo(248, 152);
+      ctx.stroke();
+      // The midpoint is time zero. Historical R has two exact vertical jumps.
+      ctx.strokeStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(128, 8);
+      ctx.lineTo(128, 152);
+      ctx.stroke();
+      this.history(ctx, '#ffac50', [[8,152],[38,152],[38,80],[88,105],[88,32],[128,58]]);
+      this.history(ctx, '#61c9ff', [[8,152],[38,152],[58,110],[88,119],[108,76],[128,67]]);
+      // Explicit dashes; do not rely on Full ArkUI setLineDash.
+      this.forecast(ctx, '#ffac50', 58, 112);
+      this.forecast(ctx, '#61c9ff', 67, 117);
+      this.drawn = true;
+      this.status = 'Draw JS ' + (Date.now() - start) + 'ms';
+    } catch (e) {
+      this.status = 'Canvas draw failed';
     }
-    var data = [
-      {strokeColor: '#ffac50', gradient: false, data: r},
-      {strokeColor: '#61c9ff', gradient: false, data: m}
-    ];
-    if (showRange) {
-      data.push({strokeColor: '#eddf85', gradient: false, data: upper});
-      data.push({strokeColor: '#9abf85', gradient: false, data: lower});
+  },
+  history(ctx, color, points) {
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(points[0][0], points[0][1]);
+    for (var i = 1; i < points.length; i++) {
+      ctx.lineTo(points[i][0], points[i][1]);
     }
-    var elapsed = Date.now() - started;
-    // Keep the old chart's binding valid until its conditional branch is removed.
-    this['data' + count] = data;
-    if (this.points !== count) this.selected = 0;
-    this.points = count;
-    this.status = count + ' x' + data.length + ' JS ' + elapsed + 'ms';
-    this.showPoint();
+    ctx.stroke();
   },
-  prev() {
-    this.selected = Math.max(0, this.selected - 1);
-    this.showPoint();
+  forecast(ctx, color, from, to) {
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    for (var x = 128; x < 248; x += 12) {
+      ctx.moveTo(x, Math.round(from + (to - from) * (x - 128) / 120));
+      ctx.lineTo(x + 8, Math.round(from + (to - from) * (x + 8 - 128) / 120));
+    }
+    ctx.stroke();
   },
-  next() {
-    this.selected = Math.min(this.points - 1, this.selected + 1);
-    this.showPoint();
+  tap(event) {
+    this.taps++;
+    this.events = 'Tap ' + this.taps + ' / ' + (event == null ? 'no arg' : typeof event);
   },
-  showPoint() {
-    var data = this['data' + this.points];
-    this.detail = 'i' + this.selected + ' R' + data[0].data[this.selected] + ' M' + data[1].data[this.selected];
+  left() {
+    if (this.drawn) this.detail = '-6h R0 M0';
+  },
+  now() {
+    if (this.drawn) this.detail = '0h R94 M85';
+  },
+  right() {
+    if (this.drawn) this.detail = '+6h R40 M35';
   }
 };

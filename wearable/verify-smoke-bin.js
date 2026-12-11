@@ -47,7 +47,7 @@ if (process.argv[2] === '--normalize-config') {
   process.exit(0);
 }
 
-// Source and packed checks verify data and bindings, not the native chart renderer.
+// Mock verifies geometry and bounded calls, not native rendering.
 function ViewModel(options) { Object.assign(this,options); }
 let clock = 0;
 const context=vm.createContext({
@@ -58,123 +58,82 @@ const context=vm.createContext({
 });
 function checkProbe(page) {
   Object.assign(page,page.data);
-  assert.equal(page.title,'P0 Chart 3');
-  assert.equal(page.status,'17 x2 baseline');
-  function checkSeries(points,count,scale) {
-    assert.equal(page.points,points);
-    const data=page['data'+points];
-    const ops=page['ops'+points];
-    assert.equal(ops.xAxis.max,points===17?16:points);
-    assert.equal(ops.yAxis.max,160);
-    assert.equal(ops.series.lineStyle.smooth,false);
-    assert.equal(data.length,count);
-    for(const series of data) {
-      assert.equal(series.data.length,points);
-      assert.equal(series.gradient,false);
-      assert(series.data.every(value=>Number.isInteger(value)&&value>=0&&value<=160));
+  assert.equal(page.title,'P0 Canvas');
+  assert.equal(page.status,'Press Draw');
+  const paths=[];
+  let path;
+  const ctx={
+    beginPath(){ path=[]; },
+    moveTo(x,y){ path.push(['M',x,y]); },
+    lineTo(x,y){ path.push(['L',x,y]); },
+    stroke(){ paths.push({color:this.strokeStyle,points:path}); }
+  };
+  page.$refs={plot:{getContext(type){assert.equal(type,'2d');return ctx;}}};
+  page.left();
+  assert.equal(page.detail,'R orange / M blue');
+  page.draw();
+  assert.equal(page.drawn,true);
+  assert.equal(page.status,'Draw JS 1ms');
+  assert.equal(paths.length,6);
+  assert.equal(ctx.lineWidth,2);
+  assert.equal(JSON.stringify(paths[1].points),JSON.stringify([['M',128,8],['L',128,152]]));
+  assert.equal(paths[2].color,'#ffac50');
+  assert.equal(JSON.stringify(paths[2].points),JSON.stringify([['M',8,152],['L',38,152],['L',38,80],['L',88,105],['L',88,32],['L',128,58]]));
+  assert.equal(paths[3].color,'#61c9ff');
+  assert(paths[3].points.every((p,i,a)=>i===0||p[1]>a[i-1][1]));
+  for(let i=4;i<6;i++) {
+    const p=paths[i].points;
+    assert.equal(p.length,20);
+    assert.equal(p[0][1],128);
+    assert.equal(p[0][2],i===4?58:67);
+    for(let j=0;j<p.length;j+=2) {
+      assert.equal(p[j][0],'M');
+      assert.equal(p[j+1][0],'L');
+      assert.equal(p[j+1][1]-p[j][1],8);
+      if(j>0) assert.equal(p[j][1]-p[j-1][1],4);
     }
-    for(let i=0;i<points;i++) {
-      assert(data[1].data[i]<=data[0].data[i]);
-      if(count===4) {
-        assert(data[3].data[i]<=data[0].data[i]);
-        assert(data[2].data[i]>=data[0].data[i]);
-      }
-    }
-    const baseR=[0,0,80,74,68,62,56,51,131,119,108,98,89,80,72,65,58];
-    const baseM=[0,0,0,38,53,55,53,49,45,79,99,94,86,78,70,63,56];
-    function expected(base,i) {
-      const x=i*16/(points-1);
-      const left=Math.floor(x);
-      return Math.round(scale*(base[left]+(x-left)*(base[Math.min(16,left+1)]-base[left])));
-    }
-    for(let i=0;i<points;i++) {
-      const r=expected(baseR,i);
-      assert.equal(data[0].data[i],r);
-      assert.equal(data[1].data[i],expected(baseM,i));
-      if(count===4) {
-        assert.equal(data[2].data[i],Math.round(r*1.2));
-        assert.equal(data[3].data[i],Math.round(r*0.8));
-      }
-    }
-    assert.equal(data[0].data[0],0);
-    assert.equal(data[0].data[points-1],Math.round(58*scale));
-    assert.equal(data[1].data[points-1],Math.round(56*scale));
-    if(page.render) checkView(page);
   }
-  checkSeries(17,2,1);
-  assert.equal(page.data17[0].data[8],131);
-  assert.equal(page.data17[1].data[8],45);
+  for(const p of paths) for(const [,x,y] of p.points) {
+    assert(Number.isInteger(x)&&x>=0&&x<=256);
+    assert(Number.isInteger(y)&&y>=0&&y<=160);
+  }
+  page.draw();
+  assert.equal(paths.length,6,'Only one native drawing attempt per page');
   page.tap();
-  assert.equal(page.events,'Tap 1 / Update 0');
-  page.load128();
-  assert.equal(page.points,17);
-  assert.equal(page.status,'64 first');
-  page.load64();
-  assert.equal(page.status,'64 x2 JS 1ms');
-  checkSeries(64,2,1);
-  page.load128();
-  checkSeries(128,2,1);
-  page.range();
-  checkSeries(128,4,1);
-  page.update();
-  assert.equal(page.events,'Tap 1 / Update 1');
-  checkSeries(128,4,0.8);
-  page.update();
-  checkSeries(128,4,1);
-  page.prev();
-  assert.equal(page.selected,0);
-  for(let i=0;i<130;i++) page.next();
-  assert.equal(page.selected,127);
-  assert.equal(page.detail,'i127 R58 M56');
-  page.prev();
-  assert.equal(page.selected,126);
-  page.tap();
-  assert.equal(page.events,'Tap 2 / Update 2');
-  page.load64();
-  assert.equal(page.selected,0);
-  assert.equal(page.detail,'i0 R0 M0');
-  checkSeries(64,4,1);
-  page.range();
-  checkSeries(64,2,1);
-  page.load128();
-  checkSeries(128,2,1);
-  page.range();
-  checkSeries(128,4,1);
-  assert.equal(page.data17.length,2);
-  assert.equal(page.data64.length,2);
-  console.log('PASS: bounded 17/64/128 samples, range, refresh, point bounds and separate chart tap counter.');
+  assert.equal(page.events,'Tap 1 / no arg');
+  page.tap({});
+  assert.equal(page.events,'Tap 2 / object');
+  page.left(); assert.equal(page.detail,'-6h R0 M0');
+  page.now(); assert.equal(page.detail,'0h R94 M85');
+  page.right(); assert.equal(page.detail,'+6h R40 M35');
+  if(page.render) checkView(page);
+  page.attempted=false;page.drawn=false;page.$refs={plot:{getContext(){return {};}}};
+  page.draw();assert.equal(page.status,'Canvas API missing');assert.equal(page.drawn,false);
+  page.attempted=false;page.$refs={plot:{getContext(){throw Error('native unavailable');}}};
+  page.draw();assert.equal(page.status,'Canvas draw failed');
+  console.log('PASS: bounded canvas geometry, jumps, dashes, one-shot drawing, tap diagnostics, selection and failure paths.');
 }
 function checkView(page) {
   const view=page.render(page);
   assert.equal(view.tag,'div');
-  function nodes(node) {
-    return [node].concat((node.children||[]).flatMap(nodes));
-  }
-  function valueOf(value) { return typeof value==='function'?value():value; }
+  function nodes(node) {return [node].concat((node.children||[]).flatMap(nodes));}
+  function valueOf(value) {return typeof value==='function'?value():value;}
   const all=nodes(view);
-  const charts=all.filter(node=>node.tag==='chart');
-  assert.equal(charts.length,1,'Expected one conditional chart');
-  const attrs=charts[0].props.attrs;
-  assert.equal(valueOf(attrs.options).xAxis.max,page['ops'+page.points].xAxis.max);
-  assert.equal(valueOf(attrs.datasets).length,page['data'+page.points].length);
-  assert.equal(valueOf(attrs.datasets)[0].data.length,page.points);
-  const bindings = [['64','load64'],['128','load128'],['Range','range'],['Prev','prev'],['Next','next'],['Update','update']];
+  const canvases=all.filter(node=>node.tag==='canvas');
+  assert.equal(canvases.length,1);
   function checkClick(node,method) {
     const events=node.props.onBubbleEvents;
-    const click=events && events.click;
-    assert(typeof click==='function'||click===method,
-      'Missing or invalid packed click for '+method+'; events='+Object.keys(events||{}).join(',')+'; value='+String(click));
+    const click=events&&events.click;
+    assert(typeof click==='function'||click===method,'Missing packed click: '+method);
     assert.equal(typeof page[method],'function');
   }
-  checkClick(charts[0],'tap');
-  for(const [label,method] of bindings) {
-    const control=all.find(node=>node.tag==='text'&&valueOf(node.props&&node.props.attrs&&node.props.attrs.value)===label);
-    assert(control,'Missing control: '+label);
-    checkClick(control,method);
-  }
+  checkClick(canvases[0],'tap');
   const labels=all.map(node=>valueOf(node.props&&node.props.attrs&&node.props.attrs.value));
-  for(const label of [page.title,page.status,page.events,page.detail,'64','128','Range','Prev','Next','Update']) {
-    assert(labels.includes(label),'Missing packed render value: '+label);
+  for(const label of [page.title,page.status,page.events,page.detail]) assert(labels.includes(label),'Missing packed value: '+label);
+  for(const [label,method] of [['Draw','draw'],['-6h','left'],['Now','now'],['+6h','right']]) {
+    const node=all.find(n=>n.tag==='text'&&valueOf(n.props&&n.props.attrs&&n.props.attrs.value)===label);
+    assert(node,'Missing control: '+label);
+    checkClick(node,method);
   }
 }
 if(process.argv[2]==='--source') {
@@ -184,13 +143,8 @@ if(process.argv[2]==='--source') {
   const transformed=source.replace('export default {','({').replace(/};\s*$/,'})');
   const page=vm.runInContext(transformed,context,{filename:root+'.js',timeout:1000});
   const hml=fs.readFileSync(root+'.hml','utf8');
-  for(const points of [17,64,128]) {
-    assert(hml.includes('if="{{ points === '+points+' }}"'));
-    assert(hml.includes('type="line" options="{{ ops'+points+' }}" datasets="{{ data'+points+' }}" onclick="tap"'));
-  }
-  for(const handler of ['load64','load128','range','prev','next','update']) {
-    assert(hml.includes('onclick="'+handler+'"'));
-  }
+  assert(hml.includes('<canvas ref="plot" class="plot" onclick="tap">'));
+  for(const handler of ['draw','left','now','right']) assert(hml.includes('onclick="'+handler+'"'));
   checkProbe(page);
   process.exit(0);
 }
@@ -219,7 +173,7 @@ const page = evaluate(root + route.pages[0] + '.js');
 assert.equal(typeof page.render, 'function');
 assert(page.styleSheet && page.data, 'Missing page styles or data');
 checkProbe(page);
-console.log('PASS: packed conditional chart render bindings and labels.');
+console.log('PASS: packed canvas render bindings and labels.');
 
 if (process.argv[3]) {
   const baseline = readBin(process.argv[3]);
