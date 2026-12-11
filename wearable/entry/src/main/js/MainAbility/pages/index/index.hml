@@ -1,18 +1,17 @@
-<div class="container">
+<div class="container" onswipe="swipe">
   <text class="title">{{ title }}</text>
-  <text class="status">{{ status }}</text>
-  <canvas ref="plot" class="plot" onclick="tap"></canvas>
-  <text class="detail">{{ events }}</text>
-  <text class="detail">{{ coords }}</text>
-  <text class="detail">{{ detail }}</text>
-  <div class="buttons">
-    <text class="action" onclick="saveA">Save A</text>
-    <text class="action" onclick="saveB">Save B</text>
-    <text class="action" onclick="load">Load</text>
-  </div>
+  <text class="page">{{ pageText }}</text>
+  <text class="detail">{{ swipeText }}</text>
   <div class="buttons">
     <text class="action" onclick="prev">Prev</text>
-    <text class="action" onclick="now">Now</text>
     <text class="action" onclick="next">Next</text>
   </div>
+  <text class="detail">{{ focusText }}</text>
+  <slider class="slider" ref="knob" min="0" max="100" value="50" onchange="changed"></slider>
+  <text class="detail">{{ valueText }}</text>
+  <div class="buttons">
+    <text class="action" onclick="focus">Focus</text>
+    <text class="action" onclick="release">Release</text>
+  </div>
+  <text class="detail">Physical button exits</text>
 </div>

@@ -47,132 +47,78 @@ if (process.argv[2] === '--normalize-config') {
   process.exit(0);
 }
 
-// Deterministic native mocks; no device timing or persistence guarantee.
+// Native event delivery and focus are verified on the device, not by this mock.
 function ViewModel(options) { Object.assign(this,options); }
-let clock=0, pending, timer, timerSeq=0, inside=false, calls=0;
-const uri='internal://app/p0_combined_graph.json';
-const a='{"version":1,"scale":60}', b='{"version":2,"scale":100}';
-let disk;
-function enqueue(method,op) {
-  assert(!inside && !pending && !timer,'Native I/O overlap');
-  assert.equal(op.uri,uri);
-  calls++;
-  pending={method,op};
-}
 const context=vm.createContext({
   ViewModel,
-  Date:{now:()=>++clock},
-  _c:(tag,props,children)=>({tag,props,children:(children||[]).filter(Boolean)}),
-  requireNative:name=>{
-    assert.equal(name,'system.file');
-    return {writeText:op=>enqueue('write',op),readText:op=>enqueue('read',op)};
-  },
-  setTimeout:(fn,delay)=>{assert(!timer);assert(delay===100||delay===250);timer={fn,delay,id:++timerSeq};return timer.id;},
-  clearTimeout:id=>{if(timer&&timer.id===id)timer=undefined;}
+  _c:(tag,props,children)=>({tag,props,children:(children||[]).filter(Boolean)})
 });
 function checkProbe(page) {
-  let paths=[],path,clears=0;
-  const ctx={
-    fillRect(x,y,w,h){assert.equal(JSON.stringify([x,y,w,h]),'[0,0,256,160]');clears++;paths=[];},
-    beginPath(){path=[];},
-    moveTo(x,y){path.push(['M',x,y]);},
-    lineTo(x,y){path.push(['L',x,y]);},
-    stroke(){paths.push({color:this.strokeStyle,points:path});}
-  };
-  function reopen(){
-    assert(!pending&&!timer);
-    Object.assign(page,page.data);
-    page.$refs={plot:{getContext(type){assert(!inside&&!pending&&!timer,'Canvas overlapped I/O');assert.equal(type,'2d');return ctx;}}};
-    assert.equal(page.title,'P0 Combined');
-  }
-  function ignored(){
-    const n=calls,c=clears;
-    page.saveA();page.saveB();page.load();page.prev();page.tap({globalX:140});
-    assert.equal(calls,n);assert.equal(clears,c);
-  }
-  function respond(method,custom){
-    assert(pending);assert.equal(pending.method,method);
-    const op=pending.op;pending=undefined;
-    const c=clears,n=calls;
-    inside=true;clock+=7;
-    if(custom)custom(op);
-    else if(method==='write'){assert.equal(op.append,false);assert(op.text===a||op.text===b);disk=op.text;op.success();}
-    else {assert.equal(op.position,0);assert.equal(op.length,128);op.success({text:disk});}
-    inside=false;
-    assert.equal(clears,c);assert.equal(calls,n);
-    return op;
-  }
-  function fire(delay){
-    assert(timer);assert.equal(timer.delay,delay);
-    const fn=timer.fn;timer=undefined;clock+=delay;fn();
-  }
-  function geometry(scale){
-    assert.equal(page.scale,scale);assert.equal(paths.length,10);
-    for(let i=2;i<10;i++)assert.equal(paths[i].points.length,64);
-    for(const [u,l,c] of [[2,4,6],[3,5,8]])for(let i=0;i<64;i++){
-      assert(paths[u].points[i][2]<=paths[c].points[i][2]);
-      assert(paths[l].points[i][2]>=paths[c].points[i][2]);
-    }
-    for(const p of paths)for(const [,x,y] of p.points)assert(x>=0&&x<=256&&y>=0&&y<=160);
-    assert.equal(page.detail,scale===60?'0min R56 M51':'0min R94 M85');
-  }
-  reopen();assert.equal(calls,0);assert.equal(clears,0);
-  page.saveA();ignored();const old=respond('write');ignored();
-  old.success();fire(100);ignored();respond('read');ignored();
-  assert.equal(page.scale,0);fire(250);geometry(60);assert.equal(clears,1);
-  assert.equal(page.coords,'File A / 60%');
-  page.saveB();assert(!pending);clock+=300;
-  page.saveB();respond('write');fire(100);respond('read');fire(250);geometry(100);
-  assert.equal(clears,2);
-  page.onHide();reopen();page.load();respond('read');fire(250);geometry(100);
-  assert.equal(clears,3);
-  clock+=300;page.tap({globalX:317,globalY:221});
-  assert.equal(page.cursor,212);assert.equal(page.detail,'252min R56 M50');assert.equal(clears,4);
-  clock+=300;page.saveA();respond('write');fire(100);
-  respond('read',op=>op.success({text:b}));assert.equal(page.events,'Read MISMATCH');ignored();
-  assert.equal(clears,4);assert.equal(page.scale,100);
-  reopen();page.saveB();respond('write',op=>op.fail('IO',300));assert.equal(page.events,'Write FAIL 300');ignored();
-  reopen();page.load();respond('read',op=>op.fail('Missing',301));assert.equal(page.events,'Read FAIL 301');ignored();
-  reopen();page.saveA();respond('write');const stale=timer.fn;page.onHide();stale();assert(!pending&&!timer);ignored();
-  reopen();page.load();const late=pending.op;page.onDestroy();pending=undefined;late.success({text:a});assert(!timer);ignored();
-  reopen();page.load();respond('read',op=>op.success({text:a}));const lateDraw=timer.fn;page.onHide();lateDraw();assert.equal(clears,4);ignored();
-  reopen();page.load();respond('read',op=>op.success({text:b}));fire(250);
-  clock+=300;page.frames=20;ignored();
+  Object.assign(page,page.data);
+  const calls=[];
+  page.$refs={knob:{rotation(options){calls.push(options.focus);}}};
+  assert.equal(page.title,'P0 Gestures');
+  assert.equal(page.pageText,'Page 2 / 3');
+  if(page.onShow)page.onShow();
+  assert.equal(calls.length,0);
+  page.swipe({direction:'left'});assert.equal(page.pageIndex,3);
+  page.swipe({direction:'left'});assert.equal(page.pageIndex,3);
+  page.swipe({direction:'right'});assert.equal(page.pageIndex,2);
+  page.swipe({direction:'up'});assert.equal(page.pageIndex,2);
+  page.swipe({direction:'down'});assert.equal(page.swipeText,'Swipe 5 / down');
+  page.swipe({direction:'invalid'});page.swipe();assert.equal(page.swipes,5);
+  page.prev();page.prev();assert.equal(page.pageText,'Page 1 / 3');
+  page.next();assert.equal(page.pageText,'Page 2 / 3');
+  page.changed({value:50});page.changed({value:'60'});page.changed({value:NaN});page.changed({value:101});page.changed();
+  assert.equal(page.changes,0);
+  page.changed({value:60});assert.equal(page.valueText,'Slider: 60 / events 1');
+  page.focus();page.focus();assert.equal(JSON.stringify(calls),'[true]');
+  assert.equal(page.focusText,'Crown: requested');
+  page.changed({value:75});page.changed({value:25});assert.equal(page.valueText,'Slider: 25 / events 3');
+  page.release();page.release();assert.equal(JSON.stringify(calls),'[true,false]');
+  page.focus();page.onHide();page.onDestroy();assert.equal(JSON.stringify(calls),'[true,false,true,false]');
+  page.focus();page.onDestroy();assert.equal(JSON.stringify(calls),'[true,false,true,false,true,false]');
+  page.$refs={knob:{}};page.focus();assert.equal(page.focusText,'Crown API missing');
+  page.focusFailed=false;page.$refs={knob:{rotation(){throw Error('native');}}};page.focus();
+  assert.equal(page.focusText,'Crown focus failed');
+  page.focusFailed=false;page.$refs={knob:{rotation(o){if(!o.focus)throw Error('native');}}};page.focus();page.release();
+  assert.equal(page.focusText,'Release failed / exit');assert.equal(page.focused,false);assert.equal(page.focusFailed,true);
   if(page.render)checkView(page);
-  console.log('PASS: verified A/B file-to-Canvas flow, 100/250ms separation, single flight, exact mismatch/error stops, lifecycle cancellation, cursor and limits.');
+  console.log('PASS: swipe directions, bounded page counter, touch fallback, slider values, explicit focus/release, lifecycle and failures.');
 }
 function checkView(page) {
   const view=page.render(page);
   assert.equal(view.tag,'div');
-  function nodes(node) {return [node].concat((node.children||[]).flatMap(nodes));}
-  function valueOf(value) {return typeof value==='function'?value():value;}
-  const all=nodes(view);
-  const canvases=all.filter(node=>node.tag==='canvas');
-  assert.equal(canvases.length,1);
-  function checkClick(node,method) {
-    const events=node.props.onBubbleEvents;
-    const click=events&&events.click;
-    assert(typeof click==='function'||click===method,'Missing packed click: '+method);
+  function event(node,name,method){
+    const props=node.props||{};
+    const events=props.onBubbleEvents||{};
+    const handler=events[name]||(props.on||{})[name];
+    assert(typeof handler==='function'||handler===method,'Missing packed '+name+': '+method+' keys '+Object.keys(props));
     assert.equal(typeof page[method],'function');
   }
-  checkClick(canvases[0],'tap');
-  const labels=all.map(node=>valueOf(node.props&&node.props.attrs&&node.props.attrs.value));
-  for(const label of [page.title,page.status,page.events,page.coords,page.detail]) assert(labels.includes(label),'Missing packed value: '+label);
-  for(const [label,method] of [['Save A','saveA'],['Save B','saveB'],['Load','load'],['Prev','prev'],['Now','now'],['Next','next']]) {
+  event(view,'swipe','swipe');
+  function nodes(node){return [node].concat((node.children||[]).flatMap(nodes));}
+  function valueOf(v){return typeof v==='function'?v():v;}
+  const all=nodes(view), sliders=all.filter(n=>n.tag==='slider');
+  assert.equal(sliders.length,1);
+  event(sliders[0],'change','changed');
+  const labels=all.map(n=>valueOf(n.props&&n.props.attrs&&n.props.attrs.value));
+  for(const label of [page.title,page.pageText,page.swipeText,page.focusText,page.valueText])assert(labels.includes(label),'Missing packed value: '+label);
+  for(const [label,method] of [['Prev','prev'],['Next','next'],['Focus','focus'],['Release','release']]){
     const node=all.find(n=>n.tag==='text'&&valueOf(n.props&&n.props.attrs&&n.props.attrs.value)===label);
-    assert(node,'Missing control: '+label);
-    checkClick(node,method);
+    assert(node,'Missing control: '+label);event(node,'click',method);
   }
 }
 if(process.argv[2]==='--source') {
   const root=__dirname+'/entry/src/main/js/MainAbility/pages/index/index';
   const source=fs.readFileSync(root+'.js','utf8');
-  assert(source.includes("import file from '@system.file';"));
-  const transformed=source.replace("import file from '@system.file';","var file = requireNative('system.file');").replace('export default {','({').replace(/};\s*$/,'})');
+  assert(!source.includes('import '),'No native module imports for gesture probe');
+  const transformed=source.replace('export default {','({').replace(/};\s*$/,'})');
   const page=vm.runInContext(transformed,context,{filename:root+'.js',timeout:1000});
   const hml=fs.readFileSync(root+'.hml','utf8');
-  assert(hml.includes('<canvas ref="plot" class="plot" onclick="tap">'));
-  for(const handler of ['saveA','saveB','load','prev','now','next']) assert(hml.includes('onclick="'+handler+'"'));
+  assert(hml.includes('class="container" onswipe="swipe"'));
+  assert(hml.includes('ref="knob" min="0" max="100" value="50" onchange="changed"'));
+  for(const handler of ['prev','next','focus','release'])assert(hml.includes('onclick="'+handler+'"'));
   checkProbe(page);
   process.exit(0);
 }
@@ -201,7 +147,7 @@ const page = evaluate(root + route.pages[0] + '.js');
 assert.equal(typeof page.render, 'function');
 assert(page.styleSheet && page.data, 'Missing page styles or data');
 checkProbe(page);
-console.log('PASS: packed canvas render bindings and labels.');
+console.log('PASS: packed gesture and slider bindings and labels.');
 
 if (process.argv[3]) {
   const baseline = readBin(process.argv[3]);
