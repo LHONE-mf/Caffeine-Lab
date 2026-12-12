@@ -55,7 +55,7 @@ const context=vm.createContext({
 });
 function checkProbe(page) {
   Object.assign(page,page.data);
-  assert.equal(page.title,'P0 Input 2');
+  assert.equal(page.title,'P0 Input 3');
   page.k0();page.k0();assert.equal(page.entry,'0');
   page.k1();page.k2();page.k3();page.k4();assert.equal(page.entry,'123');
   page.point();page.point();page.confirm();assert.equal(page.result,'Incomplete number');
@@ -67,6 +67,18 @@ function checkProbe(page) {
   page.point();page.k0();page.k5();page.confirm();assert.equal(page.result,'OK: 0.05');
   page.clear();assert.equal(page.entry,'0');assert.equal(page.result,'Not confirmed');
   page.k9();page.k9();page.k9();page.point();page.k9();page.k9();page.confirm();assert.equal(page.result,'OK: 999.99');
+  // Compare with the original validator in Node only; the device page uses no regex.
+  const before=page.entry;
+  const cases=['','0','000','999','1000','0.0','01.02','999.99','1.','1.234','.1','1..2','-1','+1','1e2',' 1','1 ','1\n','1\r','１','NaN','Infinity'];
+  for(let n=0;n<=999;n++){
+    cases.push(String(n),n+'.',n+'.0',n+'.01',n+'.001');
+  }
+  for(const entry of cases){
+    page.entry=entry;page.confirm();
+    const expected=/^\d{1,3}(\.\d{1,2})?$/.test(entry) && entry.indexOf('\n')<0 && entry.indexOf('\r')<0;
+    assert.equal(page.result,expected?'OK: '+Number(entry):'Incomplete number','Input '+JSON.stringify(entry));
+  }
+  page.entry=before;page.confirm();
   if(page.render)checkView(page);
   console.log('PASS: bounded decimal keypad, confirmation, deletion and clear.');
 }
@@ -90,6 +102,7 @@ if(process.argv[2]==='--source') {
   const root=__dirname+'/entry/src/main/js/MainAbility/pages/index/index';
   const source=fs.readFileSync(root+'.js','utf8');
   assert(!source.includes('import '),'Keypad must not import native modules');
+  assert(!source.includes('RegExp') && !source.includes('.test('),'Keep device keypad regex-free');
   const transformed=source.replace('export default {','({').replace(/};\s*$/,'})');
   const page=vm.runInContext(transformed,context,{filename:root+'.js',timeout:1000});
   const hml=fs.readFileSync(root+'.hml','utf8');

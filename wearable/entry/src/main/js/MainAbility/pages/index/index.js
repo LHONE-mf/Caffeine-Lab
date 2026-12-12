@@ -1,6 +1,6 @@
 export default {
   data: {
-    title: 'P0 Input 2',
+    title: 'P0 Input 3',
     entry: '0',
     result: 'Enter / OK',
     status: 'Keypad only'
@@ -33,7 +33,18 @@ export default {
     this.result = 'Not confirmed';
   },
   confirm() {
-    if (!/^\d{1,3}(\.\d{1,2})?$/.test(this.entry)) {
+    var value = this.entry;
+    var dot = value.indexOf('.');
+    var whole = dot < 0 ? value : value.slice(0, dot);
+    var fraction = dot < 0 ? '' : value.slice(dot + 1);
+    var valid = whole.length >= 1 && whole.length <= 3 &&
+      (dot < 0 || (fraction.length >= 1 && fraction.length <= 2));
+    var digits = whole + fraction;
+    for (var i = 0; valid && i < digits.length; i++) {
+      var c = digits.charCodeAt(i);
+      if (c < 48 || c > 57) valid = false;
+    }
+    if (!valid) {
       this.result = 'Incomplete number';
       return;
     }
