@@ -47,69 +47,100 @@ if (process.argv[2] === '--normalize-config') {
   process.exit(0);
 }
 
-// Mock verifies keypad behavior, not physical input.
+// Host-side deterministic mocks, no native capability or full-render latency claims.
 function ViewModel(options) { Object.assign(this,options); }
+let clock=Date.UTC(2026,11,12,20,31,0), pending, pushes=[], backs=0, step=1;
+function FakeDate(value){return new Date(value);}
+FakeDate.now=()=>{const t=clock;clock+=step;return t;};
 const context=vm.createContext({
-  ViewModel,
-  _c:(tag,props,children)=>({tag,props,children:(children||[]).filter(Boolean)})
+  ViewModel, Date:FakeDate,
+  _c:(tag,props,children)=>({tag,props,children:(children||[]).filter(Boolean)}),
+  requireNative:name=>{
+    if(name==='system.device')return {getInfo(op){assert(!pending);pending=op;}};
+    if(name==='system.router')return {push(op){pushes.push(op);},back(){backs++;}};
+    throw Error('Unexpected native module '+name);
+  }
 });
-function checkProbe(page) {
-  Object.assign(page,page.data);
-  assert.equal(page.title,'P0 Input 3');
-  page.k0();page.k0();assert.equal(page.entry,'0');
-  page.k1();page.k2();page.k3();page.k4();assert.equal(page.entry,'123');
-  page.point();page.point();page.confirm();assert.equal(page.result,'Incomplete number');
-  page.k4();page.k5();page.k6();assert.equal(page.entry,'123.45');
-  page.confirm();assert.equal(page.result,'OK: 123.45');
-  page.back();assert.equal(page.entry,'123.4');assert.equal(page.result,'Not confirmed');
-  page.confirm();assert.equal(page.result,'OK: 123.4');
-  for(let i=0;i<8;i++)page.back();assert.equal(page.entry,'0');
-  page.point();page.k0();page.k5();page.confirm();assert.equal(page.result,'OK: 0.05');
-  page.clear();assert.equal(page.entry,'0');assert.equal(page.result,'Not confirmed');
-  page.k9();page.k9();page.k9();page.point();page.k9();page.k9();page.confirm();assert.equal(page.result,'OK: 999.99');
-  // Compare with the original validator in Node only; the device page uses no regex.
-  const before=page.entry;
-  const cases=['','0','000','999','1000','0.0','01.02','999.99','1.','1.234','.1','1..2','-1','+1','1e2',' 1','1 ','1\n','1\r','１','NaN','Infinity'];
-  for(let n=0;n<=999;n++){
-    cases.push(String(n),n+'.',n+'.0',n+'.01',n+'.001');
-  }
-  for(const entry of cases){
-    page.entry=entry;page.confirm();
-    const expected=/^\d{1,3}(\.\d{1,2})?$/.test(entry) && entry.indexOf('\n')<0 && entry.indexOf('\r')<0;
-    assert.equal(page.result,expected?'OK: '+Number(entry):'Incomplete number','Input '+JSON.stringify(entry));
-  }
-  page.entry=before;page.confirm();
-  if(page.render)checkView(page);
-  console.log('PASS: bounded decimal keypad, confirmation, deletion and clear.');
-}
-function checkView(page) {
+function checkView(page,controls,fields){
+  if(!page.render)return;
   const view=page.render(page);
   assert.equal(view.tag,'div');
+  assert(view.props.onBubbleEvents&&view.props.onBubbleEvents.swipe,'Missing swipe binding');
   function nodes(node){return [node].concat((node.children||[]).flatMap(nodes));}
   function valueOf(v){return typeof v==='function'?v():v;}
-  const all=nodes(view);
-  const labels=all.map(n=>valueOf(n.props&&n.props.attrs&&n.props.attrs.value));
-  for(const label of [page.title,page.entry,page.result,page.status])assert(labels.includes(label),'Missing packed value: '+label);
-  for(const [label,method] of [["0","k0"],["1","k1"],["2","k2"],["3","k3"],["4","k4"],["5","k5"],["6","k6"],["7","k7"],["8","k8"],["9","k9"],[".","point"],["Del","back"],["OK","confirm"],["Clear","clear"]]){
-    const node=all.find(n=>n.tag==='text'&&valueOf(n.props&&n.props.attrs&&n.props.attrs.value)===label&&n.props.onBubbleEvents&&n.props.onBubbleEvents.click);
-    assert(node,'Missing control: '+label);
-    const handler=node.props.onBubbleEvents.click;
-    assert(typeof handler==='function'||handler===method,'Missing binding: '+method);
+  const all=nodes(view), labels=all.map(n=>valueOf(n.props&&n.props.attrs&&n.props.attrs.value));
+  for(const name of fields)assert(labels.includes(page[name]),'Missing value '+name);
+  for(const [label,method] of controls){
+    const node=all.find(n=>n.tag==='text'&&valueOf(n.props&&n.props.attrs&&n.props.attrs.value)===label);
+    assert(node&&node.props.onBubbleEvents&&node.props.onBubbleEvents.click,'Missing '+label);
     assert.equal(typeof page[method],'function');
   }
 }
+function checkHome(page){
+  Object.assign(page,page.data);
+  assert.equal(page.title,'P0 System');
+  page.info();page.bench();assert(!pending);assert.equal(pushes.length,0);
+  page.onShow();page.clock();
+  assert(page.localText.startsWith('L 2026-12-12'));
+  assert.equal(page.utcText,'U 2026-12-12 20:31:00');
+  assert(page.zoneText.startsWith('UTC offset '));
+  page.info();page.info();page.bench();assert.equal(pushes.length,0);
+  const old=pending;pending=undefined;
+  old.success({language:'ru',region:'RU',windowWidth:466,windowHeight:466,screenShape:'circle',apiVersion:23,screenDensity:2});
+  assert.equal(page.localeText,'Locale ru/RU');assert.equal(page.screenText,'466x466 circle');assert.equal(page.apiText,'API 23 density 2');
+  old.fail('late',300);assert(page.status.startsWith('Info JS '));
+  page.info();const late=pending;pending=undefined;page.onHide();late.success({language:'bad'});
+  assert.equal(page.status,'Info cancelled');page.onShow();
+  page.info();const fail=pending;pending=undefined;fail.fail('fail',300);assert.equal(page.status,'Info FAIL 300');
+  page.info();const empty=pending;pending=undefined;empty.success({});assert.equal(page.localeText,'Locale ?/?');
+  page.swipe({direction:'up'});assert.equal(pushes.length,0);
+  page.swipe({direction:'left'});page.bench();assert.equal(pushes.length,1);
+  assert.equal(pushes[0].uri,'pages/bench/bench');assert(typeof pushes[0].params.sentAt==='number');
+  page.onHide();page.onShow();page.bench();assert.equal(pushes.length,2);
+  checkView(page,[['Clock','clock'],['Info','info'],['Bench','bench']],['title','localText','utcText','zoneText','localeText','screenText','apiText','status']);
+}
+function checkBench(page){
+  Object.assign(page,page.data);
+  assert.equal(page.title,'P0 Bench');
+  page.onInit();page.onShow();assert.equal(page.routeText,'Route stamp missing');
+  page.sentAt=clock-50;page.onShow();assert.equal(page.routeText,'Push-to-show 50ms');
+  page.run();assert.equal(page.n,1);page.run();assert.equal(page.n,1);
+  const expected=Math.round(((1-Math.exp(-2))/(1-Math.exp(-1/64))+(1-Math.exp(-1))/(1-Math.exp(-1/128)))*1000)/1000;
+  assert.equal(page.result,'Sum '+expected+' log2 OK');
+  for(let i=2;i<=20;i++){clock+=300;step=i;page.run();assert.equal(page.n,i);}
+  assert.equal(page.stats,'Med 10.5 / p95 19ms');
+  assert.equal(page.status,'20/20 min 1 max 20ms');
+  clock+=300;page.run();assert.equal(page.n,20);
+  page.swipe({direction:'left'});assert.equal(backs,0);
+  page.swipe({direction:'right'});page.back();assert.equal(backs,1);
+  checkView(page,[['Run','run'],['Back','back']],['title','routeText','status','stats','result']);
+  page.onInit();page.sentAt=clock+100;page.onShow();assert.equal(page.routeText,'Route stamp invalid');
+  step=-1;page.run();assert.equal(page.status,'Math / clock FAIL');assert.equal(page.n,0);assert(page.stopped);
+  step=1;
+  console.log('PASS: device info guards, local/UTC clock, route stamp, real route bindings, 20 bounded synthetic samples and median/p95.');
+}
+function checkConfig(config){
+  assert(!config.module.reqPermissions&&config.module.abilities.every(a=>!a.permissions));
+  assert.equal(JSON.stringify(config.module.js[0].pages),JSON.stringify(['pages/index/index','pages/bench/bench']));
+}
 if(process.argv[2]==='--source') {
-  const root=__dirname+'/entry/src/main/js/MainAbility/pages/index/index';
-  const source=fs.readFileSync(root+'.js','utf8');
-  assert(!source.includes('import '),'Keypad must not import native modules');
-  assert(!source.includes('RegExp') && !source.includes('.test('),'Keep device keypad regex-free');
-  const transformed=source.replace('export default {','({').replace(/};\s*$/,'})');
-  const page=vm.runInContext(transformed,context,{filename:root+'.js',timeout:1000});
-  const hml=fs.readFileSync(root+'.hml','utf8');
-  for(const [label,method] of [["0","k0"],["1","k1"],["2","k2"],["3","k3"],["4","k4"],["5","k5"],["6","k6"],["7","k7"],["8","k8"],["9","k9"],[".","point"],["Del","back"],["OK","confirm"],["Clear","clear"]])assert(hml.includes('onclick="'+method+'">'+label+'</text>'));
-  const config=JSON.parse(fs.readFileSync(__dirname+'/entry/src/main/config.json','utf8'));
-  assert(!config.module.reqPermissions && config.module.abilities.every(a=>!a.permissions));
-  checkProbe(page);
+  const root=__dirname+'/entry/src/main/js/MainAbility/pages/';
+  function readPage(path,imports,controls){
+    const source=fs.readFileSync(root+path+'.js','utf8');
+    assert(!source.includes('RegExp')&&!source.includes('.test('),'Keep wearable runtime regex-free');
+    let transformed=source;
+    for(const name of imports)transformed=transformed.replace("import "+name+" from '@system."+name+"';","var "+name+" = requireNative('system."+name+"');");
+    assert(!transformed.includes('import '));
+    transformed=transformed.replace('export default {','({').replace(/};\s*$/,'})');
+    const page=vm.runInContext(transformed,context,{filename:path,timeout:1000});
+    const hml=fs.readFileSync(root+path+'.hml','utf8');
+    assert(hml.includes('onswipe="swipe"'));
+    for(const handler of controls)assert(hml.includes('onclick="'+handler+'"'));
+    return page;
+  }
+  checkConfig(JSON.parse(fs.readFileSync(__dirname+'/entry/src/main/config.json','utf8')));
+  checkHome(readPage('index/index',['device','router'],['clock','info','bench']));
+  checkBench(readPage('bench/bench',['router'],['run','back']));
   process.exit(0);
 }
 
@@ -119,7 +150,7 @@ assert.equal(config.app.bundleName, bundle);
 assert.equal(config.app.version.code, 5);
 assert.equal(config.app.version.name, '0.1.4');
 const moduleConfig = config.module;
-assert(!moduleConfig.reqPermissions && moduleConfig.abilities.every(a=>!a.permissions));
+checkConfig(config);
 const ability = moduleConfig.abilities.find(item => item.name === moduleConfig.mainAbility);
 assert(ability, 'Missing main ability');
 const route = moduleConfig.js.find(item => item.name === ability.name);
@@ -135,10 +166,13 @@ const app = evaluate(root + 'app.js');
 assert.equal(typeof app.onCreate, 'function');
 assert.equal(typeof app.onDestroy, 'function');
 const page = evaluate(root + route.pages[0] + '.js');
-assert.equal(typeof page.render, 'function');
-assert(page.styleSheet && page.data, 'Missing page styles or data');
-checkProbe(page);
-console.log('PASS: packed keypad bindings, labels and permission-free manifest.');
+const bench = evaluate(root + route.pages[1] + '.js');
+for(const item of [page,bench]){
+  assert.equal(typeof item.render,'function');
+  assert(item.styleSheet&&item.data,'Missing page styles or data');
+}
+checkHome(page);checkBench(bench);
+console.log('PASS: both packed pages, router bindings and permission-free manifest.');
 
 if (process.argv[3]) {
   const baseline = readBin(process.argv[3]);

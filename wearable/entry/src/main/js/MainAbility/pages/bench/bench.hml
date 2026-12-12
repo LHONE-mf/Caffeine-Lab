@@ -1,0 +1,12 @@
+<div class="container" onswipe="swipe">
+  <text class="title">{{ title }}</text>
+  <text class="detail">{{ routeText }}</text>
+  <text class="detail">{{ status }}</text>
+  <text class="detail">{{ stats }}</text>
+  <text class="detail">{{ result }}</text>
+  <div class="buttons">
+    <text class="action" onclick="run">Run</text>
+    <text class="action" onclick="back">Back</text>
+  </div>
+  <text class="detail">Synthetic JS only</text>
+</div>

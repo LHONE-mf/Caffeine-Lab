@@ -32,7 +32,8 @@
     "js": [
       {
         "pages": [
-          "pages/index/index"
+          "pages/index/index",
+          "pages/bench/bench"
         ],
         "name": ".MainAbility"
       }

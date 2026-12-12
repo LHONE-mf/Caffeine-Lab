@@ -1,6 +1,5 @@
 .container { display: flex; flex-direction: column; justify-content: center; align-items: center; left: 0px; top: 0px; width: 466px; height: 466px; background-color: #14532d; }
-.title { width: 260px; height: 38px; font-size: 26px; text-align: center; color: #ffffff; }
-.number { width: 280px; height: 44px; font-size: 36px; text-align: center; color: #ffffff; }
-.detail { width: 300px; height: 30px; font-size: 18px; text-align: center; color: #d7eddd; }
-.buttons { display: flex; flex-direction: row; justify-content: center; align-items: center; width: 270px; height: 48px; }
-.key { width: 84px; height: 43px; font-size: 24px; text-align: center; color: #ffffff; background-color: #0c3621; border-radius: 20px; }
+.title { width: 280px; height: 44px; font-size: 30px; text-align: center; color: #ffffff; }
+.detail { width: 348px; height: 32px; font-size: 19px; text-align: center; color: #d7eddd; }
+.buttons { display: flex; flex-direction: row; justify-content: center; align-items: center; width: 288px; height: 60px; }
+.action { width: 92px; height: 48px; font-size: 23px; text-align: center; color: #ffffff; background-color: #0c3621; border-radius: 22px; }

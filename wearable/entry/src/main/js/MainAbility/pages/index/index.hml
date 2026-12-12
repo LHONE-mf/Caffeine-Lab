@@ -1,30 +1,16 @@
-<div class="container">
+<div class="container" onswipe="swipe">
   <text class="title">{{ title }}</text>
-  <text class="number">{{ entry }}</text>
-  <text class="detail">{{ result }}</text>
+  <text class="detail">{{ localText }}</text>
+  <text class="detail">{{ utcText }}</text>
+  <text class="detail">{{ zoneText }}</text>
+  <text class="detail">{{ localeText }}</text>
+  <text class="detail">{{ screenText }}</text>
+  <text class="detail">{{ apiText }}</text>
+  <text class="detail">RU Кофеин / 中文 咖啡</text>
   <div class="buttons">
-    <text class="key" onclick="k1">1</text>
-    <text class="key" onclick="k2">2</text>
-    <text class="key" onclick="k3">3</text>
-  </div>
-  <div class="buttons">
-    <text class="key" onclick="k4">4</text>
-    <text class="key" onclick="k5">5</text>
-    <text class="key" onclick="k6">6</text>
-  </div>
-  <div class="buttons">
-    <text class="key" onclick="k7">7</text>
-    <text class="key" onclick="k8">8</text>
-    <text class="key" onclick="k9">9</text>
-  </div>
-  <div class="buttons">
-    <text class="key" onclick="point">.</text>
-    <text class="key" onclick="k0">0</text>
-    <text class="key" onclick="back">Del</text>
-  </div>
-  <div class="buttons">
-    <text class="key" onclick="confirm">OK</text>
-    <text class="key" onclick="clear">Clear</text>
+    <text class="action" onclick="clock">Clock</text>
+    <text class="action" onclick="info">Info</text>
+    <text class="action" onclick="bench">Bench</text>
   </div>
   <text class="detail">{{ status }}</text>
 </div>
