@@ -133,6 +133,27 @@ function tree(io, root, seq) {
   return {root,seq,info,read,write,append};
 }
 
+// Only explicit confirmed bulk deletion sets purge. Both roots exclude
+// these slots before removal. Repeating cleanup after interruption is safe.
+function purge(io, root, next) {
+  if (root.purge === undefined) { next(); return; }
+  check(root.count === 0 && natural(root.purge), 'Invalid purge');
+  let i = root.purge;
+  function step() {
+    if (i < 0) { delete root.purge; next(); return; }
+    const id = i--;
+    const key = 'd'+id;
+    io.remove(key+'a',function () {
+      io.remove(key+'b',function () {
+        if (id%WIDTH) { step(); return; }
+        const block = 'i'+Math.floor(id/WIDTH);
+        io.remove(block+'a',function () { io.remove(block+'b',step); });
+      });
+    });
+  }
+  step();
+}
+
 // Command number is a compare-and-set precondition, not a wall timestamp.
 // A stale command can never become new again, even after clear/reset.
 export function transaction(queue, number, change, callback) {
@@ -153,13 +174,13 @@ export function transaction(queue, number, change, callback) {
           const text = pack('root',seq,root);
           rootCopy(text);
           io.write('a',text,function () {
-            io.write('b',text,function () { respond(result); });
+            io.write('b',text,function () { purge(io,root,function () { respond(result); }); });
           });
         });
       }
       function ready() {
         if (copy.seq === 0) io.write('started','1',begin);
-        else begin();
+        else purge(io,root,begin);
       }
       if (repair) io.write(repair,raw,ready);
       else if (raw !== null) ready();

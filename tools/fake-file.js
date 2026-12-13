@@ -16,10 +16,10 @@ export function fakeFile(files = new Map()) {
     assert.ok(!native && !timer);
     const key = op.uri.slice('internal://app/cl2_'.length,-5);
     assert.equal(op.uri,'internal://app/cl2_'+key+'.json');
-    if (op.text === undefined) {
+    if (!op.removing && op.text === undefined) {
       assert.equal(op.position,0);
       assert.equal(op.length,4096);
-    } else {
+    } else if (!op.removing) {
       assert.equal(op.append,false);
       assert.ok(Buffer.byteLength(op.text)<=4096);
     }
@@ -35,7 +35,10 @@ export function fakeFile(files = new Map()) {
     const {op,key} = native;
     native = null;
     if (fault==='full') op.fail('no space',302);
-    else if (op.text !== undefined) {
+    else if (op.removing) {
+      if (files.delete(key)) op.success();
+      else op.fail('missing',301);
+    } else if (op.text !== undefined) {
       const text = fault==='torn' ? op.text.slice(0,-3) : op.text;
       files.set(key,text);
       op.success();
@@ -52,5 +55,5 @@ export function fakeFile(files = new Map()) {
     }
     assert.ok(!native);
   }
-  return {file:{readText:issue,writeText:issue},later,clear,files,calls,dispatch,reply,drain};
+  return {file:{readText:issue,writeText:issue,delete:op=>issue({...op,removing:true})},later,clear,files,calls,dispatch,reply,drain};
 }

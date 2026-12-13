@@ -1,5 +1,5 @@
 import { check, localDay } from './records.js';
-import { profileAt } from './settings.js';
+import { profileAt, defaults, saveProfile } from './settings.js';
 import { monthOf, fits } from './pages.js';
 
 function snapshot(root, id, fields, at, offset, now, kinetics) {
@@ -86,4 +86,55 @@ export function edit(db, page, id, fields, now, done) {
       db.write(page,rows,function () { db.append(d,done); });
     }
   });
+}
+
+export function removeRecord(db, page, id, done) {
+  db.read(page,function (rows) {
+    const kept = rows.filter(function (d) { return d.id !== id; });
+    check(kept.length + 1 === rows.length,'Stale cursor');
+    db.root.undo = null;
+    db.write(page,kept,done);
+  });
+}
+
+export function removeDay(db, day, confirmed, done) {
+  check(confirmed === true,'Confirm deletion');
+  db.root.undo = null;
+  let id = 0;
+  function step() {
+    if (id === db.root.count) { done(); return; }
+    const page = id++;
+    db.info(page,function (entry) {
+      if (entry[0] !== Math.floor(day/100)) { step(); return; }
+      db.read(page,function (rows) {
+        const kept = rows.filter(function (d) { return d.day !== day; });
+        if (kept.length === rows.length) step();
+        else db.write(page,kept,step);
+      });
+    });
+  }
+  step();
+}
+
+export function clearData(db, mode, confirmed, at, offset, done) {
+  check(confirmed === true,'Confirm deletion');
+  const root = db.root;
+  check(mode === 'history' || mode === 'all','Reset mode');
+  root.purge = root.count;
+  root.count = 0;
+  root.blocks = [];
+  root.undo = null;
+  root.since = localDay(at,offset);
+  if (mode === 'all') {
+    root.profiles = [];
+    root.recipes = [];
+    root.awards = [];
+  }
+  done();
+}
+
+export function resetProfile(db, at, confirmed, done) {
+  check(confirmed === true,'Confirm reset');
+  saveProfile(db,at,defaults());
+  done();
 }

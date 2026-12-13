@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {add,repeat,undo,edit} from '../src/journal.js';
+import {add,repeat,undo,edit,removeRecord,removeDay,clearData} from '../src/journal.js';
 import {defaults,saveProfile} from '../src/settings.js';
 import {sample,run,all,interruptEvery} from '../tools/journal-host.js';
 
@@ -51,4 +51,51 @@ test('C08 quantity-only edit keeps kinetics, moving across saved midnight uses n
   assert.equal(all(files).value[0].eliminationHalfLifeHours,5);
   run(files,5,(db,done)=>edit(db,0,1,{...old,offset:-720},50000000,done));
   assert.equal(all(files).value.find(d=>d.id===1).day,19691231);
+});
+
+test('C09 explicit reset scopes and interruption before/after deletion commit',()=>{
+  const base=setup();
+  run(base,4,(db,done)=>{db.root.awards=[7]; db.root.recipes=['copy'];done();});
+  const clear=(db,done)=>clearData(db,'history',true,50000000,0,done);
+  assert.throws(()=>run(base,5,(db,done)=>clearData(db,'all',false,50000000,0,done)));
+  interruptEvery(base,5,clear,(files,acked)=>{
+    const state=all(files);
+    assert.equal(state.value.length,state.seq===5?0:2);
+    if(acked) assert.equal(state.seq,5);
+    if(state.seq===5) {
+      run(files,6,(db,done)=>add(db,sample(6),0,0,0,done));
+      assert.deepEqual(all(files).value.map(d=>d.id),[6]);
+    }
+  });
+  run(base,5,clear);
+  const read=()=>run(base,null,(db,done)=>done(db.root)).value;
+  assert.deepEqual(read().awards,[7]);
+  assert.equal(read().profiles.length,1);
+  assert.deepEqual(read().recipes,['copy']);
+  assert.ok(!base.has('d0a') && !base.has('d0b'));
+  base.set('a','torn');
+  assert.equal(all(base).value.length,0);
+  run(base,6,(db,done)=>clearData(db,'all',true,60000000,0,done));
+  assert.deepEqual([read().profiles,read().awards,read().recipes],[[],[],[]]);
+});
+
+test('C09 single deletion and confirmed day removal do not restore after restart',()=>{
+  const files=setup();
+  run(files,4,(db,done)=>removeRecord(db,0,1,done));
+  assert.equal(all(files).value[0].id,2);
+  assert.throws(()=>run(files,5,(db,done)=>removeDay(db,19700101,false,done)));
+  run(files,5,(db,done)=>removeDay(db,19700101,true,done));
+  files.delete('b');
+  assert.deepEqual(all(files).value,[]);
+});
+
+test('C09 profile reset retains prior intervals and journal',async()=>{
+  const {resetProfile}=await import('../src/journal.js');
+  const {profileAt}=await import('../src/settings.js');
+  const files=setup();
+  run(files,4,(db,done)=>resetProfile(db,50000000,true,done));
+  const root=run(files,null,(db,done)=>done(db.root)).value;
+  assert.equal(profileAt(root,49000000).eliminationHalfLifeHours,8);
+  assert.deepEqual(profileAt(root,51000000),defaults());
+  assert.equal(all(files).value.length,2);
 });

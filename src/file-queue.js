@@ -33,8 +33,9 @@ export function fileQueue(file, later, clear) {
     }
     function request(key, text, next) {
       const reading = text === null;
+      const removing = text === undefined;
       check(!waiting && token === current, 'Busy');
-      if (!reading) check(bytes(text) <= 4096, 'Page full');
+      if (!reading && !removing) check(bytes(text) <= 4096, 'Page full');
       waiting = function () {
         let called = false;
         pending = true;
@@ -48,11 +49,12 @@ export function fileQueue(file, later, clear) {
         }
         const uri = 'internal://app/cl2_' + key + '.json';
         function fail(message, code) {
-          if (reading && (code === 301 || code === '301')) complete(null, null);
+          if ((reading || removing) && (code === 301 || code === '301')) complete(null, null);
           else complete(Error('File ' + code));
         }
         try {
-          if (reading) {
+          if (removing) file.delete({uri,fail,success:function () { complete(null); }});
+          else if (reading) {
             file.readText({uri, position:0, length:4096, fail, success:function (data) {
               if (!data || typeof data.text !== 'string') complete(Error('Read failed'));
               else complete(null, data.text);
@@ -71,7 +73,8 @@ export function fileQueue(file, later, clear) {
         });
       });
     }
-    guard(function () { work({read,write}, function (result) { finish(null,result); }); });
+    function remove(key,next) { request(key,undefined,next); }
+    guard(function () { work({read,write,remove}, function (result) { finish(null,result); }); });
     return true;
   }
 
