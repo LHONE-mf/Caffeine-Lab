@@ -50,11 +50,20 @@ if (process.argv[2] === '--normalize-config') {
 const { bundle, files } = readBin(process.argv[2]);
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
+assert.equal(bundle, 'com.lhonemf.caffeinelab');
+assert.equal(config.app.version.code, 6);
+assert.equal(config.app.apiVersion.target % 1000, 21);
+assert.equal(config.app.apiVersion.compatible % 1000, 18);
+assert(files.has('/assets/entry/resources.index'));
+for (const name of ['icon.png', 'icon_small.png']) {
+  assert(files.get('/assets/entry/resources/base/media/' + name).length > 0);
+}
 const moduleConfig = config.module;
 const ability = moduleConfig.abilities.find(item => item.name === moduleConfig.mainAbility);
 assert(ability, 'Missing main ability');
 const route = moduleConfig.js.find(item => item.name === ability.name);
 assert(route && route.pages.length, 'Missing initial page');
+assert.deepEqual(route.pages, ['pages/index/index']);
 const root = '/assets/js/' + ability.srcPath + '/';
 
 function ViewModel(options) {
@@ -84,29 +93,47 @@ Object.assign(page, page.data);
 function checkText(expectedToday, expectedRemaining) {
   const view = page.render(page);
   assert.equal(view.tag, 'div');
-  assert.equal(view.children[0].props.attrs.value(), 'CaffeineLab');
+  assert.equal(view.children[0].props.attrs.value(), 'Caffeine Lab');
   assert.equal(view.children[1].props.attrs.value(), expectedToday);
   assert.equal(view.children[2].props.attrs.value(), expectedRemaining);
+  assert.equal(view.children[4].props.attrs.value(), page.thresholdText);
+  assert.equal(view.children[7].props.attrs.value(), 'P1 / Session only');
+  for (const control of [...view.children[5].children, view.children[6]]) {
+    assert(control.props.onBubbleEvents.click);
+  }
 }
 page.onInit();
 checkText('Today: 0 mg', '0 mg');
+page.add100();
+checkText('Today: 100 mg', '100 mg');
+assert.equal(page.thresholdText, '25 mg in 10h 15m');
+vm.runInContext('Date.now = function () { return 1765368600000; };', context);
+page.onShow();
+checkText('Today: 100 mg', '99 mg');
+assert.equal(page.thresholdText, '25 mg in 10h 5m');
+vm.runInContext('Date.now = function () { return 1765386000000; };', context);
+page.onShow();
+checkText('Today: 100 mg', '52 mg');
+assert.equal(page.thresholdText, '25 mg in 5h 15m');
+page.undo();
+vm.runInContext('Date.now = function () { return 1765368000000; };', context);
 page.add60();
 checkText('Today: 60 mg', '60 mg');
 page.add100();
 page.add150();
 checkText('Today: 310 mg', '310 mg');
-assert.equal(page.thresholdText, '25 mg in 18h 10m');
+assert.equal(page.thresholdText, '25 mg in 18h 25m');
 page.undo();
 checkText('Today: 160 mg', '160 mg');
 vm.runInContext('Date.now = function () { return 1765386000000; };', context);
 page.onShow();
-checkText('Today: 160 mg', '80 mg');
+checkText('Today: 160 mg', '83 mg');
 page.undo();
 page.undo();
 page.undo();
 checkText('Today: 0 mg', '0 mg');
-assert.equal(page.thresholdText, 'Below 25 mg');
-console.log('PASS: packed page add, undo, decay and render bindings.');
+assert.equal(page.thresholdText, 'At or below 25 mg');
+console.log('PASS: packed P1 M01, page add, undo, decay and render bindings.');
 
 if (process.argv[3]) {
   const baseline = readBin(process.argv[3]);

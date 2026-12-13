@@ -8,12 +8,12 @@ The owner confirmed launch on physical GT 6 Pro after installing API18-bdca464 a
 
 ## Calculation model
 
-Each intake is represented by `{mg, at}` (milligrams, Unix time in milliseconds). Estimated remaining amount is the sum of exponentially decaying doses, with a default half-life of 5 hours. Future entries do not contribute until their timestamp. The threshold forecast assumes no further intake. This estimates amount, not blood concentration or safety of intake; absorption is not modeled and actual elimination varies. The 25 mg display target is not a clinical recommendation.
+P1 uses absorption and elimination with individual half-lives (default 10 min and 5 h). Remaining R includes both unabsorbed A and systemic M. This is a model for adults, with no safety guarantee. The 25 mg display target is illustrative. See [calculation contract](docs/CORE_CONTRACT.md) and [delivery log](docs/DELIVERY_LOG.md).
 
-Run `npm test` (Node.js 22). The wearable build copies the same canonical `src/caffeine.js` into the Lite JS project before compilation. Do not edit the generated copy.
+Run `npm test` (CI Node 22) and `python3 tools/reference.py --check` (Python 3.11+). The workflow stages shared JS from src. The old exponential smoke model remains only under tools for the original regression tests.
 
 ## Product iteration
 
-First screen: session-only quick dose entry (60/100/150 mg), daily total, estimated remaining amount, time to 25 mg and undo. Refreshes on launch/show and edits; persistence, continuous refresh, history, settings, localization and drink presets are follow-up steps. Session data is lost when the process exits.
+First screen: session-only quick dose entry (60/100/150 mg), daily total, estimated remaining amount, time to 25 mg and undo. Refreshes on launch/show and edits; persistence, history, settings, localization and drink presets are follow-up steps. Session data is lost when the process exits.
 
-CI builds and verifies the actual packed page interactions with a deterministic clock; the native simulator verifies a rendered frame from the current unsigned artifact. Physical watch tests remain necessary. Never commit signing keys, credentials or device identifiers.
+CI builds and verifies the actual packed page interactions with a deterministic clock; the native simulator job checks a rendered frame from the current unsigned artifact. Physical watch tests remain necessary. Never commit signing keys, credentials or device identifiers.

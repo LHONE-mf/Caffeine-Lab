@@ -1,0 +1,41 @@
+{
+  "id": "M01",
+  "source": "docs/IMPLEMENTATION_PLAN.md M01",
+  "dose": {
+    "mg": 100,
+    "at": 0,
+    "absorptionHalfLifeMinutes": 10,
+    "eliminationHalfLifeHours": 5
+  },
+  "samples": [
+    {
+      "at": 0,
+      "A": 100,
+      "M": 0,
+      "R": 100
+    },
+    {
+      "at": 600000,
+      "A": 50,
+      "M": 49.361376045,
+      "R": 99.361376045
+    },
+    {
+      "at": 18000000,
+      "R": 51.724137928
+    },
+    {
+      "at": 172800000,
+      "R": 0.13330158
+    }
+  ],
+  "peak": {
+    "minutes": 50.760937196,
+    "M": 88.933377114
+  },
+  "threshold": {
+    "mg": 25,
+    "hours": 10.244548002,
+    "roundedMinutes": 615
+  }
+}
