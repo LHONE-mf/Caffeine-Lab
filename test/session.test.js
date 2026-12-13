@@ -17,34 +17,72 @@ test('B12 product summary uses V1 across midnight, rejects future records and ke
   assert.equal(sessionSummary([quickDose(25000,0)],0,1).goal.reason,'over-48h');
 });
 
-test('B12 product handlers use the same session kernel and expose calculation failures', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { runInNewContext } = await import('node:vm');
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { product } from '../src/product.js';
+import { fakeFile } from '../tools/fake-file.js';
+
+function screen(f, clock) {
   const source = readFileSync('wearable/entry/src/main/js/MainAbility/pages/index/index.js','utf8');
-  const first = "import { quickDose, sessionSummary } from '../../common/caffeine';";
-  assert.ok(source.startsWith(first));
-  let now = Date.UTC(2026,0,1,12);
-  class Clock extends Date { static now() { return now; } }
-  const page = runInNewContext(source.replace(first,'').replace('export default','var page =')+'\npage',
-    {quickDose,sessionSummary,Date:Clock});
+  const imports = "import file from '@system.file';\nimport { product } from '../../common/product';";
+  assert.ok(source.startsWith(imports));
+  const page = runInNewContext(source.replace(imports,'').replace('export default','var page =')+'\npage',
+    {product,file:f.file,Date:{now:()=>clock.now},setTimeout:f.later,clearTimeout:f.clear});
   Object.assign(page,page.data);
   page.onInit();
+  page.onShow();
+  f.drain();
+  return page;
+}
+
+test('C12 retains P1 handler vectors with persistence across restart and clock rollback',()=>{
+  const f=fakeFile(),clock={now:Date.UTC(2026,0,1,12)};
+  let page=screen(f,clock);
+  assert.equal(f.calls.filter(c=>c.write).length,0);
   page.add100();
+  page.add100();
+  assert.equal(page.status,'Saving...');
+  f.drain();
   assert.equal(page.thresholdText,'25 mg in 10h 15m');
-  now -= 1;
-  page.onShow();
+  assert.equal(page.status,'P2 / Saved');
+  page.onDestroy();
+  clock.now--;
+  page=screen(f,clock);
   assert.equal(page.thresholdText,'Calculation error');
-  now += 1 + 5*HOUR;
+  assert.equal(page.remainingText,'--');
+  clock.now+=1+5*HOUR;
   page.onShow();
+  f.drain();
   assert.equal(page.remainingText,'52 mg');
-  page.undo();
+  page.undo(); f.drain();
   assert.equal(page.remainingText,'0 mg');
-  page.add60();
-  page.add100();
-  page.add150();
+  page.add60(); f.drain();
+  page.add100(); f.drain();
+  page.add150(); f.drain();
   assert.equal(page.thresholdText,'25 mg in 18h 25m');
-  now += 48*HOUR;
-  page.onShow();
+  page.limit(); f.drain();
+  assert.equal(page.status,'P2 / Saved / Over');
+  clock.now+=48*HOUR;
+  page=screen(f,clock);
+  assert.equal(page.limitText,'Limit 100');
   assert.equal(page.remainingText,'<1 mg');
   assert.equal(page.todayText,'Today: 0 mg');
+});
+
+test('C12 failed write requires reload, original is retained, no automatic retry after hide',()=>{
+  const f=fakeFile(),clock={now:Date.UTC(2026,0,1,12)};
+  const page=screen(f,clock);
+  page.add60(); f.drain();
+  page.add100(); f.drain('torn',4);
+  assert.equal(page.status,'Tap to reload');
+  assert.equal(page.remainingText,'--');
+  page.add100(); f.drain();
+  page.reload(); f.drain();
+  assert.equal(page.remainingText,'60 mg');
+  page.add150(); f.dispatch();
+  page.onHide(); page.onShow();
+  f.reply();
+  f.drain();
+  assert.equal(page.remainingText,'60 mg');
+  assert.equal(page.status,'P2 / Ready');
 });

@@ -9,6 +9,9 @@
     <text class="dose" onclick="add100">+100</text>
     <text class="dose" onclick="add150">+150</text>
   </div>
-  <text class="undo" onclick="undo">Undo last</text>
-  <text class="session">{{ sessionText }}</text>
+  <div class="options">
+    <text class="undo" onclick="undo">Undo last</text>
+    <text class="undo" onclick="limit">{{ limitText }}</text>
+  </div>
+  <text class="session" onclick="reload">{{ status }}</text>
 </div>

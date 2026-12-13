@@ -14,6 +14,6 @@ Run `npm test` (CI Node 22) and `python3 tools/reference.py --check` (Python 3.1
 
 ## Product iteration
 
-First screen: session-only quick dose entry (60/100/150 mg), daily total, estimated remaining amount, time to 25 mg and undo. Refreshes on launch/show and edits; persistence, history, settings, localization and drink presets are follow-up steps. Session data is lost when the process exits.
+P2 candidate 0.1.6 (7) persists quick doses and daily limits on the watch. Wait for Saved before the next operation. If a save is interrupted, reload and check the recorded amount before retrying. Uninstalling may permanently erase local data. Full history and settings screens follow later. See [storage and device protocol](docs/P2_STORAGE.md).
 
 CI builds and verifies the actual packed page interactions with a deterministic clock; the native simulator job checks a rendered frame from the current unsigned artifact. Physical watch tests remain necessary. Never commit signing keys, credentials or device identifiers.
