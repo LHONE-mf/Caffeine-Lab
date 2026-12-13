@@ -1,3 +1,4 @@
+// Legacy elimination-only prototype smoke (not V1 kinetics; see docs/CORE_CONTRACT.md).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { remainingMg, consumedMg, hoursUntilBelow } from '../src/caffeine.js';
