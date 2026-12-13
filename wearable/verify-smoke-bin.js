@@ -49,7 +49,7 @@ if (process.argv[2] === '--normalize-config') {
 
 // Host-side deterministic mocks, no native capability or full-render latency claims.
 function ViewModel(options) { Object.assign(this,options); }
-let clock=Date.UTC(2026,11,12,20,31,0), pending, pushes=[], backs=0, step=1;
+let clock=Date.UTC(2026,11,12,20,31,0), pending, routes=[], routeError=false, step=1;
 function FakeDate(value){return new Date(value);}
 FakeDate.now=()=>{const t=clock;clock+=step;return t;};
 const context=vm.createContext({
@@ -57,7 +57,7 @@ const context=vm.createContext({
   _c:(tag,props,children)=>({tag,props,children:(children||[]).filter(Boolean)}),
   requireNative:name=>{
     if(name==='system.device')return {getInfo(op){assert(!pending);pending=op;}};
-    if(name==='system.router')return {push(op){pushes.push(op);},back(){backs++;}};
+    if(name==='system.router')return {replace(op){if(routeError)throw Error('test route error');routes.push(op);}};
     throw Error('Unexpected native module '+name);
   }
 });
@@ -79,12 +79,12 @@ function checkView(page,controls,fields){
 function checkHome(page){
   Object.assign(page,page.data);
   assert.equal(page.title,'P0 System');
-  page.info();page.bench();assert(!pending);assert.equal(pushes.length,0);
+  page.info();page.bench();assert(!pending);assert.equal(routes.length,0);
   page.onShow();page.clock();
   assert(page.localText.startsWith('L 2026-12-12'));
   assert.equal(page.utcText,'U 2026-12-12 20:31:00');
   assert(page.zoneText.startsWith('UTC offset '));
-  page.info();page.info();page.bench();assert.equal(pushes.length,0);
+  page.info();page.info();page.bench();assert.equal(routes.length,0);
   const old=pending;pending=undefined;
   old.success({language:'ru',region:'RU',windowWidth:466,windowHeight:466,screenShape:'circle',apiVersion:23,screenDensity:2});
   assert.equal(page.localeText,'Locale ru/RU');assert.equal(page.screenText,'466x466 circle');assert.equal(page.apiText,'API 23 density 2');
@@ -93,17 +93,18 @@ function checkHome(page){
   assert.equal(page.status,'Info cancelled');page.onShow();
   page.info();const fail=pending;pending=undefined;fail.fail('fail',300);assert.equal(page.status,'Info FAIL 300');
   page.info();const empty=pending;pending=undefined;empty.success({});assert.equal(page.localeText,'Locale ?/?');
-  page.swipe({direction:'up'});assert.equal(pushes.length,0);
-  page.swipe({direction:'left'});page.bench();assert.equal(pushes.length,1);
-  assert.equal(pushes[0].uri,'pages/bench/bench');assert(typeof pushes[0].params.sentAt==='number');
-  page.onHide();page.onShow();page.bench();assert.equal(pushes.length,2);
+  page.swipe({direction:'up'});assert.equal(routes.length,0);
+  routeError=true;page.bench();assert(page.status.includes('test route error'));assert(!page.navigating);assert.equal(routes.length,0);routeError=false;
+  page.swipe({direction:'left'});page.bench();assert.equal(routes.length,1);
+  assert.equal(routes[0].uri,'pages/bench/bench');assert(typeof routes[0].params.sentAt==='number');
+  page.onHide();page.onShow();page.bench();assert.equal(routes.length,2);
   checkView(page,[['Clock','clock'],['Info','info'],['Bench','bench']],['title','localText','utcText','zoneText','localeText','screenText','apiText','status']);
 }
 function checkBench(page){
   Object.assign(page,page.data);
   assert.equal(page.title,'P0 Bench');
   page.onInit();page.onShow();assert.equal(page.routeText,'Route stamp missing');
-  page.sentAt=clock-50;page.onShow();assert.equal(page.routeText,'Push-to-show 50ms');
+  page.sentAt=clock-50;page.onShow();assert.equal(page.routeText,'Replace-to-show 50ms');
   page.run();assert.equal(page.n,1);page.run();assert.equal(page.n,1);
   const expected=Math.round(((1-Math.exp(-2))/(1-Math.exp(-1/64))+(1-Math.exp(-1))/(1-Math.exp(-1/128)))*1000)/1000;
   assert.equal(page.result,'Sum '+expected+' log2 OK');
@@ -111,8 +112,9 @@ function checkBench(page){
   assert.equal(page.stats,'Med 10.5 / p95 19ms');
   assert.equal(page.status,'20/20 min 1 max 20ms');
   clock+=300;page.run();assert.equal(page.n,20);
-  page.swipe({direction:'left'});assert.equal(backs,0);
-  page.swipe({direction:'right'});page.back();assert.equal(backs,1);
+  page.swipe({direction:'left'});assert.equal(routes.length,2);
+  routeError=true;page.back();assert(page.status.includes('test route error'));assert(!page.leaving);routeError=false;
+  page.swipe({direction:'right'});page.back();assert.equal(routes.length,3);assert.equal(routes[2].uri,'pages/index/index');
   checkView(page,[['Run','run'],['Back','back']],['title','routeText','status','stats','result']);
   page.onInit();page.sentAt=clock+100;page.onShow();assert.equal(page.routeText,'Route stamp invalid');
   step=-1;page.run();assert.equal(page.status,'Math / clock FAIL');assert.equal(page.n,0);assert(page.stopped);

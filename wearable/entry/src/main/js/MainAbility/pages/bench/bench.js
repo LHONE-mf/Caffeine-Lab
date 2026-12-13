@@ -29,7 +29,7 @@ export default {
   onShow() {
     if (typeof this.sentAt === 'number' && this.sentAt > 0) {
       var elapsed = Date.now() - this.sentAt;
-      this.routeText = elapsed >= 0 && elapsed < 60000 ? 'Push-to-show ' + elapsed + 'ms' : 'Route stamp invalid';
+      this.routeText = elapsed >= 0 && elapsed < 60000 ? 'Replace-to-show ' + elapsed + 'ms' : 'Route stamp invalid';
     } else { this.routeText = 'Route stamp missing'; }
   },
   run() {
@@ -65,8 +65,8 @@ export default {
   back() {
     if (this.busy || this.leaving) return;
     this.leaving = true;
-    try { router.back(); }
-    catch (e) { this.leaving = false; this.status = 'Back THROW'; }
+    try { router.replace({uri:'pages/index/index'}); }
+    catch (e) { this.leaving = false; this.status = 'Back: ' + String(e).slice(0, 40); }
   },
   swipe(e) { if (e && e.direction === 'right') this.back(); }
 };

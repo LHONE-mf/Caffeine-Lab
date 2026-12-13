@@ -86,10 +86,10 @@ export default {
     this.navigating = true;
     this.status = 'Opening Bench';
     try {
-      router.push({uri:'pages/bench/bench',params:{sentAt:Date.now()}});
+      router.replace({uri:'pages/bench/bench',params:{sentAt:Date.now()}});
     } catch (e) {
       this.navigating = false;
-      this.status = 'Route THROW';
+      this.status = 'Route: ' + String(e).slice(0, 40);
     }
   },
   swipe(e) { if (e && e.direction === 'left') this.bench(); }
