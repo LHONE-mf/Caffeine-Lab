@@ -12,3 +12,4 @@ Queue: [DELIVERY_PLAN.md @ f81ea55](https://github.com/LHONE-mf/Caffeine-Lab/blo
 - 2026-12-13 checkpoint 5c7f7ee35fe54965496d4c7a0d1aba15d835bce7: B01–B03 confirmed by code, Core 49138305237, Deslop 49138305365 and local npm test (18 pass, M01 kernel TODO), python3 tools/reference.py --check PASS. P0 accepted per A08. Next B04. Keep PR3 separate.
 - B04: direct/portion/volume mg, validation and overflow. node --test test/dose.test.js PASS. Next B05.
 - B05: explicit nullable endpoints, fixed manual default, validate before rounding. node --test test/dose.test.js PASS (2). Next B06.
+- B06: 30 Python Decimal samples including ±1 ms, zero and ka/ke=2. node --test test/kinetics.test.js PASS. Stable small-time expression without Math.expm1. Next B07.
