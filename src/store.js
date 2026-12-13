@@ -1,4 +1,5 @@
 import { bytes, check, checksum, natural, pack, unpack } from './records.js';
+import { saveProfile, profileAt } from './settings.js';
 import { WIDTH, describe, fits, monthOf, pageText, readRows } from './pages.js';
 
 function emptyRoot() {
@@ -15,8 +16,27 @@ function rootCopy(raw) {
   }
   const r = copy.value;
   check(r && (r.schema === 1 || r.schema === 2), 'Unsupported format');
+  if (r.schema === 1) {
+    // Pre-release schema 1 stored one timestamped profile. P1 never
+    // persisted sessions. No file is changed by a read-only upgrade.
+    check(r.settings && r.profiles === undefined, 'Invalid legacy profile');
+    r.profiles = [];
+    saveProfile({root:r},r.settingsAt,r.settings);
+    delete r.settings;
+    delete r.settingsAt;
+    r.schema = 2;
+    copy.migrated = true;
+  }
   check(natural(r.count) && Array.isArray(r.blocks) && r.blocks.length === Math.ceil(r.count/WIDTH));
   check(Array.isArray(r.profiles) && Array.isArray(r.awards) && Array.isArray(r.recipes));
+  let previous = null;
+  for (let i=0;i<r.profiles.length;i++) {
+    const p = r.profiles[i];
+    check(Array.isArray(p) && p.length === 8 && typeof p[0] === 'number' &&
+      natural(Math.abs(p[0])) && (previous === null || previous <= p[0]), 'Invalid profile');
+    profileAt({profiles:[p]},p[0]);
+    previous = p[0];
+  }
   for (let i=0;i<r.blocks.length;i++) {
     const ref = r.blocks[i];
     check(Array.isArray(ref) && ref.length === 2 && natural(Math.abs(ref[0])) &&
@@ -162,7 +182,7 @@ export function transaction(queue, number, change, callback) {
       const root = copy.value;
       const reading = number === null;
       const seq = reading ? copy.seq : copy.seq + 1;
-      function respond(value) { done({seq, value, recovered:!!repair}); }
+      function respond(value) { done({seq, value, recovered:!!repair, migrated:!!copy.migrated}); }
       if (reading) {
         const db = tree(io,root,seq);
         change({root,seq,read:db.read,info:db.info},respond);

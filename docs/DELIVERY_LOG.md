@@ -34,3 +34,4 @@ Queue: [DELIVERY_PLAN.md @ f81ea55](https://github.com/LHONE-mf/Caffeine-Lab/blo
 - C07: node --test test/journal.test.js PASS J01. Registration order and consumption time independent, current kinetics on repeat. Next C08.
 - C08: node --test test/journal.test.js PASS. Move across local month staged under one root, old/new only at native fault boundaries. Same-time edits preserve kinetic snapshot. Next C09.
 - C09: record/day removal, history-only clear, historical profile reset and full reset. Confirm bulk action, mirror tombstone before file deletion, repeat interrupted purge before new writes. node --test test/journal.test.js PASS. Next C10.
+- C10: schema 1 fixture with one timestamped profile migrates to schema 2 on next verified write. No P1 persistent files existed. Future versions block writes. node --test test/migration.test.js PASS, interruption checks and preserved original page. Next C11.
