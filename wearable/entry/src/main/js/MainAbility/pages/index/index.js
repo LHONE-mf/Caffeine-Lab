@@ -1,15 +1,14 @@
-import { remainingMg, consumedMg, hoursUntilBelow } from '../../common/caffeine';
+import { quickDose, sessionSummary } from '../../common/caffeine';
 
 var doses = [];
-var thresholdMg = 25;
 
 export default {
   data: {
-    title: 'CaffeineLab',
+    title: 'Caffeine Lab',
     todayText: 'Today: 0 mg',
     remainingText: '0 mg',
-    thresholdText: 'Below 25 mg',
-    sessionText: 'Session only'
+    thresholdText: 'At or below 25 mg',
+    sessionText: 'P1 / Session only'
   },
   onInit() {
     this.refresh();
@@ -21,16 +20,23 @@ export default {
     var now = Date.now();
     var start = new Date(now);
     start.setHours(0, 0, 0, 0);
-    var total = consumedMg(doses, start.getTime(), now + 1);
-    var remaining = remainingMg(doses, now);
-    var minutes = Math.ceil(hoursUntilBelow(doses, now, thresholdMg) * 60);
-    this.todayText = 'Today: ' + Math.round(total) + ' mg';
-    this.remainingText = Math.round(remaining) + ' mg';
-    this.thresholdText = minutes === 0 ? 'Below 25 mg' :
-      '25 mg in ' + Math.floor(minutes / 60) + 'h ' + (minutes % 60) + 'm';
+    try {
+      var summary = sessionSummary(doses, start.getTime(), now);
+      var remaining = summary.remaining;
+      var minutes = summary.goal.minutes;
+      this.todayText = 'Today: ' + summary.today + ' mg';
+      this.remainingText = remaining > 0 && remaining < 1 ? '<1 mg' : Math.round(remaining) + ' mg';
+      this.thresholdText = summary.goal.reason === 'over-48h' ? '25 mg in >48h' :
+        minutes === 0 ? 'At or below 25 mg' :
+        '25 mg in ' + Math.floor(minutes / 60) + 'h ' + (minutes % 60) + 'm';
+    } catch (error) {
+      this.todayText = 'Today: --';
+      this.remainingText = '--';
+      this.thresholdText = 'Calculation error';
+    }
   },
   addDose(mg) {
-    doses.push({mg: mg, at: Date.now()});
+    doses.push(quickDose(mg, Date.now()));
     this.refresh();
   },
   add60() { this.addDose(60); },

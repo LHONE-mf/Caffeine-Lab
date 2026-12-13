@@ -55,3 +55,7 @@ test('B10 Q3 and M03: 60–100 crosses 80, missing upper never becomes guarantee
   assert.equal(old.total.reason,'unknown-upper');
   assert.equal(budgets({...plan,day:[{...unknown,mg:0,lo:0}]},true).day.reason,'unknown-upper');
 });
+
+test('B12 invalid future history cannot silently alter a budget', () => {
+  assert.throws(() => budgets({...plan,history:[{...d,at:1}]},false),/future history/);
+});

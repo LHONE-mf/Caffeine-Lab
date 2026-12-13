@@ -1,34 +1,24 @@
-// A simple first-order elimination model. Amounts in mg; timestamps in ms.
-export const DEFAULT_HALF_LIFE_HOURS = 5;
-const HOUR_MS = 3600000;
-function positive(value, name) {
-  if (!(typeof value === 'number' && isFinite(value)) || value <= 0) throw new RangeError(name);
+// Session-only product screen. The journal and local-date history follow in P2.
+import { finite } from './profile.js';
+import { storedDose } from './dose.js';
+import { remainingRange } from './range.js';
+import { timeToGoal } from './timing.js';
+
+export function quickDose(mg, at) {
+  const d = storedDose(mg);
+  d.at = finite(at, 'at');
+  d.absorptionHalfLifeMinutes = 10;
+  d.eliminationHalfLifeHours = 5;
+  return d;
 }
-function timestamp(value) {
-  if (!(typeof value === 'number' && isFinite(value))) throw new RangeError('timestamp');
-}
-export function remainingMg(doses, now, halfLifeHours) {
-  if (halfLifeHours === undefined) halfLifeHours = DEFAULT_HALF_LIFE_HOURS;
-  timestamp(now);
-  positive(halfLifeHours, 'halfLifeHours');
-  return doses.reduce((total, dose) => {
-    positive(dose.mg, 'dose.mg');
-    timestamp(dose.at);
-    if (dose.at > now) return total;
-    return total + dose.mg * Math.pow(0.5, (now - dose.at) / HOUR_MS / halfLifeHours);
-  }, 0);
-}
-export function consumedMg(doses, start, end) {
-  timestamp(start); timestamp(end);
-  if (end < start) throw new RangeError('interval');
-  return doses.reduce((total, dose) => {
-    positive(dose.mg, 'dose.mg'); timestamp(dose.at);
-    return total + (dose.at >= start && dose.at < end ? dose.mg : 0);
-  }, 0);
-}
-export function hoursUntilBelow(doses, now, thresholdMg, halfLifeHours) {
-  if (halfLifeHours === undefined) halfLifeHours = DEFAULT_HALF_LIFE_HOURS;
-  positive(thresholdMg, 'thresholdMg');
-  const current = remainingMg(doses, now, halfLifeHours);
-  return current <= thresholdMg ? 0 : halfLifeHours * Math.log(current / thresholdMg) / Math.LN2;
+
+export function sessionSummary(doses, start, now) {
+  if (finite(start, 'start') > finite(now, 'now')) throw new RangeError('interval');
+  let today = 0;
+  for (let i = 0; i < doses.length; i++) {
+    if (doses[i].at >= start) today += doses[i].mg;
+  }
+  const remaining = remainingRange(doses, now).mg;
+  const goal = timeToGoal(doses, now, 25, false);
+  return { today: finite(today, 'today'), remaining, goal };
 }

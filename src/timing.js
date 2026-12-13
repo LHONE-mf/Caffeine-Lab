@@ -53,6 +53,7 @@ export function latestIntake(history, drink, now, sleepAt, target, conservative)
   }
   if (!fits(now)) return { reason: 'no-time', limited: base.limited };
   const end = Math.min(sleepAt, now + 48 * HOUR);
+  if (end === now && sleepAt > now) throw new RangeError('clock precision');
   let low = Math.floor(now / MINUTE);
   let high = Math.floor(end / MINUTE);
   if (fits(end)) {
@@ -61,6 +62,7 @@ export function latestIntake(history, drink, now, sleepAt, target, conservative)
   }
   while (high > low) {
     const mid = low + Math.ceil((high - low) / 2);
+    if (mid <= low) throw new RangeError('clock precision');
     if (fits(mid * MINUTE)) low = mid;
     else high = mid - 1;
   }

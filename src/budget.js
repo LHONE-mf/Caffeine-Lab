@@ -57,6 +57,10 @@ function combined(day, evening) {
 
 export function budgets(plan, conservative) {
   if (typeof conservative !== 'boolean') throw new RangeError('mode');
+  finite(plan.at, 'at');
+  for (let i = 0; i < plan.history.length; i++) {
+    if (finite(plan.history[i].at, 'dose.at') > plan.at) throw new RangeError('future history');
+  }
   const day = dailyBudget(plan.day, limit(plan.dayGoal, plan.massKg, false), conservative);
   const evening = eveningBudget(plan, limit(plan.sleepGoal, plan.massKg, true), conservative);
   return { day, evening, total: combined(day, evening) };

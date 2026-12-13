@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { doseState } from '../src/kinetics.js';
+import { peak48 } from '../src/peak.js';
+import { timeToGoal } from '../src/timing.js';
 
 const m01 = JSON.parse(readFileSync(new URL('./fixtures/m01.json', import.meta.url), 'utf8'));
 
@@ -19,9 +22,6 @@ test('M01 contract: UTC ms, dose and half-life units, reference states', () => {
   assert.equal(m01.threshold.roundedMinutes, 615);
 });
 
-import { doseState } from '../src/kinetics.js';
-import { peak48 } from '../src/peak.js';
-import { timeToGoal } from '../src/timing.js';
 
 test('M01 V1 kernel: states, peak and goal verified against approved fixture', () => {
   const d = {...m01.dose, lo:100, hi:100};

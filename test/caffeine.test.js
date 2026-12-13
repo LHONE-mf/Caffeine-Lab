@@ -1,7 +1,7 @@
 // Legacy elimination-only prototype smoke (not V1 kinetics; see docs/CORE_CONTRACT.md).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { remainingMg, consumedMg, hoursUntilBelow } from '../src/caffeine.js';
+import { remainingMg, consumedMg, hoursUntilBelow } from '../tools/legacy-smoke.js';
 const h = 3600000;
 const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
 test('no doses', () => approx(remainingMg([], 0), 0));

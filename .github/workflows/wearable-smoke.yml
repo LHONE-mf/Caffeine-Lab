@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - 'wearable/**'
-      - 'src/caffeine.js'
+      - 'src/**'
       - 'tools/native-lite-preview.py'
       - '.github/workflows/wearable-smoke.yml'
   workflow_dispatch:
@@ -42,7 +42,7 @@ jobs:
       - name: Stage shared caffeine core
         run: |
           mkdir -p wearable/entry/src/main/js/MainAbility/common
-          cp src/caffeine.js wearable/entry/src/main/js/MainAbility/common/caffeine.js
+          cp src/*.js wearable/entry/src/main/js/MainAbility/common/
       - name: Build unsigned HAP
         working-directory: wearable
         run: |
@@ -100,7 +100,7 @@ jobs:
           signer=$(find "$HUAWEI_TOOLS" -type f \( -name 'hap-sign-tool.jar' -o -name 'hap_sign_tool.jar' \) -print -quit)
           test -n "$signer"
           cp "$signer" "$RUNNER_TEMP/caffeinelab-output/hap-sign-tool.jar"
-          (cd "$RUNNER_TEMP/caffeinelab-output" && sha256sum *.hap *.jar > SHA256SUMS)
+          (cd "$RUNNER_TEMP/caffeinelab-output" && sha256sum *.hap *.jar > SHA256SUMS && sha256sum -c SHA256SUMS && cat SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: caffeinelab-metadata-${{ github.run_id }}

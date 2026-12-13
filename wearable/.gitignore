@@ -8,4 +8,4 @@ local.properties
 *.csr
 *.p7b
 
-/entry/src/main/js/MainAbility/common/caffeine.js
+/entry/src/main/js/MainAbility/common/*.js
