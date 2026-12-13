@@ -15,3 +15,4 @@ Queue: [DELIVERY_PLAN.md @ f81ea55](https://github.com/LHONE-mf/Caffeine-Lab/blo
 - B06: 30 Python Decimal samples including ±1 ms, zero and ka/ke=2. node --test test/kinetics.test.js PASS. Stable small-time expression without Math.expm1. Next B07.
 - B07: node --test test/kinetics.test.js PASS (3). Mixed kinetic histories, optional mass, overflow, invariants across 2700 profiles. Next B08.
 - B08: node --test test/range.test.js PASS. M03 curves and incomplete endpoints, C5.9 limited status kept separate from numeric accuracy. B04–05 Core 49139122221 and Deslop 49139122342 PASS. Next B09.
+- B09: node --test test/peak.test.js PASS (2). Derivative roots between dose events plus both endpoints, compared to M01 and independent minute sweep for multiple maxima. Next B10.
