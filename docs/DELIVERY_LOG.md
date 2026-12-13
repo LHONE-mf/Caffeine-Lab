@@ -32,3 +32,4 @@ Queue: [DELIVERY_PLAN.md @ f81ea55](https://github.com/LHONE-mf/Caffeine-Lab/blo
 - C05: queue capacity one, reject a second in-flight command, require exact next sequence even across restart, retry only after reconciliation. node --test test/store.test.js PASS including lost ack. Next C06.
 - C06: compact profile versions in root, schedule, mass, vd, goals and immutable kinetic history. node --test test/settings.test.js PASS. Root quota rejects oversize changes, no automatic pruning. Next C07.
 - C07: node --test test/journal.test.js PASS J01. Registration order and consumption time independent, current kinetics on repeat. Next C08.
+- C08: node --test test/journal.test.js PASS. Move across local month staged under one root, old/new only at native fault boundaries. Same-time edits preserve kinetic snapshot. Next C09.

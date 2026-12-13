@@ -35,3 +35,19 @@ export function all(files) {
   });
 }
 export function append(db,done) { db.append(sample(db.seq),done); }
+
+export function interruptEvery(base,seq,action,inspect) {
+  const full=start(new Map(base),seq,action);
+  full.f.drain();
+  if (full.error) throw full.error;
+  for (let i=0;i<full.f.calls.length;i++) {
+    for (const fault of ['full','torn']) {
+      const files=new Map(base), s=start(files,seq,action);
+      for(let j=0;j<=i;j++) {
+        s.f.dispatch();
+        s.f.reply(j===i?fault:undefined);
+      }
+      inspect(files,Boolean(s.result));
+    }
+  }
+}

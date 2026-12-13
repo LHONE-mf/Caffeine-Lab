@@ -66,3 +66,24 @@ export function undo(db, done) {
     db.write(page,rows,function () { done(removed); });
   });
 }
+
+// Callers pass the page cursor and stable id. A stale cursor cannot edit a
+// different row. Supply the entire replacement snapshot from the editor.
+export function edit(db, page, id, fields, now, done) {
+  db.read(page,function (rows) {
+    let i = 0;
+    while (i < rows.length && rows[i].id !== id) i++;
+    check(i < rows.length,'Stale cursor');
+    const old = rows[i];
+    const d = snapshot(db.root,id,fields,fields.at,fields.offset,now,fields.at === old.at ? old : null);
+    db.root.undo = null;
+    if (db.root.since === null || d.day < db.root.since) db.root.since = d.day;
+    rows[i] = d;
+    if (monthOf(old) === monthOf(d) && fits('d'+page,db.seq,rows)) {
+      db.write(page,rows,done);
+    } else {
+      rows.splice(i,1);
+      db.write(page,rows,function () { db.append(d,done); });
+    }
+  });
+}
