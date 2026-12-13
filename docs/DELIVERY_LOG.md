@@ -26,3 +26,4 @@ Queue: [DELIVERY_PLAN.md @ f81ea55](https://github.com/LHONE-mf/Caffeine-Lab/blo
 ## P2
 - 2026-12-13 21:04 MSK. Owner accepted B12 on physical GT 6 Pro for P1 0.1.5 (6), b44b996ce1e163086740fc18218def4b1f896009, artifact 16686837393, only within the [PR4 checklist](https://github.com/LHONE-mf/Caffeine-Lab/pull/4). No additional timings, signed hash or size supplied. C01 authorized on feat/v1-storage based directly on this SHA. No diagnostic merge.
 - C01: node --test test/records.test.js PASS. Schema 2, explicit UTC ms, signed offset minutes, YYYYMMDD, snapshot bounds/profile/portion/source, checksum over exact serialized body. Next C02.
+- C02: fake native callbacks and single-flight I/O, 100 ms one-shot spacing, cancel/late/duplicate, exact readback, quota and UTF-8 limits. node --test test/file-queue.test.js PASS. Next C03.
