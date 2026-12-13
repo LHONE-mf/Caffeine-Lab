@@ -29,3 +29,4 @@ Queue: [DELIVERY_PLAN.md @ f81ea55](https://github.com/LHONE-mf/Caffeine-Lab/blo
 - C02: fake native callbacks and single-flight I/O, 100 ms one-shot spacing, cancel/late/duplicate, exact readback, quota and UTF-8 limits. node --test test/file-queue.test.js PASS. Next C03.
 - C03: monthly whole-record pages, 3072-byte target / 4096 hard, multi-part December/January and RU/ZH. node --test test/pages.test.js PASS. Next C04.
 - C04: copy-on-write data and index slots plus two read-verified commit roots. node --test test/store.test.js PASS, interruption, torn write and quota at every native call in a normal append. A valid newer root can commit before acknowledgement. Reload after ambiguity. Next C05.
+- C05: queue capacity one, reject a second in-flight command, require exact next sequence even across restart, retry only after reconciliation. node --test test/store.test.js PASS including lost ack. Next C06.

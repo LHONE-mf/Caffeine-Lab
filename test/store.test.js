@@ -51,3 +51,23 @@ test('C04 interrupted first root never publishes staged rows',()=>{
   run(files,1,append);
   assert.equal(all(files).value.length,1);
 });
+
+test('C05 repeated command, rapid tap and lost ack are idempotent',async()=>{
+  const {transaction}=await import('../src/store.js');
+  const files=new Map();
+  const s=start(files,1,append);
+  assert.equal(transaction(s.queue,1,append,()=>assert.fail()),false);
+  s.f.drain();
+  assert.throws(()=>run(files,1,append),/stale/);
+  const two=start(files,2,append);
+  two.f.drain('full',9);
+  assert.ok(two.error);
+  assert.equal(all(files).seq,2);
+  assert.throws(()=>run(files,2,append),/stale/);
+  assert.deepEqual(all(files).value.map(x=>x.id),[1,2]);
+  const attempt=start(files,3,append);
+  attempt.f.drain('full',4);
+  assert.ok(attempt.error);
+  run(files,3,append);
+  assert.equal(all(files).value.length,3);
+});
