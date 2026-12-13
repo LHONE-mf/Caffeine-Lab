@@ -1,0 +1,68 @@
+import { check, localDay } from './records.js';
+import { profileAt } from './settings.js';
+import { monthOf, fits } from './pages.js';
+
+function snapshot(root, id, fields, at, offset, now, kinetics) {
+  check(typeof now === 'number' && isFinite(now) && at <= now, 'Future intake');
+  const p = kinetics || profileAt(root,at);
+  return { id,at,offset,day:localDay(at,offset),mg:fields.mg,lo:fields.lo,hi:fields.hi,
+    absorptionHalfLifeMinutes:p.absorptionHalfLifeMinutes, eliminationHalfLifeHours:p.eliminationHalfLifeHours,
+    portion:fields.portion,name:fields.name,source:fields.source,drinkId:fields.drinkId };
+}
+
+export function add(db, fields, at, offset, now, done) {
+  const d = snapshot(db.root,db.seq,fields,at,offset,now);
+  db.append(d,function (page) {
+    db.root.undo = page;
+    if (db.root.since === null || d.day < db.root.since) db.root.since = d.day;
+    done(d);
+  });
+}
+
+// An index identifies one candidate per page. Only the winning page is decoded.
+function last(db, byTime, next) {
+  const key = byTime ? 4 : 3;
+  let best = null;
+  let page = -1;
+  function scan(id) {
+    if (id < 0) {
+      check(page >= 0,'Empty history');
+      db.read(page,function (rows) {
+        let winner = 0;
+        for (let i=1;i<rows.length;i++) {
+          const a = rows[i], b = rows[winner];
+          if (byTime && a.at !== b.at ? a.at > b.at : a.id > b.id) winner = i;
+        }
+        next(page,rows,winner);
+      });
+      return;
+    }
+    db.info(id,function (entry) {
+      if (entry[3] && (best === null || entry[key] > best)) {
+        page = id;
+        best = entry[key];
+      }
+      scan(id-1);
+    });
+  }
+  if (!byTime && db.root.undo !== undefined && db.root.undo !== null) {
+    const id = db.root.undo;
+    db.read(id,function (rows) {
+      let pos = 0;
+      for (let i=1;i<rows.length;i++) if (rows[i].id > rows[pos].id) pos=i;
+      next(id,rows,pos);
+    });
+  } else scan(db.root.count-1);
+}
+
+export function repeat(db, now, offset, done) {
+  last(db,true,function (page,rows,i) { add(db,rows[i],now,offset,now,done); });
+}
+
+export function undo(db, done) {
+  last(db,false,function (page,rows,i) {
+    const removed = rows.splice(i,1)[0];
+    db.root.undo = null;
+    db.write(page,rows,function () { done(removed); });
+  });
+}
