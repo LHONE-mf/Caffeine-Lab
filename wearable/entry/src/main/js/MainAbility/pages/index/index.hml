@@ -1,14 +1,16 @@
-<div class="container">
+<div class="container" onswipe="swipe">
   <text class="title">{{ title }}</text>
-  <text class="today">{{ todayText }}</text>
-  <text class="remaining">{{ remainingText }}</text>
-  <text class="caption">Remaining (estimate)</text>
-  <text class="threshold">{{ thresholdText }}</text>
+  <text class="detail">{{ localText }}</text>
+  <text class="detail">{{ utcText }}</text>
+  <text class="detail">{{ zoneText }}</text>
+  <text class="detail">{{ localeText }}</text>
+  <text class="detail">{{ screenText }}</text>
+  <text class="detail">{{ apiText }}</text>
+  <text class="detail">RU Кофеин / 中文 咖啡</text>
   <div class="buttons">
-    <text class="dose" onclick="add60">+60</text>
-    <text class="dose" onclick="add100">+100</text>
-    <text class="dose" onclick="add150">+150</text>
+    <text class="action" onclick="clock">Clock</text>
+    <text class="action" onclick="info">Info</text>
+    <text class="action" onclick="bench">Bench</text>
   </div>
-  <text class="undo" onclick="undo">Undo last</text>
-  <text class="session">{{ sessionText }}</text>
+  <text class="detail">{{ status }}</text>
 </div>

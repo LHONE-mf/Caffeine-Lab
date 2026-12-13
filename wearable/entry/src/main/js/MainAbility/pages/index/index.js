@@ -1,43 +1,96 @@
-import { remainingMg, consumedMg, hoursUntilBelow } from '../../common/caffeine';
+import device from '@system.device';
+import router from '@system.router';
 
-var doses = [];
-var thresholdMg = 25;
-
+var generation = 0;
 export default {
   data: {
-    title: 'CaffeineLab',
-    todayText: 'Today: 0 mg',
-    remainingText: '0 mg',
-    thresholdText: 'Below 25 mg',
-    sessionText: 'Session only'
+    title: 'P0 System',
+    localText: 'Local --',
+    utcText: 'UTC --',
+    zoneText: 'Offset --',
+    localeText: 'Locale --',
+    screenText: 'Window --',
+    apiText: 'API --',
+    status: 'Clock / Info / Bench',
+    ready: false,
+    busy: false,
+    navigating: false
   },
-  onInit() {
-    this.refresh();
+  onShow() { this.ready = true; this.navigating = false; },
+  onHide() { this.cancel(); },
+  onDestroy() { this.cancel(); },
+  cancel() {
+    generation++;
+    this.ready = false;
+    if (this.busy) {
+      this.busy = false;
+      this.status = 'Info cancelled';
+    }
   },
-  onShow() {
-    this.refresh();
+  pad(n) { return n < 10 ? '0' + n : '' + n; },
+  format(y,m,d,h,mi,s) {
+    return y + '-' + this.pad(m) + '-' + this.pad(d) + ' ' + this.pad(h) + ':' + this.pad(mi) + ':' + this.pad(s);
   },
-  refresh() {
-    var now = Date.now();
-    var start = new Date(now);
-    start.setHours(0, 0, 0, 0);
-    var total = consumedMg(doses, start.getTime(), now + 1);
-    var remaining = remainingMg(doses, now);
-    var minutes = Math.ceil(hoursUntilBelow(doses, now, thresholdMg) * 60);
-    this.todayText = 'Today: ' + Math.round(total) + ' mg';
-    this.remainingText = Math.round(remaining) + ' mg';
-    this.thresholdText = minutes === 0 ? 'Below 25 mg' :
-      '25 mg in ' + Math.floor(minutes / 60) + 'h ' + (minutes % 60) + 'm';
+  clock() {
+    if (this.busy || this.navigating) return;
+    this.localText = 'Local unavailable';
+    this.utcText = 'UTC unavailable';
+    this.zoneText = 'Offset unavailable';
+    try {
+      var d = new Date(Date.now());
+      if (!isFinite(d.getTime())) throw Error('invalid date');
+      this.localText = 'L ' + this.format(d.getFullYear(), d.getMonth()+1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds());
+      try {
+        this.utcText = 'U ' + this.format(d.getUTCFullYear(), d.getUTCMonth()+1, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds());
+      } catch (e) {}
+      try {
+        var offset = -d.getTimezoneOffset();
+        if (typeof offset === 'number' && isFinite(offset)) this.zoneText = 'UTC offset ' + (offset >= 0 ? '+' : '') + offset + ' min';
+      } catch (e) {}
+      this.status = 'Clock sampled';
+    } catch (e) { this.status = 'Clock FAIL'; }
   },
-  addDose(mg) {
-    doses.push({mg: mg, at: Date.now()});
-    this.refresh();
+  field(value) {
+    return typeof value === 'string' || (typeof value === 'number' && isFinite(value)) ? String(value).slice(0, 20) : '?';
   },
-  add60() { this.addDose(60); },
-  add100() { this.addDose(100); },
-  add150() { this.addDose(150); },
-  undo() {
-    if (doses.length) doses.pop();
-    this.refresh();
-  }
+  info() {
+    if (!this.ready || this.busy || this.navigating) return;
+    var page = this, token = ++generation, start = Date.now();
+    this.busy = true;
+    this.status = 'Info pending';
+    this.localeText = 'Locale --';
+    this.screenText = 'Window --';
+    this.apiText = 'API --';
+    function active() { return token === generation && page.busy; }
+    function finish(label) {
+      if (!active()) return;
+      page.status = label;
+      page.busy = false;
+    }
+    try {
+      device.getInfo({
+        success: function (data) {
+          if (!active()) return;
+          if (!data) { finish('Info empty'); return; }
+          page.localeText = 'Locale ' + page.field(data.language) + '/' + page.field(data.region);
+          page.screenText = page.field(data.windowWidth) + 'x' + page.field(data.windowHeight) + ' ' + page.field(data.screenShape);
+          page.apiText = 'API ' + page.field(data.apiVersion) + ' density ' + page.field(data.screenDensity);
+          finish('Info JS ' + (Date.now() - start) + 'ms');
+        },
+        fail: function (message, code) { finish('Info FAIL ' + code); }
+      });
+    } catch (e) { finish('Info THROW'); }
+  },
+  bench() {
+    if (!this.ready || this.busy || this.navigating) return;
+    this.navigating = true;
+    this.status = 'Opening Bench';
+    try {
+      router.replace({uri:'pages/bench/bench',params:{sentAt:Date.now()}});
+    } catch (e) {
+      this.navigating = false;
+      this.status = 'Route: ' + String(e).slice(0, 40);
+    }
+  },
+  swipe(e) { if (e && e.direction === 'left') this.bench(); }
 };
