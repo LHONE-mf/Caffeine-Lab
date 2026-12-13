@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { fakeFile } from './fake-file.js';
-import { fileQueue } from '../src/file-queue.js';
-import { transaction } from '../src/store.js';
-import { localDay } from '../src/records.js';
+import { fileQueue } from '../src/storage/file-queue.js';
+import { transaction } from '../src/storage/store.js';
+import { localDay } from '../src/storage/records.js';
 
 export function sample(id, at=Date.UTC(2026,0,1)+id) {
   return {id,at,offset:0,day:localDay(at,0),mg:80,lo:60,hi:null,

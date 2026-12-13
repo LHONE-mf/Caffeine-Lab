@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {defaults,profileAt,saveProfile} from '../../src/settings.js';
+import {defaults,profileAt,saveProfile} from '../../src/storage/settings.js';
 import {run} from '../../tools/journal-host.js';
 
 test('C06 restart restores historical mass, vd, goals, kinetics and weekly hours',()=>{
@@ -17,4 +17,24 @@ test('C06 restart restores historical mass, vd, goals, kinetics and weekly hours
     assert.throws(()=>run(files,3,(db,done)=>{saveProfile(db,30,{...p,...bad});done();}));
   }
   assert.deepEqual(read(10),p);
+});
+
+test('C12 archived settings are paged, historical add uses old kinetics, full reset cleans archive',async()=>{
+  const {add,clearData}=await import('../../src/storage/journal.js');
+  const {sample}=await import('../../tools/journal-host.js');
+  const files=new Map();
+  for(let i=1;i<=120;i++) {
+    run(files,i,(db,done)=>{
+      saveProfile(db,i,{...defaults(),massKg:i+50,eliminationHalfLifeHours:i===2?3:8});
+      done();
+    });
+  }
+  assert.ok(files.has('p0'));
+  const read=t=>run(files,null,(db,done)=>db.lookup(t,done)).value;
+  for(let i=1;i<=120;i++) assert.equal(read(i).massKg,50+i);
+  assert.equal(read(0).massKg,null);
+  assert.equal(run(files,121,(db,done)=>add(db,sample(1),2,0,120,done)).value.eliminationHalfLifeHours,3);
+  run(files,122,(db,done)=>clearData(db,'all',true,122,0,done));
+  assert.equal(read(120).massKg,null);
+  assert.ok(!files.has('p0'));
 });

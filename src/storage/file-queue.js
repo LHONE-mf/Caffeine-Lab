@@ -9,7 +9,9 @@ export function fileQueue(file, later, clear) {
 
   function schedule() {
     if (pending || !waiting || timer !== null) return;
+    const owner = current;
     timer = later(function () {
+      if (current !== owner) return;
       timer = null;
       const task = waiting;
       waiting = null;

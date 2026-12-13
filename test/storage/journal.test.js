@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {add,repeat,undo,edit,removeRecord,removeDay,clearData} from '../../src/journal.js';
-import {defaults,saveProfile} from '../../src/settings.js';
+import {add,repeat,undo,edit,removeRecord,removeDay,clearData} from '../../src/storage/journal.js';
+import {defaults,saveProfile} from '../../src/storage/settings.js';
 import {sample,run,all,interruptEvery} from '../../tools/journal-host.js';
 
 function setup() {
@@ -90,8 +90,8 @@ test('C09 single deletion and confirmed day removal do not restore after restart
 });
 
 test('C09 profile reset retains prior intervals and journal',async()=>{
-  const {resetProfile}=await import('../../src/journal.js');
-  const {profileAt}=await import('../../src/settings.js');
+  const {resetProfile}=await import('../../src/storage/journal.js');
+  const {profileAt}=await import('../../src/storage/settings.js');
   const files=setup();
   run(files,4,(db,done)=>resetProfile(db,50000000,true,done));
   const root=run(files,null,(db,done)=>done(db.root)).value;

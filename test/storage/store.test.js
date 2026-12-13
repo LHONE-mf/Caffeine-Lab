@@ -45,7 +45,7 @@ test('C04 single damaged root recovers, corrupt pages and loss of both roots nev
 test('C04 interrupted first root never publishes staged rows',()=>{
   const files=new Map();
   const s=start(files,1,append);
-  s.f.drain('torn',5);
+  s.f.drain('torn',7);
   assert.ok(s.error);
   assert.equal(all(files).seq,0);
   run(files,1,append);
@@ -53,7 +53,7 @@ test('C04 interrupted first root never publishes staged rows',()=>{
 });
 
 test('C05 repeated command, rapid tap and lost ack are idempotent',async()=>{
-  const {transaction}=await import('../../src/store.js');
+  const {transaction}=await import('../../src/storage/store.js');
   const files=new Map();
   const s=start(files,1,append);
   assert.equal(transaction(s.queue,1,append,()=>assert.fail()),false);
@@ -83,4 +83,26 @@ test('C11 damaged or absent derivative index rebuilds only to the exact committe
   assert.deepEqual(all(files).value,expected);
   files.delete('d0b');
   assert.throws(()=>all(files),/Damaged/);
+});
+
+test('C12 recover any interrupted first save, refuse orphan data when all roots and marker are gone',()=>{
+  const base=new Map();
+  const full=start(base,1,append);
+  full.f.drain();
+  for(let i=0;i<full.f.calls.length;i++) {
+    for(const mode of ['after','full','torn']) {
+      const files=new Map(),s=start(files,1,append);
+      for(let j=0;j<=i;j++) {
+        s.f.dispatch();
+        s.f.reply(j===i?mode:undefined);
+      }
+      const result=all(files);
+      if(result.seq===0) run(files,1,append);
+      assert.deepEqual(all(files).value.map(d=>d.id),[1]);
+    }
+  }
+  for(const key of ['a','b','started']) base.delete(key);
+  const original=new Map(base);
+  assert.throws(()=>run(base,1,append),/Missing roots/);
+  assert.deepEqual(base,original);
 });

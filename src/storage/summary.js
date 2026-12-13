@@ -1,4 +1,4 @@
-import { HOUR, unitState } from './kinetics.js';
+import { HOUR, unitState } from '../kinetics.js';
 import { check, localDay } from './records.js';
 
 // A and M are sufficient statistics for each pair of half-lives (C2).
@@ -108,6 +108,7 @@ export function summaryAt(state, now, today) {
 export function home(db, now, offset, done) {
   const day = localDay(now,offset);
   function show(state) {
+    if (state.groups.length <= 8 && db.root.count) db.root.roll = state;
     function finish(mg) { done(summaryAt(state,now,mg)); }
     if (state.day === day) finish(state.today);
     else if (state.day === null || day > state.day) finish(0);

@@ -1,24 +1,25 @@
 import { cachedAfterAppend } from './summary.js';
 import { check, localDay } from './records.js';
-import { profileAt, defaults, saveProfile } from './settings.js';
+import { defaults, saveProfile } from './settings.js';
 import { monthOf, fits } from './pages.js';
 
-function snapshot(root, id, fields, at, offset, now, kinetics) {
+function snapshot(id, fields, at, offset, now, p) {
   check(typeof now === 'number' && isFinite(now) && at <= now, 'Future intake');
-  const p = kinetics || profileAt(root,at);
   return { id,at,offset,day:localDay(at,offset),mg:fields.mg,lo:fields.lo,hi:fields.hi,
     absorptionHalfLifeMinutes:p.absorptionHalfLifeMinutes, eliminationHalfLifeHours:p.eliminationHalfLifeHours,
     portion:fields.portion,name:fields.name,source:fields.source,drinkId:fields.drinkId };
 }
 
 export function add(db, fields, at, offset, now, done) {
-  const d = snapshot(db.root,db.seq,fields,at,offset,now);
-  const roll = cachedAfterAppend(db.root,d);
-  db.append(d,function (page) {
-    if (roll) db.root.roll = roll;
-    db.root.undo = page;
-    if (db.root.since === null || d.day < db.root.since) db.root.since = d.day;
-    done(d);
+  db.lookup(at,function (p) {
+    const d = snapshot(db.seq,fields,at,offset,now,p);
+    const roll = cachedAfterAppend(db.root,d);
+    db.append(d,function (page) {
+      if (roll) db.root.roll = roll;
+      db.root.undo = page;
+      if (db.root.since === null || d.day < db.root.since) db.root.since = d.day;
+      done(d);
+    });
   });
 }
 
@@ -78,16 +79,20 @@ export function edit(db, page, id, fields, now, done) {
     while (i < rows.length && rows[i].id !== id) i++;
     check(i < rows.length,'Stale cursor');
     const old = rows[i];
-    const d = snapshot(db.root,id,fields,fields.at,fields.offset,now,fields.at === old.at ? old : null);
-    db.root.undo = null;
-    if (db.root.since === null || d.day < db.root.since) db.root.since = d.day;
-    rows[i] = d;
-    if (monthOf(old) === monthOf(d) && fits('d'+page,db.seq,rows)) {
-      db.write(page,rows,done);
-    } else {
-      rows.splice(i,1);
-      db.write(page,rows,function () { db.append(d,done); });
+    function replace(p) {
+      const d = snapshot(id,fields,fields.at,fields.offset,now,p);
+      db.root.undo = null;
+      if (db.root.since === null || d.day < db.root.since) db.root.since = d.day;
+      rows[i] = d;
+      if (monthOf(old) === monthOf(d) && fits('d'+page,db.seq,rows)) {
+        db.write(page,rows,done);
+      } else {
+        rows.splice(i,1);
+        db.write(page,rows,function () { db.append(d,done); });
+      }
     }
+    if (fields.at === old.at) replace(old);
+    else db.lookup(fields.at,replace);
   });
 }
 
@@ -130,6 +135,8 @@ export function clearData(db, mode, confirmed, at, offset, done) {
   root.undo = null;
   root.since = localDay(at,offset);
   if (mode === 'all') {
+    root.clearProfiles = (root.archived || []).length;
+    root.archived = [];
     root.profiles = [];
     root.recipes = [];
     root.awards = [];

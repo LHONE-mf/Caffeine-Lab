@@ -1,10 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {home, daily, rebuildSummary, summaryAt} from '../../src/summary.js';
-import {add,undo} from '../../src/journal.js';
+import {home, daily, rebuildSummary, summaryAt} from '../../src/storage/summary.js';
+import {add,undo} from '../../src/storage/journal.js';
 import {sample,run,start,all} from '../../tools/journal-host.js';
 import {sessionSummary} from '../../src/caffeine.js';
-import {saveProfile,defaults} from '../../src/settings.js';
+import {saveProfile,defaults} from '../../src/storage/settings.js';
 import {HOUR} from '../../src/kinetics.js';
 
 test('C11 exact transport matches direct P1 for mixed profiles, no startup scan',()=>{

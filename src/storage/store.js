@@ -29,7 +29,19 @@ function rootCopy(raw) {
   }
   check(natural(r.count) && Array.isArray(r.blocks) && r.blocks.length === Math.ceil(r.count/WIDTH));
   check(Array.isArray(r.profiles) && Array.isArray(r.awards) && Array.isArray(r.recipes));
+  if (r.purge !== undefined) check(natural(r.purge) && r.count === 0);
+  if (r.clearProfiles !== undefined) check(natural(r.clearProfiles) && r.purge !== undefined &&
+    r.profiles.length === 0 && !r.archived.length);
+  const archived = r.archived || [];
+  check(Array.isArray(archived));
   let previous = null;
+  for (let i=0;i<archived.length;i++) {
+    const ref = archived[i];
+    check(Array.isArray(ref) && ref.length === 3 && typeof ref[0] === 'number' &&
+      natural(Math.abs(ref[0])) && natural(ref[1]) && ref[1] <= copy.seq &&
+      natural(ref[2]) && (previous === null || previous <= ref[0]), 'Invalid profile index');
+    previous = ref[0];
+  }
   for (let i=0;i<r.profiles.length;i++) {
     const p = r.profiles[i];
     check(Array.isArray(p) && p.length === 8 && typeof p[0] === 'number' &&
@@ -55,8 +67,16 @@ function open(io, next) {
       const second = rootCopy(b);
       if (!first && !second) {
         io.read('started',function (flag) {
-          check(flag === 'init' || (flag === null && a === null && b === null), 'Missing roots');
-          next({seq:0,value:emptyRoot()},null,null);
+          check(flag === 'init' || (a === null && b === null &&
+            (flag === null || 'init'.slice(0,flag.length) === flag)), 'Missing roots');
+          // If both roots and the marker went missing, do not overwrite
+          // an orphaned first page on an apparently clean installation.
+          io.read('d0a',function (left) {
+            io.read('d0b',function (right) {
+              check(left === null && right === null,'Missing roots');
+              next({seq:0,value:emptyRoot()},null,null);
+            });
+          });
         });
         return;
       }
@@ -191,7 +211,29 @@ function tree(io, root, seq) {
       });
     });
   }
-  return {root,seq,info,read,write,append};
+  function lookup(at, next) {
+    const active = root.profiles;
+    const refs = root.archived || [];
+    if (!refs.length || (active.length && at >= active[0][0])) {
+      next(profileAt(root,at));
+      return;
+    }
+    for (let i=refs.length-1;i>=0;i--) {
+      const ref = refs[i];
+      if (ref[0] <= at) {
+        const key = 'p'+i;
+        io.read(key,function (text) {
+          check(text !== null && checksum(text) === ref[2], 'Damaged settings');
+          const row = unpack(text,key);
+          check(row.seq === ref[1] && row.value[0][0] === ref[0]);
+          next(profileAt({profiles:row.value},at));
+        });
+        return;
+      }
+    }
+    next(profileAt(root,at));
+  }
+  return {root,seq,info,read,write,append,lookup};
 }
 
 // Only explicit confirmed bulk deletion sets purge. Both roots exclude
@@ -201,7 +243,16 @@ function purge(io, root, next) {
   check(root.count === 0 && natural(root.purge), 'Invalid purge');
   let i = root.purge;
   function step() {
-    if (i < 0) { delete root.purge; next(); return; }
+    if (i < 0) {
+      if (root.clearProfiles !== undefined && root.clearProfiles >= 0) {
+        io.remove('p'+root.clearProfiles--,step);
+        return;
+      }
+      delete root.clearProfiles;
+      delete root.purge;
+      next();
+      return;
+    }
     const id = i--;
     const key = 'd'+id;
     io.remove(key+'a',function () {
@@ -226,17 +277,33 @@ export function transaction(queue, number, change, callback) {
       function respond(value) { done({seq, value, recovered:!!repair, migrated:!!copy.migrated}); }
       if (reading) {
         const db = tree(io,root,seq);
-        change({root,seq,read:db.read,info:db.info},respond);
+        change({root,seq,read:db.read,info:db.info,lookup:db.lookup},respond);
         return;
       }
       check(natural(number) && number === seq, 'Repeated or stale command');
       function begin() {
         change(tree(io,root,seq),function (result) {
-          if (root.roll && bytes(pack('root',seq,root)) > 3072) delete root.roll;
-          const text = pack('root',seq,root);
-          rootCopy(text);
-          io.write('a',text,function () {
-            io.write('b',text,function () { purge(io,root,function () { respond(result); }); });
+          function publish() {
+            if (root.roll && bytes(pack('root',seq,root)) > 3072) delete root.roll;
+            const text = pack('root',seq,root);
+            rootCopy(text);
+            io.write('a',text,function () {
+              io.write('b',text,function () { purge(io,root,function () { respond(result); }); });
+            });
+          }
+          // Seal old settings separately. The newest profile remains in
+          // the root so a normal launch never scans the profile history.
+          if (root.profiles.length < 2 || bytes(pack('root',seq,root)) <= 3072) {
+            publish();
+            return;
+          }
+          if (!root.archived) root.archived = [];
+          const key = 'p'+root.archived.length;
+          const versions = root.profiles.splice(0,root.profiles.length-1);
+          const data = pack(key,seq,versions);
+          io.write(key,data,function () {
+            root.archived.push([versions[0][0],seq,checksum(data)]);
+            publish();
           });
         });
       }

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {monthOf, fits, pageText, readRows} from '../../src/pages.js';
-import {localDay, unpack} from '../../src/records.js';
+import {monthOf, fits, pageText, readRows} from '../../src/storage/pages.js';
+import {localDay, unpack} from '../../src/storage/records.js';
 
 test('C03 partition by original local month, UTF-8 bytes and whole rows',()=>{
   const rows=[];

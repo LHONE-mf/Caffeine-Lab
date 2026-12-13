@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {all,append,run,interruptEvery} from '../../tools/journal-host.js';
-import {pack,unpack} from '../../src/records.js';
-import {defaults,profileAt} from '../../src/settings.js';
+import {pack,unpack} from '../../src/storage/records.js';
+import {defaults,profileAt} from '../../src/storage/settings.js';
 
 function oldFiles(schema) {
   const files=new Map();

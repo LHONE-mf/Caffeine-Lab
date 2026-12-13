@@ -1,4 +1,4 @@
-import { validateProfile } from './profile.js';
+import { validateProfile } from '../profile.js';
 import { check, natural } from './records.js';
 
 export function defaults() {

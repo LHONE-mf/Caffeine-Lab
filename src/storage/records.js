@@ -1,5 +1,5 @@
-import { validateKinetics } from './profile.js';
-import { validateDose } from './dose.js';
+import { validateKinetics } from '../profile.js';
+import { validateDose } from '../dose.js';
 
 export function check(ok, message) {
   if (!ok) throw Error(message || 'Invalid data');

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bytes,pack,unpack,encode,decode,localDay} from '../../src/records.js';
+import {bytes,pack,unpack,encode,decode,localDay} from '../../src/storage/records.js';
 const at = Date.UTC(2026,11,31,23,30);
 const d = {id:1,at,offset:60,day:20270101,mg:80,lo:60,hi:null,
   absorptionHalfLifeMinutes:10,eliminationHalfLifeHours:5,portion:1.5,
