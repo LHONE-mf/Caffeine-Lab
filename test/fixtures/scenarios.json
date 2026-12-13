@@ -1,0 +1,39 @@
+{
+  "mixed": {
+    "doses": [
+      {
+        "mg": 90,
+        "at": -7200000,
+        "absorptionHalfLifeMinutes": 10,
+        "eliminationHalfLifeHours": 5
+      },
+      {
+        "mg": 35,
+        "at": 0,
+        "absorptionHalfLifeMinutes": 3,
+        "eliminationHalfLifeHours": 8
+      },
+      {
+        "mg": 140,
+        "at": 21600000,
+        "absorptionHalfLifeMinutes": 60,
+        "eliminationHalfLifeHours": 2
+      }
+    ],
+    "peakMinutes": 464.6851754088796,
+    "M": 111.51923207710243
+  },
+  "ranges": {
+    "residual": [
+      31.034482756693816,
+      41.37931034225842,
+      51.72413792782302
+    ],
+    "budget": [
+      51,
+      35
+    ]
+  },
+  "firstMinute": 126,
+  "latestMinute": 105
+}

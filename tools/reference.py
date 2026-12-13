@@ -63,18 +63,72 @@ def check_m01(cases):
             assert abs(value - actual[section][key]) < 1e-8
 
 
+def scenarios():
+    """Independent M02–04 comparisons. Minutes are checked on both sides."""
+    with localcontext() as ctx:
+        ctx.prec = 50
+        ln2 = D(2).ln()
+
+        def state(mg, minutes, absorption, elimination):
+            if minutes < 0:
+                return D(0), D(0)
+            ka, ke = ln2 / absorption, ln2 / (60 * elimination)
+            a = (-ka * minutes).exp()
+            m = ka * ((-ke * minutes).exp() - a) / (ka - ke)
+            return mg * m, mg * (a + m)
+
+        # Independent maximisation of M by ternary search on both sides of
+        # the simulated intake, without using the JS derivative.
+        events = [(90, -120, 10, 5), (35, 0, 3, 8), (140, 360, 60, 2)]
+
+        def systemic(t):
+            return sum(state(mg, t - start, a, e)[0] for mg, start, a, e in events)
+
+        def peak(left, right):
+            for _ in range(90):
+                x = (2 * left + right) / 3
+                y = (left + 2 * right) / 3
+                if systemic(x) < systemic(y):
+                    left = x
+                else:
+                    right = y
+            return (left + right) / 2
+
+        best = max(peak(D(0), D(360)), peak(D(360), D(2880)), key=systemic)
+        mixed = dict(doses=[dict(mg=mg, at=start * 60000,
+                                 absorptionHalfLifeMinutes=a, eliminationHalfLifeHours=e)
+                            for mg, start, a, e in events],
+                     peakMinutes=float(best), M=float(systemic(best)))
+
+        # M03 existing range and a different profile for a new drink.
+        unit = state(1, 300, 10, 5)[1]
+        new = state(1, 300, 3, 8)[1]
+        bounds = [60, 80, 100]
+        ranges = dict(residual=[float(unit * v) for v in bounds],
+                      budget=[int((75 - unit * v) / new) for v in bounds[1:]])
+
+        # M04: even a <0.1 mg old contribution moves the minute of crossing.
+        def slow(t):
+            return state(100, t + 260 * 60, 10, 24)[1] + state(1, t, 10, 24)[1]
+
+        first = next(t for t in range(2881) if slow(t) <= 1)
+        latest = next(t for t in range(720, -1, -1) if state(100, 720-t, 10, 5)[1] <= 25)
+        return dict(mixed=mixed, ranges=ranges, firstMinute=first, latestMinute=latest)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
     cases = reference()
     check_m01(cases)
-    content = json.dumps(cases, indent=2, allow_nan=False) + '\n'
-    if args.check:
-        assert TARGET.read_text(encoding='utf-8') == content, 'Reference fixture differs'
-    else:
-        TARGET.write_text(content, encoding='utf-8')
-    print('PASS: M01 and 5 reference cases (50-digit Decimal)')
+    for path, data in [(TARGET, cases), (TARGET.with_name('scenarios.json'), scenarios())]:
+        content = json.dumps(data, indent=2, allow_nan=False) + '\n'
+        if args.check:
+            assert path.read_text(encoding='utf-8') == content, f'Reference differs: {path}'
+        else:
+            path.write_text(content, encoding='utf-8')
+    print('PASS: M01–M04, five profiles and mixed scenarios (50-digit Decimal)')
 
 
 if __name__ == '__main__':
