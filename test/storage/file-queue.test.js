@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fakeFile} from '../tools/fake-file.js';
-import {fileQueue} from '../src/file-queue.js';
+import {fakeFile} from '../../tools/fake-file.js';
+import {fileQueue} from '../../src/file-queue.js';
 
 test('C02 late and duplicate native replies, cancel before and after dispatch',()=>{
   const f=fakeFile(), queue=fileQueue(f.file,f.later,f.clear);

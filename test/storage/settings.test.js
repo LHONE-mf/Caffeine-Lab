@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {defaults,profileAt,saveProfile} from '../src/settings.js';
-import {run} from '../tools/journal-host.js';
+import {defaults,profileAt,saveProfile} from '../../src/settings.js';
+import {run} from '../../tools/journal-host.js';
 
 test('C06 restart restores historical mass, vd, goals, kinetics and weekly hours',()=>{
   const files=new Map();

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {start,run,all,append} from '../tools/journal-host.js';
+import {start,run,all,append} from '../../tools/journal-host.js';
 
 test('C04 restart after every native operation has exactly one consistent generation',()=>{
   const base=new Map();
@@ -32,7 +32,7 @@ test('C04 single damaged root recovers, corrupt pages and loss of both roots nev
   assert.equal(all(files).recovered,true);
   run(files,2,append);
   assert.equal(files.get('a'),files.get('b'));
-  for(const key of ['d0b','i0b']) {
+  for(const key of ['d0b']) {
     const corrupt=new Map(files);
     corrupt.set(key,'');
     assert.throws(()=>all(corrupt),/Damaged/);
@@ -53,7 +53,7 @@ test('C04 interrupted first root never publishes staged rows',()=>{
 });
 
 test('C05 repeated command, rapid tap and lost ack are idempotent',async()=>{
-  const {transaction}=await import('../src/store.js');
+  const {transaction}=await import('../../src/store.js');
   const files=new Map();
   const s=start(files,1,append);
   assert.equal(transaction(s.queue,1,append,()=>assert.fail()),false);
@@ -70,4 +70,17 @@ test('C05 repeated command, rapid tap and lost ack are idempotent',async()=>{
   assert.ok(attempt.error);
   run(files,3,append);
   assert.equal(all(files).value.length,3);
+});
+
+test('C11 damaged or absent derivative index rebuilds only to the exact committed hash',()=>{
+  const files=new Map();
+  run(files,1,append);
+  run(files,2,append);
+  const expected=all(files).value;
+  files.set('i0b','bad');
+  assert.deepEqual(all(files).value,expected);
+  files.delete('i0b');
+  assert.deepEqual(all(files).value,expected);
+  files.delete('d0b');
+  assert.throws(()=>all(files),/Damaged/);
 });

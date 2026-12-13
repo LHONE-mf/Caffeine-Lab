@@ -87,6 +87,41 @@ function tree(io, root, seq) {
     });
   }
 
+  // Reconstruct only if the resulting index exactly matches the committed
+  // checksum. Orphan writes or unknown slots must never change membership.
+  function rebuild(n, ref, next) {
+    const entries = [];
+    const sequence = Math.abs(ref[0]);
+    function step() {
+      const id = n*WIDTH + entries.length;
+      if (entries.length === WIDTH || id === root.count) {
+        check(checksum(pack('i'+n,sequence,entries)) === ref[1], 'Damaged index');
+        next(entries);
+        return;
+      }
+      const key = 'd'+id;
+      function candidate(text, sign) {
+        if (text === null) return null;
+        let item;
+        try { item = unpack(text,key); } catch (e) { return null; }
+        if (item.seq > sequence) return null;
+        const values = item.value;
+        const rows = readRows(values,values.length ? Math.floor(values[0][3]/100) : 0);
+        return describe(rows,sign*item.seq,checksum(text));
+      }
+      io.read(key+'a',function (a) {
+        const first = candidate(a,1);
+        io.read(key+'b',function (b) {
+          const second = candidate(b,-1);
+          check(first || second,'Damaged page');
+          entries.push(!second || (first && first[1] > -second[1]) ? first : second);
+          step();
+        });
+      });
+    }
+    step();
+  }
+
   function block(n, next) {
     if (cached === n) { next(index); return; }
     const ref = root.blocks[n];
@@ -97,7 +132,12 @@ function tree(io, root, seq) {
       next(index);
     }
     if (!ref) use([]);
-    else fetch('i'+n,ref[0],ref[1],use);
+    else io.read(slot('i'+n,ref[0]),function (text) {
+      if (text === null || checksum(text) !== ref[1]) { rebuild(n,ref,use); return; }
+      const row = unpack(text,'i'+n);
+      check(row.seq === Math.abs(ref[0]),'Wrong generation');
+      use(row.value);
+    });
   }
 
   function info(id, next) {
@@ -113,6 +153,7 @@ function tree(io, root, seq) {
 
   function write(id, rows, next) {
     check(natural(id) && id <= root.count);
+    delete root.roll;
     const n = Math.floor(id/WIDTH);
     const key = 'd'+id;
     const text = pageText(key,seq,rows);
@@ -191,6 +232,7 @@ export function transaction(queue, number, change, callback) {
       check(natural(number) && number === seq, 'Repeated or stale command');
       function begin() {
         change(tree(io,root,seq),function (result) {
+          if (root.roll && bytes(pack('root',seq,root)) > 3072) delete root.roll;
           const text = pack('root',seq,root);
           rootCopy(text);
           io.write('a',text,function () {

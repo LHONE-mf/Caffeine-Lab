@@ -1,3 +1,4 @@
+import { cachedAfterAppend } from './summary.js';
 import { check, localDay } from './records.js';
 import { profileAt, defaults, saveProfile } from './settings.js';
 import { monthOf, fits } from './pages.js';
@@ -12,7 +13,9 @@ function snapshot(root, id, fields, at, offset, now, kinetics) {
 
 export function add(db, fields, at, offset, now, done) {
   const d = snapshot(db.root,db.seq,fields,at,offset,now);
+  const roll = cachedAfterAppend(db.root,d);
   db.append(d,function (page) {
+    if (roll) db.root.roll = roll;
     db.root.undo = page;
     if (db.root.since === null || d.day < db.root.since) db.root.since = d.day;
     done(d);
@@ -120,6 +123,7 @@ export function clearData(db, mode, confirmed, at, offset, done) {
   check(confirmed === true,'Confirm deletion');
   const root = db.root;
   check(mode === 'history' || mode === 'all','Reset mode');
+  delete root.roll;
   root.purge = root.count;
   root.count = 0;
   root.blocks = [];
