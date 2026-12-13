@@ -17,3 +17,4 @@ Queue: [DELIVERY_PLAN.md @ f81ea55](https://github.com/LHONE-mf/Caffeine-Lab/blo
 - B08: node --test test/range.test.js PASS. M03 curves and incomplete endpoints, C5.9 limited status kept separate from numeric accuracy. B04–05 Core 49139122221 and Deslop 49139122342 PASS. Next B09.
 - B09: node --test test/peak.test.js PASS (2). Derivative roots between dose events plus both endpoints, compared to M01 and independent minute sweep for multiple maxima. Next B10.
 - B10: node --test test/budget.test.js PASS (3). Q1 nine goal states, Q2/Q3, M03, C5.9, explicit central warnings. Relative sleep minimum evaluated after conversion to mg per contract. Next B11.
+- B11: node --test test/timing.test.js test/m01-contract.test.js PASS. M01 TODO replaced with executable assertions. Minute bisection with equality, M04 slow tail, no fit, unknown, 48 h. Next B12 Python cross-check, SDK and physical smoke.

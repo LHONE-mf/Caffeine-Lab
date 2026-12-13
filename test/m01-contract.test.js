@@ -19,4 +19,18 @@ test('M01 contract: UTC ms, dose and half-life units, reference states', () => {
   assert.equal(m01.threshold.roundedMinutes, 615);
 });
 
-test.todo('M01 V1 kernel: compare A/M/R, peak and threshold with independently verified Python reference');
+import { doseState } from '../src/kinetics.js';
+import { peak48 } from '../src/peak.js';
+import { timeToGoal } from '../src/timing.js';
+
+test('M01 V1 kernel: states, peak and goal verified against approved fixture', () => {
+  const d = {...m01.dose, lo:100, hi:100};
+  for (const {at,...values} of m01.samples) {
+    const state = doseState(d,at);
+    for (const key of Object.keys(values)) assert.ok(Math.abs(state[key]-values[key])<1e-8);
+  }
+  const peak = peak48([d],0);
+  assert.ok(Math.abs(peak.M-m01.peak.M)<1e-8);
+  assert.ok(Math.abs(peak.at/60000-m01.peak.minutes)<1/60000);
+  assert.equal(timeToGoal([d],0,m01.threshold.mg,false).minutes,m01.threshold.roundedMinutes);
+});
