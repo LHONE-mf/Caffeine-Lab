@@ -1,0 +1,53 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {start,run,all,append} from '../tools/journal-host.js';
+
+test('C04 restart after every native operation has exactly one consistent generation',()=>{
+  const base=new Map();
+  run(base,1,append);
+  const full=start(new Map(base),2,append);
+  full.f.drain();
+  assert.ok(full.result);
+  for(let i=0;i<full.f.calls.length;i++) {
+    for(const mode of ['after','full','torn']) {
+      const files=new Map(base),s=start(files,2,append);
+      for(let j=0;j<=i;j++) {
+        s.f.dispatch();
+        s.f.reply(j===i?mode:undefined);
+      }
+      const result=all(files);
+      assert.ok([1,2].includes(result.seq));
+      assert.deepEqual(result.value.map(x=>x.id),result.seq===2?[1,2]:[1]);
+      if(s.result) assert.equal(result.seq,2);
+      run(files,result.seq+1,append);
+      assert.equal(all(files).value.length,result.seq+1);
+    }
+  }
+});
+
+test('C04 single damaged root recovers, corrupt pages and loss of both roots never look empty',()=>{
+  const files=new Map();
+  run(files,1,append);
+  files.set('a','bad');
+  assert.equal(all(files).recovered,true);
+  run(files,2,append);
+  assert.equal(files.get('a'),files.get('b'));
+  for(const key of ['d0b','i0b']) {
+    const corrupt=new Map(files);
+    corrupt.set(key,'');
+    assert.throws(()=>all(corrupt),/Damaged/);
+    assert.throws(()=>run(corrupt,3,append));
+  }
+  files.delete('a'); files.delete('b');
+  assert.throws(()=>all(files),/Missing roots/);
+});
+
+test('C04 interrupted first root never publishes staged rows',()=>{
+  const files=new Map();
+  const s=start(files,1,append);
+  s.f.drain('torn',5);
+  assert.ok(s.error);
+  assert.equal(all(files).seq,0);
+  run(files,1,append);
+  assert.equal(all(files).value.length,1);
+});
