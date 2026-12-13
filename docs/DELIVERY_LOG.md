@@ -30,3 +30,4 @@ Queue: [DELIVERY_PLAN.md @ f81ea55](https://github.com/LHONE-mf/Caffeine-Lab/blo
 - C03: monthly whole-record pages, 3072-byte target / 4096 hard, multi-part December/January and RU/ZH. node --test test/pages.test.js PASS. Next C04.
 - C04: copy-on-write data and index slots plus two read-verified commit roots. node --test test/store.test.js PASS, interruption, torn write and quota at every native call in a normal append. A valid newer root can commit before acknowledgement. Reload after ambiguity. Next C05.
 - C05: queue capacity one, reject a second in-flight command, require exact next sequence even across restart, retry only after reconciliation. node --test test/store.test.js PASS including lost ack. Next C06.
+- C06: compact profile versions in root, schedule, mass, vd, goals and immutable kinetic history. node --test test/settings.test.js PASS. Root quota rejects oversize changes, no automatic pruning. Next C07.
