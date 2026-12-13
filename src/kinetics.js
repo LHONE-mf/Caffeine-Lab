@@ -1,4 +1,4 @@
-import { finite, validateKinetics } from './profile.js';
+import { finite, validateProfile, validateKinetics } from './profile.js';
 import { directMg } from './dose.js';
 
 export const HOUR = 3600000;
@@ -26,4 +26,27 @@ export function doseState(dose, at) {
   const mg = directMg(dose.mg);
   const unit = unitState(dose, finite(at, 'at') - finite(dose.at, 'dose.at'));
   return { A: unit.A * mg, M: unit.M * mg, R: finite(unit.R * mg, 'R') };
+}
+
+export function totalState(doses, at) {
+  finite(at, 'at');
+  let A = 0;
+  let M = 0;
+  for (let i = 0; i < doses.length; i++) {
+    const state = doseState(doses[i], at);
+    A += state.A;
+    M += state.M;
+  }
+  return { A, M, R: finite(A + M, 'R') };
+}
+
+export function relativeState(doses, at, profile) {
+  validateProfile(profile);
+  const state = totalState(doses, at);
+  if (profile.massKg === null) return { reason: 'missing-mass' };
+  const litres = finite(profile.massKg * profile.vdLitresPerKg, 'litres');
+  return {
+    mgPerKg: finite(state.R / profile.massKg, 'mg/kg'),
+    mgPerLitre: finite(state.M / litres, 'mg/l')
+  };
 }
