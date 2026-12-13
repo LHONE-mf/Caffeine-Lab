@@ -1,6 +1,7 @@
 // V1 profile validation and unit conversions (B03).
-function finite(value, name) {
+export function finite(value, name) {
   if (typeof value !== 'number' || !isFinite(value)) throw new RangeError(name);
+  return value;
 }
 function stepped(value, min, max, scale, name) {
   finite(value, name);
