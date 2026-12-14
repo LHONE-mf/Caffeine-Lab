@@ -101,3 +101,28 @@ test('E08 manual zero, explicit uncertainty, future rejection, one command and f
   u.press(0);f.drain();
   assert.equal(u.summary.today,0);
 });
+
+import {historyScreen} from '../src/watch/history.js';
+test('E09 J01 via buttons, ordered windows, edit, cancel day removal and confirm',()=>{
+  const files=new Map(),f=fakeFile(files),u=setup(f);
+  homeScreen(u);drinks(u);editor(u);historyScreen(u);
+  u.now=()=>new Date(2026,1,1,10).getTime();
+  const tap=(...keys)=>{for(const key of keys){u.press(key);f.drain();}};
+  tap(6,5,0,5,6,0,11,1,1,9,11,6,0);
+  assert.deepEqual(all(files).value.map(x=>new Date(x.at).getHours()),[10,9]);
+  tap(1);
+  assert.equal(u.summary.today,260);
+  tap(7,7);
+  assert.equal(u.summary.today,100);
+  tap(4,4,4,2);
+  assert.equal(u.page.b3,'60 mg');
+  tap(12);
+  assert.equal(u.page.b3,'100 mg');
+  tap(11,2,4,2,8,0,11,0);
+  assert.equal(u.summary.today,300);
+  tap(2,9,0);
+  assert.equal(u.screen,'history');
+  tap(9,1);
+  assert.equal(all(files).value.length,0);
+  assert.equal(u.page.b1,'No records');
+});
