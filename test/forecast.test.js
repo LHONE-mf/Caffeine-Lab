@@ -65,3 +65,24 @@ test('F02 no periodic timer, coalesce input and cancel on exit',()=>{
   f.cancel();assert.equal(pending,null);
   assert.equal(drawn,1);
 });
+
+import {nextSleep,parseSleep} from '../src/forecast/sleep.js';
+test('F04 weekday of actual bedtime, one-off, post-bed intake and zone change',()=>{
+  const prev=process.env.TZ;
+  try {
+    process.env.TZ='UTC';
+    const week=defaults().sleep;
+    const sun=Date.UTC(2026,11,13,23,30);
+    assert.equal(nextSleep(sun,week,null),null);
+    week[0]=0;
+    assert.equal(nextSleep(sun,week,null),sun+HOUR/2);
+    assert.equal(nextSleep(sun+HOUR,week,null),Date.UTC(2026,11,21));
+    assert.equal(nextSleep(sun,week,parseSleep(130)),sun+2*HOUR);
+    assert.equal(week[0],0);
+    assert.throws(()=>parseSleep(2360));
+    process.env.TZ='Asia/Tokyo';
+    assert.equal(nextSleep(sun,week,null),sun+159.5*HOUR);
+    process.env.TZ='America/New_York';
+    assert.equal(nextSleep(Date.UTC(2026,2,8,5),week,150),null);
+  } finally {if(prev) process.env.TZ=prev;else delete process.env.TZ;}
+});
