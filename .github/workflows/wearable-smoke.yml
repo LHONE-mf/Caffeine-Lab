@@ -48,7 +48,8 @@ jobs:
           curl -fsSL --retry 2 --max-time 120 https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-0.25.12.tgz -o "$archive"
           echo "f7efc127658a108dcda9d4210b01804ee8f5d6b3acbd6d63f20aa51d3b50bd5f  $archive" | sha256sum -c -
           tar -C "$RUNNER_TEMP" -xzf "$archive" package/bin/esbuild
-          "$RUNNER_TEMP/package/bin/esbuild" src/product.js --bundle --platform=neutral --target=es2015 --format=esm --minify-identifiers --minify-whitespace --outfile=wearable/entry/src/main/js/MainAbility/common/product.js
+          "$RUNNER_TEMP/package/bin/esbuild" src/product.js src/watch/runtime.js --bundle --platform=neutral --target=es2015 --format=esm --minify --supported:arrow=false --charset=utf8 --outdir=wearable/entry/src/main/js/MainAbility/common --entry-names='[name]'
+          echo "LITE_ESBUILD=$RUNNER_TEMP/package/bin/esbuild" >> "$GITHUB_ENV"
       - name: Build unsigned HAP
         working-directory: wearable
         run: |
@@ -85,12 +86,13 @@ jobs:
           find "$HUAWEI_TOOLS" -type f \( -iname '*pack*.jar' -o -iname '*sign*.jar' -o -iname '*unpack*' \) -print
       - name: Verify executable JS in unsigned BIN
         run: node wearable/verify-smoke-bin.js "$RUNNER_TEMP/unsigned.bin"
-      - name: Repack metadata-only candidate using SDK packer
+      - name: Repack size-checked Lite candidate using SDK packer
         run: |
           set -euo pipefail
           staging="$RUNNER_TEMP/metadata-staging"
           cp -a wearable/entry/build/default/intermediates/lite_source/default "$staging"
           node wearable/verify-smoke-bin.js --normalize-config "$staging/config.json"
+          node wearable/compact-lite.cjs "$staging"
           cat "$staging/config.json"
           packer=$(find "$HUAWEI_TOOLS" -type f -name haptobin_tool.jar -print -quit)
           test -n "$packer"

@@ -10,7 +10,7 @@ export function saveRecipe(db,entry) {
   const {mg,lo,hi}=entry.formula ? coffee(entry.formula) : entry;
   const {name,size,unit}=entry;
   check(typeof name==='string' && name.trim() && typeof size==='number');
-  check(['ml','g','packet','fl oz US','portion'].includes(unit));
+  check(['ml','g','packet','fl oz US','portion'].indexOf(unit)>=0);
   const copy={id,name,size,unit,mg,lo,hi,origin:entry.formula?'raw':'manual'};
   if (entry.formula) copy.formula=JSON.parse(JSON.stringify(entry.formula));
   serving(copy,1,'en');

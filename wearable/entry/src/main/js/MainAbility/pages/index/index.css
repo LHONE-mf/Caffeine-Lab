@@ -1,12 +1,10 @@
-.container { display: flex; flex-direction: column; justify-content: center; align-items: center; left: 0px; top: 0px; width: 466px; height: 466px; background-color: #14532d; }
-.title { width: 260px; height: 36px; font-size: 24px; text-align: center; color: #ffffff; }
-.today { width: 300px; height: 35px; font-size: 23px; text-align: center; color: #d7eddd; }
-.remaining { width: 300px; height: 56px; font-size: 46px; text-align: center; color: #ffffff; }
-.caption { width: 300px; height: 28px; font-size: 18px; text-align: center; color: #d7eddd; }
-.threshold { width: 300px; height: 40px; font-size: 22px; text-align: center; color: #ffffff; }
-.buttons { display: flex; flex-direction: row; justify-content: space-between; align-items: center; width: 310px; height: 60px; }
-.dose { width: 96px; height: 56px; font-size: 24px; text-align: center; color: #ffffff; background-color: #0c3621; border-radius: 22px; }
-.options { display: flex; flex-direction: row; justify-content: space-between; align-items: center; width: 270px; height: 44px; }
-.undo { width: 132px; height: 40px; font-size: 20px; text-align: center; color: #ffffff; }
-.session { width: 235px; height: 27px; font-size: 18px; text-align: center; color: #d7eddd; }
-.menu { width: 160px; height: 40px; font-size: 23px; text-align: center; color: #ffffff; background-color: #0c3621; border-radius: 18px; }
+.container { display: flex; flex-direction: column; justify-content: center; align-items: center; left: 0px; top: 0px; width: 466px; height: 466px; background-color: #5e1927; }
+.title { width: 270px; height: 31px; font-size: 20px; text-align: center; color: #ffffff; }
+.value { width: 344px; height: 45px; font-size: 29px; text-align: center; color: #ffffff; }
+.note { width: 342px; height: 29px; font-size: 19px; text-align: center; color: #ffffff; }
+.adjust { display: flex; flex-direction: row; width: 310px; justify-content: center; align-items: center; overflow: hidden; }
+.knob { width: 206px; height: 24px; }
+.step { width: 52px; height: 24px; font-size: 23px; text-align: center; color: #ffffff; }
+.row { display: flex; flex-direction: row; justify-content: center; align-items: center; width: 332px; height: 43px; }
+.key { width: 153px; height: 39px; margin-left: 3px; margin-right: 3px; font-size: 19px; text-align: center; color: #ffffff; background-color: #18171b; border-radius: 17px; }
+.nav { width: 88px; height: 39px; font-size: 18px; text-align: center; color: #ffffff; }

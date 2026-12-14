@@ -51,8 +51,8 @@ const { bundle, files } = readBin(process.argv[2]);
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 8);
-assert.equal(config.app.version.name, '0.1.7');
+assert.equal(config.app.version.code, 11);
+assert.equal(config.app.version.name, '0.1.10');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
@@ -71,6 +71,7 @@ function ViewModel(options) {
   assert(options && typeof options === 'object', 'Missing ViewModel options');
   Object.assign(this, options);
 }
+let scope='cf11_';
 const stored = new Map();
 let timer;
 let native;
@@ -78,7 +79,7 @@ let fault;
 let writes = 0;
 function issue(op) {
   assert(!timer && !native, 'Concurrent file call');
-  assert(op.uri.startsWith('internal://app/cl2_'));
+  assert(op.uri.startsWith('internal://app/'+scope));
   if (op.text === undefined) {
     assert.equal(op.position,0);
     assert.equal(op.length,4096);
@@ -112,6 +113,7 @@ const context = vm.createContext({
   ViewModel,
   _c: (tag, props, children) => ({ tag, props, children }),
   requireNative: name => {
+    if (name==='system.device') return {getInfo:o=>o.success({language:'en'})};
     assert.equal(name,'system.file');
     return {readText:issue,writeText:issue};
   },
@@ -131,8 +133,11 @@ function evaluate(path) {
   assert(model instanceof ViewModel, path + ' did not return a ViewModel');
   return model;
 }
-vm.runInContext('Date.now = function () { return 1765368000000; };', context);
+// OpenHarmony JerryScript has Array.indexOf but no Array.includes.
+vm.runInContext('delete Array.prototype.includes; Date.now = function () { return 1765368000000; };', context);
 const app = evaluate(root + 'app.js');
+context.$app=app;
+assert.equal(typeof app.journal,'function');
 assert.equal(typeof app.onCreate, 'function');
 assert.equal(typeof app.onDestroy, 'function');
 let page;
@@ -145,157 +150,249 @@ function launch(path=root + route.pages[0] + '.js') {
   page.onShow();
   drain();
 }
-function checkText(expectedToday, expectedRemaining) {
-  const view = page.render(page);
-  assert.equal(view.tag, 'div');
-  assert.equal(view.children[0].props.attrs.value(), 'Caffeine Lab');
-  assert.equal(view.children[1].props.attrs.value(), expectedToday);
-  assert.equal(view.children[2].props.attrs.value(), expectedRemaining);
-  assert.equal(view.children[4].props.attrs.value(), page.thresholdText);
-  assert.equal(view.children[7].props.attrs.value(), page.status);
-  assert.equal(view.children[6].children[1].props.attrs.value(),page.limitText);
-  for (const control of [...view.children[5].children,...view.children[6].children,view.children[7]]) {
-    assert(control.props.onBubbleEvents.click);
-  }
+function view() {
+  const tree=page.render(page);
+  assert.equal(tree.tag,'div');
+  assert(tree.props.onBubbleEvents.swipe);
+  assert.equal(tree.children.length,10);
+  return tree.children;
 }
-function tap(row,i) {
-  const controls = page.render(page).children[row];
-  const button = i === undefined ? controls : controls.children[i];
+function textAt(node) {return node.props.attrs.value();}
+function check(mg,value,limit='',time) {
+  const nodes=view();
+  assert.equal(textAt(nodes[0]),'Today '+mg+limit+' mg');
+  assert.equal(textAt(nodes[1]),value+' mg');
+  assert.equal(textAt(nodes[2]),page.note);
+  if(time) assert.equal(textAt(nodes[8].children[0]),'25 mg · '+time);
+}
+function press(k) {
+  const nodes=view();
+  const button=k===15?nodes[2]:nodes[4+Math.floor(Math.min(10,k)/2)].children[k>=10?k-10:k%2];
+  assert.ok(textAt(button),'Empty key '+k+' on '+page.title);
   button.props.onBubbleEvents.click.call(page);
 }
-function save(row,i) {
-  tap(row,i);
-  assert.equal(page.status,'Saving...');
+function tap(...keys) {for(const key of keys){press(key);drain();}}
+function save(key) {
+  press(key);
+  assert.equal(page.note,'Saving...');
   drain();
-  assert.ok(page.status.startsWith('P3 / Saved'),page.status);
+  assert.ok(page.note.startsWith('Saved'),page.note);
+}
+function at(ms) {
+  vm.runInContext('Date.now = function () { return '+ms+'; };',context);
+  page.onShow();drain();
 }
 launch();
 assert.equal(writes,0);
-assert.equal(page.status,'P3 / Ready');
-checkText('Today: 0 mg','0 mg');
-tap(5,1);
-tap(5,1);
-drain();
-checkText('Today: 100 mg','100 mg');
-assert.equal(page.thresholdText,'25 mg in 10h 15m');
-save(6,1);
-assert.equal(page.limitText,'Limit 100');
-page.onDestroy();
-launch();
-checkText('Today: 100 mg','100 mg');
-assert.equal(page.limitText,'Limit 100');
-vm.runInContext('Date.now = function () { return 1765368600000; };', context);
-page.onShow();
-drain();
-checkText('Today: 100 mg','99 mg');
-assert.equal(page.thresholdText,'25 mg in 10h 5m');
-vm.runInContext('Date.now = function () { return 1765386000000; };', context);
-page.onShow();
-drain();
-checkText('Today: 100 mg','52 mg');
-assert.equal(page.thresholdText,'25 mg in 5h 15m');
-save(6,0);
-vm.runInContext('Date.now = function () { return 1765368000000; };', context);
-save(5,0);
-checkText('Today: 60 mg','60 mg');
-save(5,1);
-save(5,2);
-checkText('Today: 310 mg','310 mg');
-assert.equal(page.thresholdText,'25 mg in 18h 25m');
-save(6,0);
-checkText('Today: 160 mg','160 mg');
+assert.equal(page.value,'Setup');
+tap(6);
+check(0,0);
+press(5);press(5);drain();
+check(100,100,'','10:15');
+tap(3,1,0,1,0,0,11);
+save(5);
+page.onDestroy();launch();
+const limit=' / 100';
+check(100,100,limit,'10:15');
+at(1765368600000);
+check(100,99,limit,'10:05');
+at(1765386000000);
+check(100,52,limit,'5:15');
+save(7);
+at(1765368000000);
+save(4);
+check(60,60,limit);
+save(5);save(6);
+check(310,310,limit,'18:25');
+save(7);
+check(160,160,limit);
 fault=true;
-tap(5,2);
-drain();
-assert.equal(page.status,'Tap to reload');
-assert.equal(page.remainingText,'--');
-tap(7);
-drain();
-checkText('Today: 160 mg','160 mg');
-vm.runInContext('Date.now = function () { return 1765386000000; };', context);
-page.onShow();
-drain();
-checkText('Today: 160 mg','83 mg');
-save(6,0);
-save(6,0);
-tap(6,0);
-drain();
-assert.equal(page.status,'Nothing to undo');
-page.onDestroy();
-launch();
-checkText('Today: 0 mg','0 mg');
-assert.equal(page.thresholdText,'At or below 25 mg');
-tap(8);
-function control(row,index) {
-  const part=page.render(page).children[row];
-  return (index===undefined?part:part.children[index]).props.attrs.value();
+tap(6);
+assert.equal(page.note,'Retry read');
+assert.equal(page.title,'Error');
+tap(0);
+check(160,160,limit);
+at(1765386000000);
+check(160,83,limit);
+save(7);save(7);
+assert.equal(page.b1,'No records');
+page.onDestroy();launch();
+check(0,0,limit,'0:00');
+tap(0,4);
+assert.equal(page.title,'Espresso');
+tap(1);
+assert.equal(page.title,'Filter coffee');
+tap(3,1,15,5,11);
+assert.equal(page.value,'135 mg');
+press(0);press(0);drain();
+check(135,135,limit);
+tap(0,4,1);
+save(4);
+page.onDestroy();launch();
+tap(0);
+assert.equal(page.b0,'Filter coffee');
+tap(4);
+assert.equal(page.b4,'Favorite −');
+tap(10,10);
+save(7);
+check(0,0,limit);
+tap(0,0,1);
+check(180,180,limit);
+tap(2,2,4,2,8,0,11,0);
+check(170,170,limit);
+page.onDestroy();launch();
+check(170,170,limit);
+tap(7);check(90,90,limit);
+tap(2,2,5,0);
+assert.equal(page.title,'Filter coffee');
+tap(5,1);
+check(0,0,limit);
+console.log('PASS: packed setup, duplicate guard, P1 vectors, reload, servings, favorite, repeat, history, edit, undo and delete.');
+// Clean same-build sessions. Inputs use compiled taps, including the
+// distinction between starring a recipe and registering its serving.
+for (const initial of [0,60]) {
+  page.onDestroy();
+  stored.clear();
+  launch();
+  tap(6);
+  if (initial) tap(4);
+  const prior=new Map(stored);
+  tap(0,5,11);
+  assert.equal(page.note,'Check input');
+  assert.deepEqual(stored,prior);
+  tap(8,0,11);
+  assert.equal(page.b5,'Recipe');
+  press(5);press(5);drain();
+  check(initial,initial);
+  const slot='internal://app/'+scope;
+  const readRoot=()=>JSON.parse(stored.get(slot+'a.json'))[0][3];
+  const seq=initial?3:2;
+  const recipe={id:'user-'+seq,name:'80 mg #'+seq,size:1,unit:'portion',mg:80,lo:80,hi:80,origin:'manual'};
+  assert.deepEqual(readRoot().recipes,[recipe]);
+  assert.equal(readRoot().favorites,undefined);
+  tap(0,9);
+  assert.equal(page.title,recipe.name);
+  press(4);press(4);drain();
+  page.onDestroy();
+  context.$app=evaluate(root+'app.js');
+  launch();
+  check(initial,initial);
+  assert.deepEqual(readRoot().recipes,[recipe]);
+  assert.deepEqual(readRoot().favorites,[recipe.id]);
+  assert.equal(readRoot().count,initial?1:0);
+  assert.equal(stored.get(slot+'d0a.json'),prior.get(slot+'d0a.json'));
+  tap(0);
+  assert.equal(page.b0,recipe.name);
+  tap(0);
+  check(initial+80,initial+80);
 }
-assert.equal(control(8),'Back');
-assert.equal(control(1),'Espresso');
-assert.equal(control(5,1),'Add');
-tap(5,2);
-assert.equal(control(1),'Filter coffee');
-tap(6,1);
-assert.equal(control(2),'135 mg');
-tap(5,1);
-tap(5,1);
-drain();
-checkText('Today: 135 mg','135 mg');
-tap(8);
-tap(5,2);
-save(6,0);
-page.onDestroy();
-launch();
-tap(8);
-assert.equal(control(1),'Filter coffee');
-assert.equal(control(6,0),'Unfavorite');
-tap(8);
-drain();
-save(6,0);
-checkText('Today: 0 mg','0 mg');
-console.log('PASS: packed P3 catalog, servings, favorite, persistence, restart, limit, duplicate tap, failed write, P1 M01, undo and bindings.');
+console.log('PASS: manual Recipe with and without +60 on Lite array API, invalid input, Favorite and restart.');
+for (const kind of ['manual','copy','calculator']) {
+  page.onDestroy();
+  stored.clear();
+  stored.set('internal://app/cl2_a.json','untouched');
+  launch();
+  tap(6,4); // Skip setup and log 60 mg.
+  if (kind==='manual') tap(0,5,8,0,11,5);
+  if (kind==='copy') tap(0,4,6,8,0,11);
+  if (kind==='calculator') tap(0,6,2,1,0,11,5,1,11,4,8,0,11,3,5,0,11,6);
+  check(60,60);
+  tap(0,9);
+  const name=page.title;
+  assert.equal(page.b4,'Favorite +');
+  const slot='internal://app/cf11_';
+  const before=stored.get(slot+'d0a.json');
+  assert.ok(before);
+  if (kind==='manual') {
+    fault=true;
+    tap(4);
+    assert.equal(page.value,'F-WA-302');
+    assert.equal(page.note,'Retry read');
+    tap(0);check(60,60);
+    tap(0,9);
+    assert.equal(page.b4,'Favorite +');
+  }
+  press(4);press(4);drain();
+  check(60,60);
+  assert.equal(stored.get(slot+'d0a.json'),before);
+  assert.equal(stored.get(slot+'a.json'),stored.get(slot+'b.json'));
+  const rootData=JSON.parse(stored.get(slot+'a.json'))[0][3];
+  assert.equal(rootData.recipes.length,1);
+  assert.deepEqual(rootData.favorites,[rootData.recipes[0].id]);
+  page.onDestroy();
+  context.$app=evaluate(root+'app.js');
+  launch();
+  check(60,60);
+  tap(0);
+  assert.equal(page.b0,name);
+  tap(9);
+  assert.equal(page.b4,'Favorite −');
+  tap(10);
+  press(0);press(0);drain();
+  const total=kind==='calculator'?100:140;
+  check(total,total);
+  page.onDestroy();launch();
+  check(total,total);
+  tap(7);check(60,60);
+  assert.equal(stored.get('internal://app/cl2_a.json'),'untouched');
+}
+console.log('PASS: isolated manual/copy/calculator Favorite, failed write, exact journal, restart and single serving.');
 if (process.argv[3]) {
+  const {compact,targets}=require('./compact-lite.cjs');
   const baseline = readBin(process.argv[3]);
+  for(const key of targets) assert(files.has(key));
   assert.equal(bundle, baseline.bundle);
   assert.deepEqual([...files.keys()].sort(), [...baseline.files.keys()].sort());
   for (const [path, content] of files) {
-    if (path !== 'config.json') assert(content.equals(baseline.files.get(path)), 'Unexpected payload change: ' + path);
+    if (path === 'config.json') continue;
+    const original=baseline.files.get(path);
+    const wanted=targets.includes(path)?compact(original):original;
+    assert(content.equals(wanted), 'Unexpected payload change: ' + path);
   }
   const expected = normalizedConfig(JSON.parse(baseline.files.get('config.json').toString('utf8')));
   assert.deepEqual(config, expected);
-  console.log('PASS: only expected config fields changed; all JS and resource bytes identical.');
+  console.log('PASS: normalized config, both scripts match compacted SDK output, every other byte unchanged.');
 }
 
-// Optional cross-version check against the actual accepted BIN, without
-// checking binary artifacts into the repository or requiring them in CI.
-if (process.env.P2_BIN) {
-  const prior=readBin(process.env.P2_BIN);
+
+// Optional fixture from an accepted package. Do not include any old BIN in the build.
+for (const version of [2,3]) {
+  const filename=process.env['P'+version+'_BIN'];
+  if (!filename) continue;
+  const prior=readBin(filename);
   assert.equal(prior.bundle,bundle);
-  assert.equal(JSON.parse(prior.files.get('config.json')).app.version.code,7);
-  const oldPath=root+'pages/index/index.js';
-  files.set('prior.js',prior.files.get(oldPath));
+  assert.equal(JSON.parse(prior.files.get('config.json')).app.version.code,5+version);
+  files.set('prior.js',prior.files.get(root+'pages/index/index.js'));
   page.onDestroy();
   stored.clear();
+  scope='cl2_';
   launch('prior.js');
-  assert.equal(page.status,'P2 / Ready');
-  tap(6,1); drain();
-  tap(5,0); drain();
-  tap(5,1); drain();
-  checkText('Today: 160 mg','160 mg');
+  function old(row,i) {
+    const control=page.render(page).children[row];
+    (i===undefined?control:control.children[i]).props.onBubbleEvents.click.call(page);
+    drain();
+  }
+  assert.equal(page.status,'P'+version+' / Ready');
+  old(6,1);old(5,0);old(5,1);
+  assert.equal(page.todayText,'Today: 160 mg');
+  if(version===3) {old(8);old(5,2);old(6,0);}
   page.onDestroy();
+  // Optional format fixtures only. The test HAP never imports older files.
+  scope='cf11_';
+  for (const [key,value] of [...stored]) stored.set(key.replace('cl2_',scope),value);
   const oldFiles=new Map(stored);
   launch();
   assert.deepEqual(stored,oldFiles);
-  checkText('Today: 160 mg','160 mg');
-  assert.equal(page.limitText,'Limit 100');
-  tap(8);
-  save(5,1);
-  checkText('Today: 240 mg','240 mg');
-  page.onDestroy();
-  launch();
-  save(6,0);
-  checkText('Today: 160 mg','160 mg');
-  save(6,0);
-  checkText('Today: 60 mg','60 mg');
-  console.log('PASS: packed P2 to P3 with shared simulated files, zero migration writes, mixed undo.');
+  check(160,160,limit);
+  tap(0);
+  if(version===3) {
+    assert.equal(page.b0,'Filter coffee');
+    tap(0);
+  } else tap(4,2,0);
+  const sum=version===3?250:240;
+  check(sum,sum,limit);
+  page.onDestroy();launch();
+  save(7);check(160,160,limit);
+  save(7);check(60,60,limit);
+  console.log('PASS: P'+version+' fixture, byte-identical initial files, limit, catalog and mixed undo.');
 }
