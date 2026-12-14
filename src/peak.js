@@ -19,7 +19,10 @@ function sample(doses, at, before) {
 // Every ka exceeds every ke. Multiplication by exp(ln(2)*t) therefore
 // makes this derivative decreasing, so there is at most one interior peak.
 export function peak48(doses, now) {
-  const end = finite(now, 'now') + 48 * HOUR;
+  return peakBetween(doses, now, finite(now, 'now') + 48 * HOUR);
+}
+
+export function peakBetween(doses, now, end, onPeak) {
   const cuts = [end];
   for (let i = 0; i < doses.length; i++) {
     const at = doses[i].at;
@@ -40,6 +43,7 @@ export function peak48(doses, now) {
         if (mid.slope > 0) left = mid;
         else right = mid;
       }
+      if (onPeak) onPeak(left.M > right.M ? left.at : right.at);
       if (left.M > best.M) best = left;
       if (right.M > best.M) best = right;
     }
