@@ -51,8 +51,8 @@ const { bundle, files } = readBin(process.argv[2]);
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 9);
-assert.equal(config.app.version.name, '0.1.8');
+assert.equal(config.app.version.code, 10);
+assert.equal(config.app.version.name, '0.1.9');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
@@ -71,6 +71,7 @@ function ViewModel(options) {
   assert(options && typeof options === 'object', 'Missing ViewModel options');
   Object.assign(this, options);
 }
+let scope='cf10_';
 const stored = new Map();
 let timer;
 let native;
@@ -78,7 +79,7 @@ let fault;
 let writes = 0;
 function issue(op) {
   assert(!timer && !native, 'Concurrent file call');
-  assert(op.uri.startsWith('internal://app/cl2_'));
+  assert(op.uri.startsWith('internal://app/'+scope));
   if (op.text === undefined) {
     assert.equal(op.position,0);
     assert.equal(op.length,4096);
@@ -246,6 +247,58 @@ assert.equal(page.title,'Filter coffee');
 tap(5,1);
 check(0,0,limit);
 console.log('PASS: packed setup, duplicate guard, P1 vectors, reload, servings, favorite, repeat, history, edit, undo and delete.');
+// Clean same-build sessions. Inputs use compiled taps, including the
+// distinction between starring a recipe and registering its serving.
+for (const kind of ['manual','copy','calculator']) {
+  page.onDestroy();
+  stored.clear();
+  stored.set('internal://app/cl2_a.json','untouched');
+  launch();
+  tap(6,4); // Skip setup and log 60 mg.
+  if (kind==='manual') tap(0,5,8,0,11,5);
+  if (kind==='copy') tap(0,4,6,8,0,11);
+  if (kind==='calculator') tap(0,6,2,1,0,11,5,1,11,4,8,0,11,3,5,0,11,6);
+  check(60,60);
+  tap(0,9);
+  const name=page.title;
+  assert.equal(page.b4,'Favorite +');
+  const slot='internal://app/cf10_';
+  const before=stored.get(slot+'d0a.json');
+  assert.ok(before);
+  if (kind==='manual') {
+    fault=true;
+    tap(4);
+    assert.equal(page.value,'F-WA-302');
+    assert.equal(page.note,'Retry read');
+    tap(0);check(60,60);
+    tap(0,9);
+    assert.equal(page.b4,'Favorite +');
+  }
+  press(4);press(4);drain();
+  check(60,60);
+  assert.equal(stored.get(slot+'d0a.json'),before);
+  assert.equal(stored.get(slot+'a.json'),stored.get(slot+'b.json'));
+  const rootData=JSON.parse(stored.get(slot+'a.json'))[0][3];
+  assert.equal(rootData.recipes.length,1);
+  assert.deepEqual(rootData.favorites,[rootData.recipes[0].id]);
+  page.onDestroy();
+  context.$app=evaluate(root+'app.js');
+  launch();
+  check(60,60);
+  tap(0);
+  assert.equal(page.b0,name);
+  tap(9);
+  assert.equal(page.b4,'Favorite −');
+  tap(10);
+  press(0);press(0);drain();
+  const total=kind==='calculator'?100:140;
+  check(total,total);
+  page.onDestroy();launch();
+  check(total,total);
+  tap(7);check(60,60);
+  assert.equal(stored.get('internal://app/cl2_a.json'),'untouched');
+}
+console.log('PASS: isolated manual/copy/calculator Favorite, failed write, exact journal, restart and single serving.');
 if (process.argv[3]) {
   const {compact,targets}=require('./compact-lite.cjs');
   const baseline = readBin(process.argv[3]);
@@ -274,6 +327,7 @@ for (const version of [2,3]) {
   files.set('prior.js',prior.files.get(root+'pages/index/index.js'));
   page.onDestroy();
   stored.clear();
+  scope='cl2_';
   launch('prior.js');
   function old(row,i) {
     const control=page.render(page).children[row];
@@ -285,6 +339,9 @@ for (const version of [2,3]) {
   assert.equal(page.todayText,'Today: 160 mg');
   if(version===3) {old(8);old(5,2);old(6,0);}
   page.onDestroy();
+  // Optional format fixtures only. The test HAP never imports older files.
+  scope='cf10_';
+  for (const [key,value] of [...stored]) stored.set(key.replace('cl2_',scope),value);
   const oldFiles=new Map(stored);
   launch();
   assert.deepEqual(stored,oldFiles);
@@ -299,5 +356,5 @@ for (const version of [2,3]) {
   page.onDestroy();launch();
   save(7);check(160,160,limit);
   save(7);check(60,60,limit);
-  console.log('PASS: P'+version+' to P4, byte-identical initial files, limit, catalog and mixed undo.');
+  console.log('PASS: P'+version+' fixture, byte-identical initial files, limit, catalog and mixed undo.');
 }

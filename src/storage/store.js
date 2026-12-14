@@ -289,6 +289,7 @@ export function transaction(queue, number, change, callback) {
               if (bytes(pack('root',seq,root)) > 3072) delete root.roll;
             }
             const text = pack('root',seq,root);
+            check(bytes(text)<=4096,'Root full');
             rootCopy(text);
             io.write('a',text,function () {
               io.write('b',text,function () { purge(io,root,function () { respond(result); }); });

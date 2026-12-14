@@ -24,7 +24,7 @@ export function drinks(u) {
       [t('prev'),()=>catalog(i-1,select,back)],[t('more'),()=>catalog(i+1,select,back)],
       [t('add'),()=>select(serving(item,1,u.lang),view)],
       [t('portion'),()=>number(t('portion'),1,0.5,n=>select(serving(item,n,u.lang),view),view)],
-      [t('fav')+(star?' −':' +'),()=>u.write((db,done)=>{favorite(db.root,item.id,!star);done();})],
+      [t('fav')+(star?' −':' +'),()=>u.write((db,done)=>{favorite(db.root,item.id,!star);done();},null,true)],
       liquid?[t('volume')+' '+unit,()=>number(unit,Math.round(size*100)/100,1,n=>select(serving(item,n/size,u.lang),view),view)]:null,
       [item.name?t('edit'):t('copy'),()=>{
         if (item.formula) { calculator(u,item);return; }

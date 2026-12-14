@@ -4,8 +4,8 @@ import {historyScreen} from './history.js';
 import {editor} from './entry.js';
 
 // Loaded once by the Lite application. Each page instance owns its queue.
-export function runtime(file,later,clear) {
-  const io=session(file,later,clear);
+export function runtime(file,later,clear,prefix) {
+  const io=session(file,later,clear,prefix);
   function attach(u) {
     io.attach(u);
     homeScreen(u);

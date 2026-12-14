@@ -127,3 +127,84 @@ test('E11 show returns home, numeric focus released on hide, stale events ignore
     assert.deepEqual(events,[true,false,true,false]);
   }
 });
+
+import {pack,unpack,bytes} from '../../src/storage/records.js';
+
+function beforeFavorite(f,clock) {
+  const p=screen(f,clock);
+  tap(f,p,6,4,0,5,8,0,11,5,0,9);
+  assert.equal(p.b4,'Favorite +');
+  return p;
+}
+
+test('E11 Favorite native throw and callback codes never expose payloads or fabricate success',()=>{
+  for (const [mode,code] of [['throw','F-WA-THROW'],['private','F-WA-FAIL'],['partial','F-VA-DIFF'],['mirror','F-WB-302']]) {
+    const f=fakeFile(),clock={now:Date.UTC(2026,0,1,12)};
+    const p=beforeFavorite(f,clock);
+    const original=new Map(f.files);
+    const write=f.file.writeText;
+    f.file.writeText=op=>{
+      if (mode==='throw') throw Error();
+      if (mode==='private') { op.fail('private path','private token');return; }
+      if (mode==='mirror' && op.uri.endsWith('_b.json')) { op.fail('private path','302');return; }
+      write(op);
+    };
+    p.k4();
+    if (mode==='partial') f.drain('torn',4);
+    else {
+      // Read both roots, index and tail. Mirror B follows A's write and verification.
+      const pending=mode==='mirror'?6:4;
+      for(let i=0;i<pending;i++) {f.dispatch();f.reply();}
+      f.dispatch(); // Synchronous throw or fail, no queued reply.
+      f.drain();
+    }
+    assert.equal(p.value,code);
+    assert.equal(p.note,'Retry read');
+    assert.equal(p.title,'Error');
+    assert.equal(f.files.get('d0a'),original.get('d0a'));
+    if (mode==='throw' || mode==='private') assert.deepEqual(f.files,original);
+    f.file.writeText=write;
+    tap(f,p,0);
+    assert.equal(p.title,'Today 60 mg');
+    tap(f,p,0,9);
+    if (mode==='mirror') assert.equal(p.b4,'Favorite −');
+    else { assert.equal(p.b4,'Favorite +');tap(f,p,4); }
+    p.onDestroy();
+    const next=screen(f,clock);
+    assert.equal(next.title,'Today 60 mg');
+    tap(f,next,0);
+    assert.equal(next.b0,'80 mg #3');
+    assert.deepEqual(unpack(f.files.get('a'),'root').value.favorites,['user-3']);
+  }
+});
+
+test('E11 Favorite root at 4096 bytes commits and 4097 fails before either mirror is published',()=>{
+  for (const target of [4096,4097]) {
+    const f=fakeFile(),clock={now:Date.UTC(2026,0,1,12)};
+    beforeFavorite(f,clock).onDestroy();
+    const {seq,value}=unpack(f.files.get('a'),'root');
+    delete value.roll;
+    let size=0;
+    for (let n=3600;n<4000;n++) {
+      value.recipes[0].name='茶'+'x'.repeat(n);
+      size=bytes(pack('root',seq+1,{...value,favorites:['user-3']}));
+      if (size===target) break;
+    }
+    assert.equal(size,target);
+    const raw=pack('root',seq,value);
+    f.files.set('a',raw);f.files.set('b',raw);
+    const p=screen(f,clock);
+    const old=new Map(f.files);
+    tap(f,p,0,9,4);
+    if (target===4097) {
+      assert.equal(p.value,'F-ROOT-FULL');
+      assert.deepEqual(f.files,old);
+      tap(f,p,0);
+    } else {
+      assert.equal(bytes(f.files.get('a')),4096);
+      assert.equal(f.files.get('a'),f.files.get('b'));
+    }
+    assert.equal(p.title,'Today 60 mg');
+    assert.equal(f.files.get('d0a'),old.get('d0a'));
+  }
+});

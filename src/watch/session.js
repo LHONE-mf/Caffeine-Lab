@@ -3,9 +3,10 @@ import {transaction} from '../storage/store.js';
 import {profileAt,saveProfile} from '../storage/settings.js';
 import {home} from '../storage/summary.js';
 
-export function session(file,later,clear) {
-  const queue=fileQueue(file,later,clear);
-  function run(u,change,next,write) {
+export function session(file,later,clear,prefix) {
+  const queue=fileQueue(file,later,clear,prefix);
+  function run(u,change,next,write,fav) {
+    let phase='OPEN';
     const page=u.page;
     if (page.busy || !u.live) return;
     const now=u.now();
@@ -15,12 +16,15 @@ export function session(file,later,clear) {
     page.note=u.t(write?'writing':'wait');
     transaction(queue,write?u.seq+1:null,(db,done)=>{
       if (!write && u.seq!==undefined && db.seq!==u.seq) throw Error('Reload');
-      change(db,done,now,offset);
-    },(err,result)=>{
+      phase='SET';
+      change(db,done,now,offset,stage=>{phase=stage;});
+    },(err,result,ioStage)=>{
       if (!u.live) return;
       page.busy=false;
       if(err) {
-        u.draw('error',u.t('error'),err.message || 'File',u.t('refresh'),[[u.t('reload'),u.reload]]);
+        const code=ioStage || (err.message==='Root full'?'ROOT-FULL':phase);
+        const reason=fav?'F-'+code:err.message==='Calculation error'?'Calculation error':code;
+        u.draw('error',u.t('error'),reason,u.t('refresh'),[[u.t('reload'),u.reload]]);
         return;
       }
       u.seq=result.seq;
@@ -56,12 +60,18 @@ export function session(file,later,clear) {
         !data.root.recipes.length && !data.root.favorites && !data.root.since) u.setup();
       else u.home(recovered?'Recovered':message);
     }
-    u.write=(action,after)=>run(u,(db,done,now,offset)=>{
-      action(db,()=>home(db,now,offset,(summary,hasRecords,systemic)=>done({summary,hasRecords,systemic,root:db.root,now})),now,offset);
+    u.write=(action,after,fav)=>run(u,(db,done,now,offset,step)=>{
+      action(db,()=>{
+        step('SUM');
+        home(db,now,offset,(summary,hasRecords,systemic)=>{
+          step('ROOT');
+          done({summary,hasRecords,systemic,root:db.root,now});
+        });
+      },now,offset);
     },data=>{
       show(data,false,u.t('saved'));
       if (after) after();
-    },true);
+    },true,fav);
     u.savePrefs=(profile,after)=>u.write((db,done,now)=>{
       db.root.ui=u.prefs;
       if (profile) saveProfile(db,now,profile);
