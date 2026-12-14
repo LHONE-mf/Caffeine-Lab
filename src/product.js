@@ -1,4 +1,4 @@
-import {planning} from './watch/planning.js';
+import {planning} from './watch/planning/planning.js';
 import {surface} from './watch/surface.js';
 import {profileControls} from './watch/profile.js';
 import {drinks} from './watch/drinks.js';

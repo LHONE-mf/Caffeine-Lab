@@ -1,4 +1,4 @@
-import {graphScreen} from './graph.js';
+import {graphScreen} from './planning/graph.js';
 import {session} from './session.js';
 import {homeScreen} from './home.js';
 import {historyScreen} from './history.js';

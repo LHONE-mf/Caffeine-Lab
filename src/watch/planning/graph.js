@@ -1,6 +1,6 @@
-import {series,comparison} from '../forecast/series.js';
-import {horizontal,paint,frames} from '../forecast/plot.js';
-import {clock,stamp} from './time.js';
+import {series,comparison} from '../../forecast/series.js';
+import {horizontal,paint,frames} from './plot.js';
+import {clock,stamp} from '../time.js';
 
 export function localStamp(at) {
   const ms=Math.round(at);

@@ -36,7 +36,7 @@ test('F01 local day is half-open and follows timezone transitions',()=>{
   } finally {if(prev) process.env.TZ=prev;else delete process.env.TZ;}
 });
 
-import {paint,frames} from '../../src/forecast/plot.js';
+import {paint,frames} from '../../src/watch/planning/plot.js';
 test('F02 bounded R/M paths, dashed future and optional R bounds',()=>{
   const paths=[];
   const ctx={fillRect(){},beginPath(){paths.push([]);},stroke(){},

@@ -1,5 +1,6 @@
-import {projection} from '../forecast/plan.js';
-import {parseSleep} from '../forecast/sleep.js';
+import {simulation} from './simulation.js';
+import {projection} from '../../forecast/plan.js';
+import {parseSleep} from '../../forecast/sleep.js';
 import {mg,localStamp} from './graph.js';
 
 export function planning(u) {
@@ -7,6 +8,8 @@ export function planning(u) {
   u.plan=(data,back)=>{
     let once=null,upper=false;
     function reason(key) {
+      if (key==='no-time') return t('noTime');
+      if (key==='unknown-upper') return t('noUpper');
       if (key==='disabled') return t('off');
       if (key==='missing-mass') return '— kg?';
       if (key==='missing-sleep') return '— '+t('sleep')+'?';
@@ -34,7 +37,7 @@ export function planning(u) {
         [t('once'),()=>u.number('HHMM',null,1,n=>{once=parseSleep(n);show();},show)],
         [once===null?t('reload'):t('clear'),()=>{once=null;show();}],
         [evening.excess>0?'+'+mg(evening.excess)+' mg':t('model')]
-      ],back,[null,['?',help]]);
+      ],back,[null,['?',help],[t('simulate'),()=>simulation(u,data.rows,upper,once,show,reason,amount)]]);
     }
     function help() {
       u.draw('help',t('model'),'R · '+t('left'),t('budget'),[
