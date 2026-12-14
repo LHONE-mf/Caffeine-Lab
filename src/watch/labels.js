@@ -5,6 +5,7 @@ export function language(pref,system) {
   return name==='ru'||name==='zh'?name:'en';
 }
 export const words={
+  withoutCup:['Синий · без','Blue · without','蓝色 · 原始'], withCup:['Оранж. · с','Orange · with','橙色 · 加入'],
   budget:['Бюджет','Budget','额度'], upper:['Верх','Upper','保守'], central:['Оценка','Base','估算'],
   once:['Разово','Once','单次'], limited:['Ограничено','Limited','有限'],
   home:['Главная','Home','首页'], add:['Добавить','Add','添加'], history:['История','History','历史'],
