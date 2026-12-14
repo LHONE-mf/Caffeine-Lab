@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {swipeTarget,crown} from '../src/watch/navigation.js';
+import {swipeTarget,crown} from '../../src/watch/navigation.js';
 
 test('E02 horizontal loop, detail back, focus lifetime',()=>{
   let s='home';
@@ -23,7 +23,7 @@ test('E02 horizontal loop, detail back, focus lifetime',()=>{
   assert.deepEqual(events,[true,false,true,false]);
 });
 
-import {language,themes,words,label} from '../src/watch/labels.js';
+import {language,themes,words,label} from '../../src/watch/labels.js';
 test('E03 all keys in each locale, system and overrides',()=>{
   assert.equal(language('auto','zh-CN'),'zh');
   assert.equal(language('ru','en'),'ru');

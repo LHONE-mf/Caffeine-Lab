@@ -4,7 +4,7 @@ import {languages} from './labels.js';
 export function profileControls(u) {
   const {t,draw,number}=u;
   function cycle(key,values,back) {
-    const index=values.indexOf(u.prefs[key]);
+    const index=values.indexOf(u.prefs[key]===undefined?values[0]:u.prefs[key]);
     u.prefs[key]=values[(index+1)%values.length];
     u.apply();
     back();
@@ -33,7 +33,7 @@ export function profileControls(u) {
     const clock=value===null?'—':Math.floor(value/60)+':'+('0'+value%60).slice(-2);
     const name=day<0?t('all'):t('weekdays').split(' ')[day];
     return [name+' '+clock,()=>number('HHMM',null,1,n=>{
-      if (!Number.isInteger(n) || n<0 || n>2359 || n%100>=60) throw Error('Time');
+      if (Math.floor(n)!==n || n<0 || n>2359 || n%100>=60) throw Error('Time');
       const v=Math.floor(n/100)*60+n%100;
       for(let i=0;i<7;i++) if (day<0 || day===i) p.sleep[i]=v;
       back();

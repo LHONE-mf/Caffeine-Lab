@@ -109,7 +109,16 @@ export function home(db, now, offset, done) {
   const day = localDay(now,offset);
   function show(state) {
     if (state.groups.length <= 8 && db.root.count) db.root.roll = state;
-    function finish(mg) { done(summaryAt(state,now,mg),state.at!==null); }
+    function finish(mg) {
+      const result=summaryAt(state,now,mg);
+      let systemic=0;
+      for (const group of state.groups) {
+        const elapsed=now-state.at;
+        systemic+=group.A*unitState(group,elapsed).M+
+          group.M*Math.exp(-Math.LN2*(elapsed/HOUR)/group.eliminationHalfLifeHours);
+      }
+      done(result,state.at!==null,systemic);
+    }
     if (state.day === day) finish(state.today);
     else if (state.day === null || day > state.day) finish(0);
     else daily(db,day,function (result) { finish(result.mg); });

@@ -1,9 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {session} from '../src/watch/session.js';
-import {surface} from '../src/watch/surface.js';
-import {profileControls} from '../src/watch/profile.js';
-import {fakeFile} from '../tools/fake-file.js';
+import {session} from '../../src/watch/session.js';
+import {surface} from '../../src/watch/surface.js';
+import {profileControls} from '../../src/watch/profile.js';
+import {fakeFile} from '../../tools/fake-file.js';
 
 function setup(f) {
   const u=surface({},'en');
@@ -21,7 +21,7 @@ test('E04 skippable setup persists, optional mass and locale',()=>{
     const u=setup(f);
     assert.equal(u.screen,'setup');
     if (!skip) {
-      u.press(0);u.press(0);u.press(1);u.press(7);u.press(5);u.press(11);
+      u.press(0);u.press(1);u.press(7);u.press(5);u.press(11);
     }
     u.press(skip?6:7);
     f.drain();
@@ -32,7 +32,7 @@ test('E04 skippable setup persists, optional mass and locale',()=>{
   }
 });
 
-import {homeScreen} from '../src/watch/home.js';
+import {homeScreen} from '../../src/watch/home.js';
 test('E05 empty, quick, repeat, undo and fresh launch',()=>{
   const f=fakeFile(),u=setup(f);
   homeScreen(u);
@@ -46,7 +46,7 @@ test('E05 empty, quick, repeat, undo and fresh launch',()=>{
   assert.equal(setup(f).summary.today,100);
 });
 
-import {drinks} from '../src/watch/drinks.js';
+import {drinks} from '../../src/watch/drinks.js';
 test('E06 choose favorite, one-tap serving, raw recipe absent until coefficient entered',()=>{
   const f=fakeFile(),u=setup(f);
   homeScreen(u);drinks(u);
@@ -69,7 +69,7 @@ test('E06 choose favorite, one-tap serving, raw recipe absent until coefficient 
   assert.equal(setup(f).root.recipes[0].mg,80);
 });
 
-import {clock,instant} from '../src/watch/time.js';
+import {clock,instant} from '../../src/watch/time.js';
 test('E07 explicit offset distinguishes repeated wall hour, leap day and illegal dates',()=>{
   const c={day:20261101,hour:1,minute:30,offset:-240};
   assert.equal(instant({...c,offset:-300})-instant(c),3600000);
@@ -81,8 +81,8 @@ test('E07 explicit offset distinguishes repeated wall hour, leap day and illegal
     assert.throws(()=>instant({...c,...bad}));
 });
 
-import {editor} from '../src/watch/entry.js';
-import {all} from '../tools/journal-host.js';
+import {editor} from '../../src/watch/entry.js';
+import {all} from '../../tools/journal-host.js';
 test('E08 manual zero, explicit uncertainty, future rejection, one command and failed write',()=>{
   const files=new Map(),f=fakeFile(files),u=setup(f);
   homeScreen(u);drinks(u);editor(u);
@@ -102,7 +102,7 @@ test('E08 manual zero, explicit uncertainty, future rejection, one command and f
   assert.equal(u.summary.today,0);
 });
 
-import {historyScreen} from '../src/watch/history.js';
+import {historyScreen} from '../../src/watch/history.js';
 test('E09 J01 via buttons, ordered windows, edit, cancel day removal and confirm',()=>{
   const files=new Map(),f=fakeFile(files),u=setup(f);
   homeScreen(u);drinks(u);editor(u);historyScreen(u);
@@ -125,4 +125,27 @@ test('E09 J01 via buttons, ordered windows, edit, cancel day removal and confirm
   tap(9,1);
   assert.equal(all(files).value.length,0);
   assert.equal(u.page.b1,'No records');
+});
+
+import {settingsScreen} from '../../src/watch/settings.js';
+test('E10 profile, themes and manual language persist independently of journal',()=>{
+  const f=fakeFile(),u=setup(f);
+  homeScreen(u);settingsScreen(u,profileControls(u));
+  function tap(...keys){for(const key of keys){u.press(key);f.drain();}}
+  tap(6,5,3,0,0,7,0,11,8);
+  assert.equal(u.profile.massKg,70);
+  tap(3,2,0,1,3,4);
+  assert.equal(u.lang,'ru');
+  assert.equal(u.page.value,'1.43 mg/kg');
+  tap(3,3,0,2);
+  assert.equal(u.prefs.silent,true);
+  tap(3,4,0,1);
+  assert.equal(u.summary.today,100);
+  assert.equal(u.profile.massKg,null);
+  assert.equal(u.page.value,'100 mg');
+  const again=setup(f);
+  assert.equal(again.prefs.theme,1);
+  assert.equal(again.lang,'ru');
+  tap(3,4,2,1);
+  assert.equal(u.screen,'setup');
 });
