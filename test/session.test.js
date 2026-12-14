@@ -44,7 +44,7 @@ test('C12 retains P1 handler vectors with persistence across restart and clock r
   assert.equal(page.status,'Saving...');
   f.drain();
   assert.equal(page.thresholdText,'25 mg in 10h 15m');
-  assert.equal(page.status,'P2 / Saved');
+  assert.equal(page.status,'P3 / Saved');
   page.onDestroy();
   clock.now--;
   page=screen(f,clock);
@@ -61,7 +61,7 @@ test('C12 retains P1 handler vectors with persistence across restart and clock r
   page.add150(); f.drain();
   assert.equal(page.thresholdText,'25 mg in 18h 25m');
   page.limit(); f.drain();
-  assert.equal(page.status,'P2 / Saved / Over');
+  assert.equal(page.status,'P3 / Saved / Over');
   clock.now+=48*HOUR;
   page=screen(f,clock);
   assert.equal(page.limitText,'Limit 100');
@@ -84,5 +84,33 @@ test('C12 failed write requires reload, original is retained, no automatic retry
   f.reply();
   f.drain();
   assert.equal(page.remainingText,'60 mg');
-  assert.equal(page.status,'P2 / Ready');
+  assert.equal(page.status,'P3 / Ready');
+});
+
+test('D07 watch entry, portion, busy guard, favorite after restart and recovery',()=>{
+  const f=fakeFile(),clock={now:Date.UTC(2026,0,1,12)};
+  let p=screen(f,clock);
+  p.add60(); f.drain();
+  p.menu();
+  assert.equal(p.todayText,'Espresso');
+  p.add150();
+  assert.equal(p.todayText,'Filter coffee');
+  p.limit();
+  assert.equal(p.remainingText,'135 mg');
+  p.add100(); p.add100(); f.drain();
+  assert.equal(p.todayText,'Today: 195 mg');
+  p.menu(); p.add150(); p.undo(); f.drain();
+  assert.equal(p.todayText,'Today: 195 mg');
+  p.onDestroy();
+  p=screen(f,clock);
+  p.menu();
+  assert.equal(p.todayText,'Filter coffee');
+  assert.equal(p.undoText,'Unfavorite');
+  p.menu(); f.drain();
+  p.undo(); f.drain();
+  assert.equal(p.todayText,'Today: 60 mg');
+  p.menu(); p.add100(); f.drain('torn',4);
+  assert.equal(p.status,'Tap to reload');
+  p.reload(); f.drain();
+  assert.equal(p.todayText,'Today: 60 mg');
 });

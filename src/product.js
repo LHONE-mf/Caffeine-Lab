@@ -1,3 +1,5 @@
+import {picker} from './catalog/picker.js';
+import {favorite} from './catalog/library.js';
 import { fileQueue } from './storage/file-queue.js';
 import { transaction } from './storage/store.js';
 import { add, undo } from './storage/journal.js';
@@ -9,6 +11,7 @@ import { storedDose } from './dose.js';
 // sequence survive a completed request. A failed mutation requires reload.
 export function product(file, later, clear) {
   const queue = fileQueue(file,later,clear);
+  const catalog=picker();
   let revision = null;
   let active = false;
   function cancel() {
@@ -17,8 +20,19 @@ export function product(file, later, clear) {
     queue.cancel();
   }
   function execute(page, action, mg, now) {
+    if (page.busy) return;
+    let choice=null;
+    if (action!=='load') {
+      if (!active || revision===null) return;
+      const key=action==='add' ? (mg===60?'prev':mg===100?'save':'next') :
+        action==='limit'?'portion':action==='undo'?'star':'menu';
+      choice=catalog.choose(page,key);
+      if (choice) {
+        action=choice.action;
+        if (action==='browse') return;
+      }
+    }
     const reading = action === 'load';
-    if (page.busy || (!reading && (!active || revision === null))) return;
     if (reading) active = true;
     const seq = reading ? null : revision + 1;
     const offset = -new Date(now).getTimezoneOffset();
@@ -29,10 +43,20 @@ export function product(file, later, clear) {
       function display() {
         home(db,now,offset,function (summary) {
           summary.limit = profile.dayGoal ? profile.dayGoal.value : null;
+          catalog.refresh(db.root);
           done(summary);
         });
       }
       if (reading) { display(); return; }
+      if (action==='star') {
+        favorite(db.root,choice.id,choice.enabled);
+        display();
+        return;
+      }
+      if (action==='drink') {
+        add(db,choice.fields,now,offset,now,display);
+        return;
+      }
       if (action === 'undo') { undo(db,display); return; }
       if (action === 'limit') {
         const previous = profile.dayGoal ? profile.dayGoal.value : 0;
@@ -49,6 +73,7 @@ export function product(file, later, clear) {
       add(db,fields,now,offset,now,display);
     },function (error,result) {
       page.busy = false;
+      catalog.reset(page);
       if (error) {
         if (error.message === 'Empty history') { page.status = 'Nothing to undo'; return; }
         revision = null;
@@ -67,7 +92,7 @@ export function product(file, later, clear) {
         s.minutes === 0 ? 'At or below 25 mg' :
         '25 mg in ' + Math.floor(s.minutes/60) + 'h ' + (s.minutes%60) + 'm';
       page.limitText = s.limit === null ? 'Limit off' : 'Limit ' + s.limit;
-      page.status = reading ? (result.recovered ? 'P2 / Recovered' : 'P2 / Ready') : 'P2 / Saved';
+      page.status = reading ? (result.recovered ? 'P3 / Recovered' : 'P3 / Ready') : 'P3 / Saved';
       if (s.limit !== null && s.today > s.limit) page.status += ' / Over';
     });
   }

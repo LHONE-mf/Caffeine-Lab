@@ -139,6 +139,7 @@ export function clearData(db, mode, confirmed, at, offset, done) {
     root.archived = [];
     root.profiles = [];
     root.recipes = [];
+    delete root.favorites;
     root.awards = [];
   }
   done();

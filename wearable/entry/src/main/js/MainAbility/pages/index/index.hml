@@ -2,16 +2,17 @@
   <text class="title">{{ title }}</text>
   <text class="today">{{ todayText }}</text>
   <text class="remaining">{{ remainingText }}</text>
-  <text class="caption">Remaining (estimate)</text>
+  <text class="caption">{{ caption }}</text>
   <text class="threshold">{{ thresholdText }}</text>
   <div class="buttons">
-    <text class="dose" onclick="add60">+60</text>
-    <text class="dose" onclick="add100">+100</text>
-    <text class="dose" onclick="add150">+150</text>
+    <text class="dose" onclick="add60">{{ leftText }}</text>
+    <text class="dose" onclick="add100">{{ middleText }}</text>
+    <text class="dose" onclick="add150">{{ rightText }}</text>
   </div>
   <div class="options">
-    <text class="undo" onclick="undo">Undo last</text>
+    <text class="undo" onclick="undo">{{ undoText }}</text>
     <text class="undo" onclick="limit">{{ limitText }}</text>
   </div>
   <text class="session" onclick="reload">{{ status }}</text>
+  <text class="menu" onclick="menu">{{ menuText }}</text>
 </div>
