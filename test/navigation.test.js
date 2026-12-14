@@ -22,3 +22,13 @@ test('E02 horizontal loop, detail back, focus lifetime',()=>{
   c.release();
   assert.deepEqual(events,[true,false,true,false]);
 });
+
+import {language,themes,words,label} from '../src/watch/labels.js';
+test('E03 all keys in each locale, system and overrides',()=>{
+  assert.equal(language('auto','zh-CN'),'zh');
+  assert.equal(language('ru','en'),'ru');
+  assert.equal(language(null,'de'),'en');
+  assert.equal(new Set(themes).size,5);
+  for(const key of Object.keys(words)) for(const lang of ['ru','en','zh'])
+    assert.ok(label(lang,key).trim());
+});
