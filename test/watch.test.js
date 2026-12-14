@@ -45,3 +45,26 @@ test('E05 empty, quick, repeat, undo and fresh launch',()=>{
   u.press(7);f.drain();
   assert.equal(setup(f).summary.today,100);
 });
+
+import {drinks} from '../src/watch/drinks.js';
+test('E06 choose favorite, one-tap serving, raw recipe absent until coefficient entered',()=>{
+  const f=fakeFile(),u=setup(f);
+  homeScreen(u);drinks(u);
+  u.press(6);f.drain();
+  u.press(0);u.press(4);u.press(4);f.drain();
+  u.press(0);
+  assert.equal(u.page.b0,'Espresso');
+  u.press(0);f.drain();
+  assert.equal(u.summary.today,80);
+  u.press(0);f.drain();
+  assert.equal(u.page.b2,'Espresso');
+  u.press(6);
+  assert.equal(u.page.value,'—');
+  const enter=(key,digits)=>{u.press(key);for(const n of digits)u.press(n);u.press(11);};
+  enter(2,[1,0]);enter(5,[1]);
+  assert.equal(u.page.value,'—');
+  enter(4,[8,0]);
+  assert.equal(u.page.value,'80 mg');
+  u.press(6);f.drain();
+  assert.equal(setup(f).root.recipes[0].mg,80);
+});

@@ -58,3 +58,4 @@ Queue: [DELIVERY_PLAN.md @ f81ea55](https://github.com/LHONE-mf/Caffeine-Lab/blo
 - E03 · Словари и палитры, язык системы и ручная замена. node --test test/navigation.test.js PASS. Далее E04.
 - E04 · Пропуск, масса, цели, сон и язык, повторное открытие. node --test test/watch.test.js PASS. Далее E05.
 - E05 · Главная с быстрым вводом, повтором, отменой, пустым состоянием и местом P5. node --test test/watch.test.js test/storage/summary.test.js PASS. Далее E06.
+- E06 · Избранное, частые, каталог, порции, копии, расчёт без автоматических коэффициентов. node --test test/watch.test.js PASS. Далее E07.
