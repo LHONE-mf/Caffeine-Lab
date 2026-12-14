@@ -31,10 +31,11 @@ export function session(file,later,clear) {
     u.read=(action,next)=>run(u,action,next,false);
     u.reload=()=>{
       u.seq=undefined;
-      u.read((db,done,now,offset)=>home(db,now,offset,summary=>done({summary,root:db.root,now})),show);
+      u.read((db,done,now,offset)=>home(db,now,offset,(summary,hasRecords)=>done({summary,hasRecords,root:db.root,now})),show);
     };
     function show(data,recovered,message) {
       u.summary=data.summary;
+      u.hasRecords=data.hasRecords;
       u.root=data.root;
       u.profile=profileAt(data.root,data.now);
       u.prefs=data.root.ui || {};
@@ -44,7 +45,7 @@ export function session(file,later,clear) {
       else u.home(recovered?'Recovered':message);
     }
     u.write=(action,after)=>run(u,(db,done,now,offset)=>{
-      action(db,()=>home(db,now,offset,summary=>done({summary,root:db.root,now})),now,offset);
+      action(db,()=>home(db,now,offset,(summary,hasRecords)=>done({summary,hasRecords,root:db.root,now})),now,offset);
     },data=>{
       show(data,false,u.t('saved'));
       if (after) after();

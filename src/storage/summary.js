@@ -109,7 +109,7 @@ export function home(db, now, offset, done) {
   const day = localDay(now,offset);
   function show(state) {
     if (state.groups.length <= 8 && db.root.count) db.root.roll = state;
-    function finish(mg) { done(summaryAt(state,now,mg)); }
+    function finish(mg) { done(summaryAt(state,now,mg),state.at!==null); }
     if (state.day === day) finish(state.today);
     else if (state.day === null || day > state.day) finish(0);
     else daily(db,day,function (result) { finish(result.mg); });

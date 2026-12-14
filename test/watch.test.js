@@ -31,3 +31,17 @@ test('E04 skippable setup persists, optional mass and locale',()=>{
     assert.equal(reopened.lang,skip?'en':'ru');
   }
 });
+
+import {homeScreen} from '../src/watch/home.js';
+test('E05 empty, quick, repeat, undo and fresh launch',()=>{
+  const f=fakeFile(),u=setup(f);
+  homeScreen(u);
+  u.press(6);f.drain();
+  assert.equal(u.page.b1,'No records');
+  u.press(5);u.press(5);f.drain();
+  assert.equal(u.page.value,'100 mg');
+  u.press(1);f.drain();
+  assert.equal(u.page.value,'200 mg');
+  u.press(7);f.drain();
+  assert.equal(setup(f).summary.today,100);
+});
