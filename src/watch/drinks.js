@@ -64,8 +64,17 @@ export function drinks(u) {
   }
   u.add=()=>{
     const favs=list(u.root).filter(x=>(u.root.favorites || []).indexOf(x.id)>=0);
+    const hits=u.root.roll && u.root.roll.hits;
+    if (hits) {
+      const match=item=>hits.find(pair=>pair[0]===item.id);
+      const ranked=list(u.root).filter(match).sort((a,b)=>match(b)[1]-match(a)[1]);
+      shortcuts(favs,ranked,0);
+      return;
+    }
     if (!u.hasRecords || u.hotSeq===u.seq) { shortcuts(favs,u.hasRecords?u.hot:[],0);return; }
-    u.read(frequent,rows=>{
+    shortcuts(favs,[],0);
+    u.page.b2=u.t('wait');
+    u.background(frequent,rows=>{
       u.hotSeq=u.seq;
       u.hot=rows.map(row=>list(u.root).find(item=>item.id===row.id)).filter(Boolean);
       shortcuts(favs,u.hot,0);

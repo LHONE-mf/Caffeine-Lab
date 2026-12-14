@@ -11,7 +11,7 @@ function advance(group, elapsed) {
     group.eliminationHalfLifeHours) + old * unit.M;
 }
 
-function fresh() { return {at:null, day:null, today:0, count:0, groups:[]}; }
+function fresh() { return {at:null, day:null, today:0, count:0, groups:[], hits:[]}; }
 
 export function include(state, d) {
   if (state.at === null || state.at < d.at) {
@@ -24,6 +24,18 @@ export function include(state, d) {
     state.count = 0;
   }
   if (d.day === state.day) { state.today += d.mg; state.count++; }
+  // Optional derived counts. Older roots have no hits, never count a suffix
+  // as the entire history. Keep metadata bounded even for deleted recipes.
+  if (state.hits) {
+    let found=false;
+    for (const pair of state.hits) {
+      if (pair[0]===d.drinkId) { pair[1]++;found=true;break; }
+    }
+    if (!found) {
+      if (state.hits.length>=32 || d.drinkId.length>32) delete state.hits;
+      else state.hits.push([d.drinkId,1]);
+    }
+  }
   const a = d.absorptionHalfLifeMinutes, e = d.eliminationHalfLifeHours;
   let group;
   for (let i=0;i<state.groups.length;i++) {

@@ -86,6 +86,7 @@ import {all} from '../../tools/journal-host.js';
 test('E08 manual zero, explicit uncertainty, future rejection, one command and failed write',()=>{
   const files=new Map(),f=fakeFile(files),u=setup(f);
   homeScreen(u);drinks(u);editor(u);
+  u.now=()=>new Date(2026,1,1,12).getTime();
   u.press(6);f.drain();
   u.press(0);u.press(5);u.press(0);u.press(11);
   u.press(6);u.press(1);
@@ -148,4 +149,23 @@ test('E10 profile, themes and manual language persist independently of journal',
   assert.equal(again.lang,'ru');
   tap(3,4,2,1);
   assert.equal(u.screen,'setup');
+});
+
+test('E11 favorites stay actionable during a legacy scan and cached counts cost zero reads',()=>{
+  const files=new Map(),f=fakeFile(files),u=setup(f);
+  homeScreen(u);drinks(u);
+  u.press(6);f.drain();
+  u.press(0);u.press(4);u.press(4);f.drain();
+  u.press(0);u.press(0);f.drain();
+  const before=f.calls.length;
+  u.press(0);f.drain();
+  assert.equal(f.calls.length,before);
+  assert.equal(u.page.b2,'Espresso');
+  delete u.root.roll.hits;
+  u.add();f.dispatch();
+  assert.equal(u.page.b0,'Espresso');
+  u.press(0);
+  f.reply();f.drain();
+  assert.equal(u.summary.today,160);
+  assert.equal(all(files).value.length,2);
 });

@@ -4,10 +4,10 @@ import {language,themes,label} from './labels.js';
 export function surface(page,system) {
   const knob=crown();
   let actions=[], back, rotate, focused=false;
-  const u={page,prefs:{},lang:'en',live:true};
+  const u={page,system,prefs:{},lang:'en',live:true};
   function t(key) { return label(u.lang,key); }
   function apply() {
-    u.lang=language(u.prefs.lang,system);
+    u.lang=language(u.prefs.lang,u.system);
     page.bg=themes[u.prefs.theme || 0];
   }
   function release() {
@@ -30,16 +30,19 @@ export function surface(page,system) {
       const pair=i<10?buttons[i]:(footer || [])[i-10];
       page['b'+i]=pair?pair[0]:'';
       actions[i]=pair && pair[1];
+      if (i<10) page['tone'+i]=actions[i]?'#18171b':page.bg;
     }
     if (exit && !page.b10) { page.b10=t('back');actions[10]=exit; }
   }
   function press(id) {
     if (!u.live || page.busy || !actions[id]) return;
+    if (u.stopScan) u.stopScan();
     try { actions[id](); } catch(e) { page.note=t('invalid'); }
   }
   function swipe(direction) {
     if (!u.live || page.busy) return;
     const target=swipeTarget(u.screen,direction);
+    if (target && u.stopScan) u.stopScan();
     if (target==='back' && back) back();
     else if (target && target!=='back') u.main(target);
   }
@@ -50,12 +53,13 @@ export function surface(page,system) {
   function number(name,initial,step,accept,exit) {
     let raw=initial===null?'':String(initial);
     let replace=true;
-    function show() { page.value=raw || '—';page.note=t('focus')+' / .'; }
+    function show() { page.value=raw || '—';page.note=(focused?t('out'):t('focus'))+' ↑    [ . ]'; }
     function append(d) {
       if (replace) raw='';
       replace=false;
       if (d==='.' && raw.indexOf('.')>=0) return;
-      if (raw.length<12) raw+=(d==='.' && !raw?'0.':d);
+      if (raw.length>=12) throw Error('Input length');
+      raw+=(d==='.' && !raw?'0.':d);
       show();
     }
     const keys=[];
@@ -64,7 +68,7 @@ export function surface(page,system) {
       if (!raw || raw.charAt(raw.length-1)==='.' || !isFinite(Number(raw))) throw Error('Value');
       accept(Number(raw));
     }
-    draw('number',name,'','',keys,exit,[null,['OK',ok],['⌫',()=>{
+    draw('number',name,'','',keys,exit,[null,['OK',ok],['Del',()=>{
       replace=false;raw=raw.slice(0,-1);show();
     }]]);
     page.minus='−';page.plus='+';page.track='24px';
@@ -77,7 +81,7 @@ export function surface(page,system) {
     actions[15]=()=>append('.');
     actions[16]=()=>{
       if (knob.focus(page)) focused=!focused;
-      page.note=(focused?t('out'):t('focus'))+' / .';
+      show();
     };
     show();
   }

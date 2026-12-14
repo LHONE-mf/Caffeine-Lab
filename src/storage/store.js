@@ -284,7 +284,10 @@ export function transaction(queue, number, change, callback) {
       function begin() {
         change(tree(io,root,seq),function (result) {
           function publish() {
-            if (root.roll && bytes(pack('root',seq,root)) > 3072) delete root.roll;
+            if (root.roll && bytes(pack('root',seq,root)) > 3072) {
+              delete root.roll.hits;
+              if (bytes(pack('root',seq,root)) > 3072) delete root.roll;
+            }
             const text = pack('root',seq,root);
             rootCopy(text);
             io.write('a',text,function () {

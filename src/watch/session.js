@@ -28,6 +28,17 @@ export function session(file,later,clear) {
     });
   }
   function attach(u) {
+    // An older P3 journal has no frequency cache. Never make a favorite
+    // wait for the full scan. Any navigation or write cancels this read.
+    u.background=(action,next)=>{
+      u.stopScan=()=>{queue.cancel();u.stopScan=null;};
+      transaction(queue,null,action,(err,result)=>{
+        u.stopScan=null;
+        if (!u.live || u.screen!=='add') return;
+        if (err || result.seq!==u.seq) {u.page.b2=u.t('error');return;}
+        next(result.value);
+      });
+    };
     u.read=(action,next)=>run(u,action,next,false);
     u.reload=()=>{
       u.seq=undefined;
