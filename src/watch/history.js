@@ -18,7 +18,8 @@ export function windowOf(db,day,cursor,direction,done) {
     db.info(page,meta=>{
       if (meta[0]!==Math.floor(day/100)) { scan();return; }
       db.read(page,part=>{
-        for (const d of part) {
+        for (let k=0;k<part.length;k++) {
+          const d=part[k];
           if (d.day!==day || (cursor && direction*compare(d,cursor)<=0)) continue;
           rows.push(Object.assign({page},d));
           rows.sort((a,b)=>direction*compare(a,b));
@@ -57,7 +58,8 @@ export function historyScreen(u) {
         ],()=>show(result));
       }
       const buttons=[[t('prev')+' −1',()=>change(-1)],[t('more')+' +1',()=>change(1)]];
-      for (const row of rows) {
+      for (let k=0;k<rows.length;k++) {
+        const row=rows[k];
         buttons.push([stamp(clock(row.at,row.offset)).slice(-5)+' · '+row.mg,()=>detail(row)],
           [row.name,()=>detail(row)]);
       }

@@ -16,7 +16,9 @@ export function settingsScreen(u,form) {
     }
     function parameter(key,title,step) {
       return [title+' '+p[key],()=>number(title,p[key],step,n=>{
-        validateProfile(Object.assign({},p,{[key]:n}));
+        const candidate=Object.assign({},p);
+        candidate[key]=n;
+        validateProfile(candidate);
         p[key]=n;
         profile();
       },profile)];

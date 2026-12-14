@@ -1,3 +1,4 @@
+import { runtime } from '../../src/watch/runtime.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sessionSummary, quickDose } from '../../src/caffeine.js';
@@ -27,7 +28,7 @@ function screen(f, clock) {
   const imports = "import file from '@system.file';\nimport device from '@system.device';\nimport { product } from '../../common/product';";
   assert.ok(source.startsWith(imports));
   const page = runInNewContext(source.replace(imports,'').replace('export default','var page =')+'\npage',
-    {product,device:{getInfo:o=>o.success({language:clock.language || "en"})},file:f.file,Date:{now:()=>clock.now},setTimeout:f.later,clearTimeout:f.clear});
+    {product,$app:{journal:runtime},device:{getInfo:o=>o.success({language:clock.language || "en"})},file:f.file,Date:{now:()=>clock.now},setTimeout:f.later,clearTimeout:f.clear});
   Object.assign(page,page.data);
   page.onInit();
   page.onShow();

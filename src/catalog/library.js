@@ -38,14 +38,17 @@ export function favorite(root,id,enabled) {
 export function frequent(db,done) {
   const counts=Object.create(null);
   const current=list(db.root);
-  for (const x of current) counts[x.id]=0;
+  for (let i=0;i<current.length;i++) counts[current[i].id]=0;
   function scan(i) {
     if (i===db.root.count) {
       done(current.filter(x=>counts[x.id]>0).sort((a,b)=>counts[b.id]-counts[a.id]));
       return;
     }
     db.read(i,rows=>{
-      for (const row of rows) if (counts[row.drinkId]!==undefined) counts[row.drinkId]++;
+      for (let k=0;k<rows.length;k++) {
+        const id=rows[k].drinkId;
+        if (counts[id]!==undefined) counts[id]++;
+      }
       scan(i+1);
     });
   }

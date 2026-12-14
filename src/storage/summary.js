@@ -28,7 +28,8 @@ export function include(state, d) {
   // as the entire history. Keep metadata bounded even for deleted recipes.
   if (state.hits) {
     let found=false;
-    for (const pair of state.hits) {
+    for (let k=0;k<state.hits.length;k++) {
+      const pair=state.hits[k];
       if (pair[0]===d.drinkId) { pair[1]++;found=true;break; }
     }
     if (!found) {
@@ -124,7 +125,8 @@ export function home(db, now, offset, done) {
     function finish(mg) {
       const result=summaryAt(state,now,mg);
       let systemic=0;
-      for (const group of state.groups) {
+      for (let k=0;k<state.groups.length;k++) {
+        const group=state.groups[k];
         const elapsed=now-state.at;
         systemic+=group.A*unitState(group,elapsed).M+
           group.M*Math.exp(-Math.LN2*(elapsed/HOUR)/group.eliminationHalfLifeHours);

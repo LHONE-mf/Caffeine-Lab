@@ -1,14 +1,9 @@
-import {session} from './watch/session.js';
 import {surface} from './watch/surface.js';
 import {profileControls} from './watch/profile.js';
-import {homeScreen} from './watch/home.js';
 import {drinks} from './watch/drinks.js';
-import {editor} from './watch/entry.js';
-import {historyScreen} from './watch/history.js';
 import {settingsScreen} from './watch/settings.js';
 
-export function product(file,later,clear,device,now) {
-  const io=session(file,later,clear);
+export function product(io,device,now) {
   let current=null;
   function hide(page) {
     if (!current || current.page!==page) return;
@@ -24,10 +19,7 @@ export function product(file,later,clear,device,now) {
     current=u;
     u.now=now;
     io.attach(u);
-    homeScreen(u);
     drinks(u);
-    editor(u);
-    historyScreen(u);
     settingsScreen(u,profileControls(u));
     u.draw('loading','Caffeine Lab','P4',u.t('wait'),[]);
     u.reload();

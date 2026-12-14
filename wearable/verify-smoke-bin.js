@@ -134,6 +134,8 @@ function evaluate(path) {
 }
 vm.runInContext('Date.now = function () { return 1765368000000; };', context);
 const app = evaluate(root + 'app.js');
+context.$app=app;
+assert.equal(typeof app.journal,'function');
 assert.equal(typeof app.onCreate, 'function');
 assert.equal(typeof app.onDestroy, 'function');
 let page;
@@ -245,15 +247,20 @@ tap(5,1);
 check(0,0,limit);
 console.log('PASS: packed setup, duplicate guard, P1 vectors, reload, servings, favorite, repeat, history, edit, undo and delete.');
 if (process.argv[3]) {
+  const {compact,targets}=require('./compact-lite.cjs');
   const baseline = readBin(process.argv[3]);
+  for(const key of targets) assert(files.has(key));
   assert.equal(bundle, baseline.bundle);
   assert.deepEqual([...files.keys()].sort(), [...baseline.files.keys()].sort());
   for (const [path, content] of files) {
-    if (path !== 'config.json') assert(content.equals(baseline.files.get(path)), 'Unexpected payload change: ' + path);
+    if (path === 'config.json') continue;
+    const original=baseline.files.get(path);
+    const wanted=targets.includes(path)?compact(original):original;
+    assert(content.equals(wanted), 'Unexpected payload change: ' + path);
   }
   const expected = normalizedConfig(JSON.parse(baseline.files.get('config.json').toString('utf8')));
   assert.deepEqual(config, expected);
-  console.log('PASS: only expected config fields changed; all JS and resource bytes identical.');
+  console.log('PASS: normalized config, both scripts match compacted SDK output, every other byte unchanged.');
 }
 
 

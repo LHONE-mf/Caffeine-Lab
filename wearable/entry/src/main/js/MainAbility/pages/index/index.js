@@ -2,9 +2,9 @@ import file from '@system.file';
 import device from '@system.device';
 import { product } from '../../common/product';
 
-var watch = product(file, function (fn, delay) {
+var watch = product($app.journal(file, function (fn, delay) {
   return setTimeout(fn, delay);
-}, function (id) { clearTimeout(id); }, device, function () { return Date.now(); });
+}, function (id) { clearTimeout(id); }), device, function () { return Date.now(); });
 
 export default {
   data: {
