@@ -1,11 +1,12 @@
 .container { display: flex; flex-direction: column; justify-content: center; align-items: center; left: 0px; top: 0px; width: 466px; height: 466px; background-color: #14532d; }
 .title { width: 260px; height: 36px; font-size: 24px; text-align: center; color: #ffffff; }
 .today { width: 300px; height: 35px; font-size: 23px; text-align: center; color: #d7eddd; }
-.remaining { width: 300px; height: 67px; font-size: 54px; text-align: center; color: #ffffff; }
+.remaining { width: 300px; height: 56px; font-size: 46px; text-align: center; color: #ffffff; }
 .caption { width: 300px; height: 28px; font-size: 18px; text-align: center; color: #d7eddd; }
 .threshold { width: 300px; height: 40px; font-size: 22px; text-align: center; color: #ffffff; }
-.buttons { display: flex; flex-direction: row; justify-content: space-between; align-items: center; width: 310px; height: 65px; }
+.buttons { display: flex; flex-direction: row; justify-content: space-between; align-items: center; width: 310px; height: 60px; }
 .dose { width: 96px; height: 56px; font-size: 24px; text-align: center; color: #ffffff; background-color: #0c3621; border-radius: 22px; }
 .options { display: flex; flex-direction: row; justify-content: space-between; align-items: center; width: 270px; height: 44px; }
 .undo { width: 132px; height: 40px; font-size: 20px; text-align: center; color: #ffffff; }
 .session { width: 235px; height: 27px; font-size: 18px; text-align: center; color: #d7eddd; }
+.menu { width: 160px; height: 40px; font-size: 23px; text-align: center; color: #ffffff; background-color: #0c3621; border-radius: 18px; }

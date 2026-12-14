@@ -51,7 +51,8 @@ const { bundle, files } = readBin(process.argv[2]);
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 7);
+assert.equal(config.app.version.code, 8);
+assert.equal(config.app.version.name, '0.1.7');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
@@ -135,8 +136,8 @@ const app = evaluate(root + 'app.js');
 assert.equal(typeof app.onCreate, 'function');
 assert.equal(typeof app.onDestroy, 'function');
 let page;
-function launch() {
-  page = evaluate(root + route.pages[0] + '.js');
+function launch(path=root + route.pages[0] + '.js') {
+  page = evaluate(path);
   assert.equal(typeof page.render, 'function');
   assert(page.styleSheet && page.data, 'Missing page styles or data');
   Object.assign(page, page.data);
@@ -166,11 +167,11 @@ function save(row,i) {
   tap(row,i);
   assert.equal(page.status,'Saving...');
   drain();
-  assert.ok(page.status.startsWith('P2 / Saved'),page.status);
+  assert.ok(page.status.startsWith('P3 / Saved'),page.status);
 }
 launch();
 assert.equal(writes,0);
-assert.equal(page.status,'P2 / Ready');
+assert.equal(page.status,'P3 / Ready');
 checkText('Today: 0 mg','0 mg');
 tap(5,1);
 tap(5,1);
@@ -224,7 +225,35 @@ page.onDestroy();
 launch();
 checkText('Today: 0 mg','0 mg');
 assert.equal(page.thresholdText,'At or below 25 mg');
-console.log('PASS: packed P2 persistence, restart, limit, duplicate tap, failed write, P1 M01, undo and bindings.');
+tap(8);
+function control(row,index) {
+  const part=page.render(page).children[row];
+  return (index===undefined?part:part.children[index]).props.attrs.value();
+}
+assert.equal(control(8),'Back');
+assert.equal(control(1),'Espresso');
+assert.equal(control(5,1),'Add');
+tap(5,2);
+assert.equal(control(1),'Filter coffee');
+tap(6,1);
+assert.equal(control(2),'135 mg');
+tap(5,1);
+tap(5,1);
+drain();
+checkText('Today: 135 mg','135 mg');
+tap(8);
+tap(5,2);
+save(6,0);
+page.onDestroy();
+launch();
+tap(8);
+assert.equal(control(1),'Filter coffee');
+assert.equal(control(6,0),'Unfavorite');
+tap(8);
+drain();
+save(6,0);
+checkText('Today: 0 mg','0 mg');
+console.log('PASS: packed P3 catalog, servings, favorite, persistence, restart, limit, duplicate tap, failed write, P1 M01, undo and bindings.');
 if (process.argv[3]) {
   const baseline = readBin(process.argv[3]);
   assert.equal(bundle, baseline.bundle);
@@ -235,4 +264,38 @@ if (process.argv[3]) {
   const expected = normalizedConfig(JSON.parse(baseline.files.get('config.json').toString('utf8')));
   assert.deepEqual(config, expected);
   console.log('PASS: only expected config fields changed; all JS and resource bytes identical.');
+}
+
+// Optional cross-version check against the actual accepted BIN, without
+// checking binary artifacts into the repository or requiring them in CI.
+if (process.env.P2_BIN) {
+  const prior=readBin(process.env.P2_BIN);
+  assert.equal(prior.bundle,bundle);
+  assert.equal(JSON.parse(prior.files.get('config.json')).app.version.code,7);
+  const oldPath=root+'pages/index/index.js';
+  files.set('prior.js',prior.files.get(oldPath));
+  page.onDestroy();
+  stored.clear();
+  launch('prior.js');
+  assert.equal(page.status,'P2 / Ready');
+  tap(6,1); drain();
+  tap(5,0); drain();
+  tap(5,1); drain();
+  checkText('Today: 160 mg','160 mg');
+  page.onDestroy();
+  const oldFiles=new Map(stored);
+  launch();
+  assert.deepEqual(stored,oldFiles);
+  checkText('Today: 160 mg','160 mg');
+  assert.equal(page.limitText,'Limit 100');
+  tap(8);
+  save(5,1);
+  checkText('Today: 240 mg','240 mg');
+  page.onDestroy();
+  launch();
+  save(6,0);
+  checkText('Today: 160 mg','160 mg');
+  save(6,0);
+  checkText('Today: 60 mg','60 mg');
+  console.log('PASS: packed P2 to P3 with shared simulated files, zero migration writes, mixed undo.');
 }
