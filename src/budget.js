@@ -3,7 +3,7 @@ import { finite } from './profile.js';
 import { unitState } from './kinetics.js';
 import { remainingRange } from './range.js';
 
-function limit(goal, massKg, evening) {
+export function goalLimit(goal, massKg, evening) {
   if (goal === null) return { reason: 'disabled' };
   let mg = directMg(goal.value);
   if (goal.unit === 'mg/kg') {
@@ -11,7 +11,7 @@ function limit(goal, massKg, evening) {
     if (finite(massKg, 'mass') <= 0) throw new RangeError('mass');
     mg = finite(mg * massKg, 'goal');
   } else if (goal.unit !== 'mg') throw new RangeError('goal unit');
-  if (evening && mg < 1) throw new RangeError('sleep goal');
+  if (evening && mg < 1) return { reason: 'minimum' };
   return { mg };
 }
 
@@ -24,8 +24,7 @@ function allowance(goal, central, upper, factor, conservative, limited) {
 }
 
 // The caller selects entries by stored local date. No residual cutoff here.
-function dailyBudget(day, goal, conservative) {
-  if (goal.reason) return goal;
+export function dayAssessment(day, goal, conservative) {
   let mg = 0;
   let upper = 0;
   for (let i = 0; i < day.length; i++) {
@@ -35,7 +34,8 @@ function dailyBudget(day, goal, conservative) {
     if (d.hi === null) upper = null;
     else if (upper !== null) upper = finite(upper + d.hi, 'day upper');
   }
-  return allowance(goal.mg, mg, upper, 1, conservative, false);
+  const budget = goal.reason ? goal : allowance(goal.mg, mg, upper, 1, conservative, false);
+  return { mg, upper, budget };
 }
 
 function eveningBudget(plan, goal, conservative) {
@@ -61,8 +61,11 @@ export function budgets(plan, conservative) {
   for (let i = 0; i < plan.history.length; i++) {
     if (finite(plan.history[i].at, 'dose.at') > plan.at) throw new RangeError('future history');
   }
-  const day = dailyBudget(plan.day, limit(plan.dayGoal, plan.massKg, false), conservative);
-  const evening = eveningBudget(plan, limit(plan.sleepGoal, plan.massKg, true), conservative);
+  const daily = goalLimit(plan.dayGoal, plan.massKg, false);
+  const day = daily.reason ? daily : dayAssessment(plan.day, daily, conservative).budget;
+  const target = goalLimit(plan.sleepGoal, plan.massKg, true);
+  if (target.reason === 'minimum') throw new RangeError('sleep goal');
+  const evening = eveningBudget(plan, target, conservative);
   return { day, evening, total: combined(day, evening) };
 }
 
