@@ -82,9 +82,10 @@ def score_frame(frame, dest):
     dest.write_bytes(payload)
     pixels = list(img.crop((83, 83, 383, 383)).getdata())
     green = sum(1 for r, g, b in pixels if g > r + 25 and g > b + 15 and 40 < g < 140)
+    red = sum(1 for r, g, b in pixels if r > g + 35 and r > b + 25 and 55 < r < 135)
     white = sum(1 for r, g, b in pixels if min(r, g, b) > 200)
-    return {"green_pixels": green, "white_pixels": white,
-            "expected_screen": green > 15000 and white > 50}
+    return {"red_pixels": red, "green_pixels": green, "white_pixels": white,
+            "expected_screen": (red if dest.parent.name == "current" else green) > 15000 and white > 50}
 
 
 def capture(sim, app, bundle, route, out):

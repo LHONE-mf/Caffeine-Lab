@@ -22,11 +22,12 @@ export function homeScreen(u) {
     const has=u.hasRecords;
     const quick=mg=>['+'+mg,()=>u.register(manual(mg))];
     const note=(message || (unit==='mg/L'?'M / V':t('left')))+(over?(u.prefs.silent?' !':' · '+t('above')):'');
+    const duration=s.minutes===null?'>48h':Math.floor(s.minutes/60)+':'+('0'+s.minutes%60).slice(-2);
     draw('home',today,amount+' '+unit,note,[
       [t('add'),u.add],has?[t('repeat'),()=>u.write((db,done,now,offset)=>repeat(db,now,offset,done))]:[t('empty')],
       [t('history'),u.history],[t('settings'),u.settings],
       quick(60),quick(100),quick(150),has?[t('undo'),u.undo]:null,
-      [t('reload'),u.reload],[t('later')]
+      ['25 mg · '+duration,u.reload],[t('later')]
     ]);
   };
   u.main=key=>key==='home'?u.reload():u[key]();

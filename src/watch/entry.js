@@ -10,6 +10,10 @@ export function editor(u) {
     let base=original,fields=original;
     function setDose(mg,limits) {
       fields=Object.assign({},fields,storedDose(mg,limits),{source:'manual'});
+      if (fields.drinkId==='manual' || fields.drinkId.indexOf('quick')===0) {
+        fields.name=fields.mg+' mg';
+        fields.drinkId='manual';
+      }
       base=fields;
       view();
     }
