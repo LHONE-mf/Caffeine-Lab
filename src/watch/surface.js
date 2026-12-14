@@ -1,0 +1,89 @@
+import {crown,swipeTarget} from './navigation.js';
+import {language,themes,label} from './labels.js';
+
+export function surface(page,system) {
+  const knob=crown();
+  let actions=[], back, rotate, focused=false;
+  const u={page,prefs:{},lang:'en',live:true};
+  function t(key) { return label(u.lang,key); }
+  function apply() {
+    u.lang=language(u.prefs.lang,system);
+    page.bg=themes[u.prefs.theme || 0];
+  }
+  function release() {
+    knob.release();
+    rotate=null;
+    focused=false;
+  }
+  function draw(screen,title,value,note,buttons,exit,footer) {
+    release();
+    u.screen=screen;
+    page.title=title;
+    page.value=String(value);
+    page.note=note;
+    page.minus='';
+    page.plus='';
+    page.track='0px';
+    back=exit;
+    actions=[];
+    for (let i=0;i<13;i++) {
+      const pair=i<10?buttons[i]:(footer || [])[i-10];
+      page['b'+i]=pair?pair[0]:'';
+      actions[i]=pair && pair[1];
+    }
+    if (exit && !page.b10) { page.b10=t('back');actions[10]=exit; }
+  }
+  function press(id) {
+    if (!u.live || page.busy || !actions[id]) return;
+    try { actions[id](); } catch(e) { page.note=t('invalid'); }
+  }
+  function swipe(direction) {
+    if (!u.live || page.busy) return;
+    const target=swipeTarget(u.screen,direction);
+    if (target==='back' && back) back();
+    else if (target && target!=='back') u.main(target);
+  }
+  function turn(event) {
+    const delta=knob.turn(event);
+    if (u.live && !page.busy && rotate && delta) rotate(delta);
+  }
+  function number(name,initial,step,accept,exit) {
+    let raw=initial===null?'':String(initial);
+    let replace=true;
+    function show() { page.value=raw || '—';page.note=t('focus')+' / .'; }
+    function append(d) {
+      if (replace) raw='';
+      replace=false;
+      if (d==='.' && raw.indexOf('.')>=0) return;
+      if (raw.length<12) raw+=(d==='.' && !raw?'0.':d);
+      show();
+    }
+    const keys=[];
+    for (let i=0;i<10;i++) keys.push([String(i),()=>append(String(i))]);
+    function ok() {
+      if (!raw || raw.charAt(raw.length-1)==='.' || !isFinite(Number(raw))) throw Error('Value');
+      accept(Number(raw));
+    }
+    draw('number',name,'','',keys,exit,[null,['OK',ok],['⌫',()=>{
+      replace=false;raw=raw.slice(0,-1);show();
+    }]]);
+    page.minus='−';page.plus='+';page.track='24px';
+    rotate=delta=>{
+      raw=String(Math.round((Number(raw || 0)+delta*step)*1000000)/1000000);
+      replace=true;show();
+    };
+    actions[13]=()=>rotate(-1);
+    actions[14]=()=>rotate(1);
+    actions[15]=()=>append('.');
+    actions[16]=()=>{
+      if (knob.focus(page)) focused=!focused;
+      page.note=(focused?t('out'):t('focus'))+' / .';
+    };
+    show();
+  }
+  function confirm(name,yes,no) {
+    draw('confirm',name,t('confirm'),'',[[t('no'),no],[t('yes'),yes]],no);
+  }
+  apply();
+  return Object.assign(u,{draw,t,press,swipe,turn,number,confirm,apply,release});
+}

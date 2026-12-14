@@ -56,3 +56,4 @@ Queue: [DELIVERY_PLAN.md @ f81ea55](https://github.com/LHONE-mf/Caffeine-Lab/blo
 - E01 · [Карта P4](P4_WATCH.md), жесты и состояния. Далее E02.
 - E02 · Навигация и жизненный цикл фокуса. node --test test/navigation.test.js PASS. Далее E03.
 - E03 · Словари и палитры, язык системы и ручная замена. node --test test/navigation.test.js PASS. Далее E04.
+- E04 · Пропуск, масса, цели, сон и язык, повторное открытие. node --test test/watch.test.js PASS. Далее E05.
