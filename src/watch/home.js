@@ -27,7 +27,7 @@ export function homeScreen(u) {
       [t('add'),u.add],has?[t('repeat'),()=>u.write((db,done,now,offset)=>repeat(db,now,offset,done))]:[t('empty')],
       [t('history'),u.history],[t('settings'),u.settings],
       quick(60),quick(100),quick(150),has?[t('undo'),u.undo]:null,
-      ['25 mg · '+duration,u.reload],[t('later')]
+      ['25 mg · '+duration,u.reload],[t('graph'),u.forecast]
     ]);
   };
   u.main=key=>key==='home'?u.reload():u[key]();

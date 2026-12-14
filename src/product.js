@@ -35,7 +35,7 @@ export function product(io,device,now) {
     } catch (e) { /* Default English remains available. */ }
   }
   function event(page,key,value) {
-    if (current && current.page===page) current[key](value);
+    if (current && current.page===page && current[key]) current[key](value);
   }
   return {show,hide,event};
 }

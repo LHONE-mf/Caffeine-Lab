@@ -35,3 +35,33 @@ test('F01 local day is half-open and follows timezone transitions',()=>{
     }
   } finally {if(prev) process.env.TZ=prev;else delete process.env.TZ;}
 });
+
+import {paint,frames} from '../src/forecast/plot.js';
+test('F02 bounded R/M paths, dashed future and optional R bounds',()=>{
+  const paths=[];
+  const ctx={fillRect(){},beginPath(){paths.push([]);},stroke(){},
+    moveTo(x,y){paths.at(-1).push(['move',x,y]);},lineTo(x,y){paths.at(-1).push(['line',x,y]);}};
+  paint(ctx,series([cup],0,12,null,240),0,true);
+  assert.equal(paths.length,4);
+  for (const path of paths) {
+    assert.ok(path.length<=128);
+    assert.ok(path.slice(1).filter(p=>p[1]<=128).every(p=>p[0]==='line'));
+    assert.ok(path.some(p=>p[1]>128 && p[0]==='move'));
+  }
+  const jump=paths[2].filter(p=>p[1]===128);
+  assert.equal(jump.length,2);
+  assert.notEqual(jump[0][2],jump[1][2]);
+  assert.deepEqual(paths[3].filter(p=>p[1]===128).map(p=>p[2]),[121,121]);
+});
+test('F02 no periodic timer, coalesce input and cancel on exit',()=>{
+  let t=10,pending,delay,drawn=0;
+  const f=frames((fn,ms)=>{assert.ok(!pending);pending=fn;delay=ms;return 1;},()=>{pending=null;},()=>t);
+  const draw=()=>drawn++;
+  f.request(draw);f.request(draw);
+  assert.equal(delay,250);
+  t+=250;pending();pending=null;
+  t+=10;f.request(draw);
+  assert.equal(delay,240);
+  f.cancel();assert.equal(pending,null);
+  assert.equal(drawn,1);
+});
