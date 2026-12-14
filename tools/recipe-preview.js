@@ -1,6 +1,6 @@
 // Run only in a disposable second preview. Exercise the compiled handlers
 // with synthetic files and a deterministic timer queue in the simulator VM.
-function recipePreview(createPage,graph) {
+function recipePreview(createPage,screen) {
   var files, timer, page;
   function nativeModule(key) {
     if (key==='system.device') return {getInfo:function(o){o.success({language:'en'});}};
@@ -48,20 +48,24 @@ function recipePreview(createPage,graph) {
     tap(0);
     return page.title==='Today '+(initial+80)+' mg'?'PASS':'Dose failed';
   }
-  if (graph) {
+  if (screen && screen!=='recipe') {
     files={};
     var options=createPage(function(o){return o;},nativeModule,
       function(fn,ms){
         if (ms===100) {timer=fn;return 1;}
-        return setTimeout(fn,ms);
-      },function(id){if (id===1) timer=null;else clearTimeout(id);});
+        return {handle:setTimeout(fn,ms)};
+      },function(id){if (id===1) timer=null;else clearTimeout(id.handle);});
     var show=options.onShow;
     options.onShow=function(){
       if (page) return;
       page=this;
       show.call(page);
       drain();
-      tap(6,5,9);
+      if (screen==='graph') tap(6,5,9);
+      else {
+        tap(2,2,0,0,11,3,2,5,11,4,2,3,0,0,11,7,5,9,12,12,0,8,0,11);
+        if (screen==='compare') tap(11);
+      }
     };
     return new ViewModel(options);
   }
