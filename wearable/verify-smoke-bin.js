@@ -51,8 +51,8 @@ const { bundle, files } = readBin(process.argv[2]);
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 10);
-assert.equal(config.app.version.name, '0.1.9');
+assert.equal(config.app.version.code, 11);
+assert.equal(config.app.version.name, '0.1.10');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
@@ -71,7 +71,7 @@ function ViewModel(options) {
   assert(options && typeof options === 'object', 'Missing ViewModel options');
   Object.assign(this, options);
 }
-let scope='cf10_';
+let scope='cf11_';
 const stored = new Map();
 let timer;
 let native;
@@ -133,7 +133,8 @@ function evaluate(path) {
   assert(model instanceof ViewModel, path + ' did not return a ViewModel');
   return model;
 }
-vm.runInContext('Date.now = function () { return 1765368000000; };', context);
+// OpenHarmony JerryScript has Array.indexOf but no Array.includes.
+vm.runInContext('delete Array.prototype.includes; Date.now = function () { return 1765368000000; };', context);
 const app = evaluate(root + 'app.js');
 context.$app=app;
 assert.equal(typeof app.journal,'function');
@@ -249,6 +250,43 @@ check(0,0,limit);
 console.log('PASS: packed setup, duplicate guard, P1 vectors, reload, servings, favorite, repeat, history, edit, undo and delete.');
 // Clean same-build sessions. Inputs use compiled taps, including the
 // distinction between starring a recipe and registering its serving.
+for (const initial of [0,60]) {
+  page.onDestroy();
+  stored.clear();
+  launch();
+  tap(6);
+  if (initial) tap(4);
+  const prior=new Map(stored);
+  tap(0,5,11);
+  assert.equal(page.note,'Check input');
+  assert.deepEqual(stored,prior);
+  tap(8,0,11);
+  assert.equal(page.b5,'Recipe');
+  press(5);press(5);drain();
+  check(initial,initial);
+  const slot='internal://app/'+scope;
+  const readRoot=()=>JSON.parse(stored.get(slot+'a.json'))[0][3];
+  const seq=initial?3:2;
+  const recipe={id:'user-'+seq,name:'80 mg #'+seq,size:1,unit:'portion',mg:80,lo:80,hi:80,origin:'manual'};
+  assert.deepEqual(readRoot().recipes,[recipe]);
+  assert.equal(readRoot().favorites,undefined);
+  tap(0,9);
+  assert.equal(page.title,recipe.name);
+  press(4);press(4);drain();
+  page.onDestroy();
+  context.$app=evaluate(root+'app.js');
+  launch();
+  check(initial,initial);
+  assert.deepEqual(readRoot().recipes,[recipe]);
+  assert.deepEqual(readRoot().favorites,[recipe.id]);
+  assert.equal(readRoot().count,initial?1:0);
+  assert.equal(stored.get(slot+'d0a.json'),prior.get(slot+'d0a.json'));
+  tap(0);
+  assert.equal(page.b0,recipe.name);
+  tap(0);
+  check(initial+80,initial+80);
+}
+console.log('PASS: manual Recipe with and without +60 on Lite array API, invalid input, Favorite and restart.');
 for (const kind of ['manual','copy','calculator']) {
   page.onDestroy();
   stored.clear();
@@ -262,7 +300,7 @@ for (const kind of ['manual','copy','calculator']) {
   tap(0,9);
   const name=page.title;
   assert.equal(page.b4,'Favorite +');
-  const slot='internal://app/cf10_';
+  const slot='internal://app/cf11_';
   const before=stored.get(slot+'d0a.json');
   assert.ok(before);
   if (kind==='manual') {
@@ -340,7 +378,7 @@ for (const version of [2,3]) {
   if(version===3) {old(8);old(5,2);old(6,0);}
   page.onDestroy();
   // Optional format fixtures only. The test HAP never imports older files.
-  scope='cf10_';
+  scope='cf11_';
   for (const [key,value] of [...stored]) stored.set(key.replace('cl2_',scope),value);
   const oldFiles=new Map(stored);
   launch();

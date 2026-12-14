@@ -169,3 +169,24 @@ test('E11 favorites stay actionable during a legacy scan and cached counts cost 
   assert.equal(u.summary.today,160);
   assert.equal(all(files).value.length,2);
 });
+
+test('E11 Recipe preserves fixed manual bounds and never logs a serving',()=>{
+  for (const initial of [0,60]) {
+    const files=new Map(),f=fakeFile(files),u=setup(f);
+    homeScreen(u);drinks(u);editor(u);
+    function tap(...keys) {
+      for (const key of keys) {u.press(key);f.drain();}
+    }
+    tap(6);
+    if (initial) tap(4);
+    tap(0,5,11);
+    assert.equal(u.page.note,'Check input');
+    tap(8,0,11,5,0,9,4);
+    const reopened=setup(f);
+    const [item]=reopened.root.recipes;
+    assert.equal(reopened.root.recipes.length,1);
+    assert.deepEqual([item.mg,item.lo,item.hi],[80,80,80]);
+    assert.deepEqual(reopened.root.favorites,[item.id]);
+    assert.deepEqual(all(files).value.map(d=>d.mg),initial?[60]:[]);
+  }
+});

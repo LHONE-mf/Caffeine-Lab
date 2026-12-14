@@ -7,6 +7,7 @@ import io
 import json
 import pathlib
 import socket
+import tempfile
 import struct
 import subprocess
 import sys
@@ -85,7 +86,7 @@ def score_frame(frame, dest):
     red = sum(1 for r, g, b in pixels if r > g + 35 and r > b + 25 and 55 < r < 135)
     white = sum(1 for r, g, b in pixels if min(r, g, b) > 200)
     return {"red_pixels": red, "green_pixels": green, "white_pixels": white,
-            "expected_screen": (red if dest.parent.name == "current" else green) > 15000 and white > 50}
+            "expected_screen": (red if dest.parent.name in ("current", "recipe") else green) > 15000 and white > 50}
 
 
 def capture(sim, app, bundle, route, out):
@@ -135,6 +136,18 @@ def capture(sim, app, bundle, route, out):
     return result
 
 
+def recipe_probe(sim, hap, out):
+    # Never edit the original preview, artifact or device storage.
+    out.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory() as temp:
+        app, bundle, route = unpack(hap, pathlib.Path(temp))
+        page = app / (route + ".js")
+        probe = pathlib.Path(__file__).with_name("recipe-preview.js").read_text()
+        page.write_text(probe + "\nrecipePreview(function(ViewModel,requireNative,setTimeout,clearTimeout){return " +
+                        page.read_text().strip() + "\n});")
+        return capture(sim, app, bundle, route, out)
+
+
 def main():
     sim = pathlib.Path(sys.argv[1]).resolve(strict=True)
     root = pathlib.Path(sys.argv[2]).resolve()
@@ -149,6 +162,8 @@ def main():
         except Exception as err:
             results[name] = {"expected_screen": False, "error": repr(err)}
         print(name, json.dumps(results[name]), flush=True)
+    if names == ("current",) and results["current"]["expected_screen"]:
+        results["recipe"] = recipe_probe(sim, sys.argv[3], root / "recipe")
     (root / "results.json").write_text(json.dumps(results, indent=2))
     if names == ("current",):
         if not results["current"]["expected_screen"]:
