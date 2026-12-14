@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {HOUR,totalState} from '../src/kinetics.js';
-import {remainingRange} from '../src/range.js';
-import {series,dayWindow} from '../src/forecast/series.js';
-import {defaults} from '../src/storage/settings.js';
+import {HOUR,totalState} from '../../src/kinetics.js';
+import {remainingRange} from '../../src/range.js';
+import {series,dayWindow} from '../../src/forecast/series.js';
+import {defaults} from '../../src/storage/settings.js';
 
 const cup={...defaults(),at:0,mg:100,lo:100,hi:100};
 test('F01 centered windows, simultaneous doses, bounds and M01 peak',()=>{
@@ -36,7 +36,7 @@ test('F01 local day is half-open and follows timezone transitions',()=>{
   } finally {if(prev) process.env.TZ=prev;else delete process.env.TZ;}
 });
 
-import {paint,frames} from '../src/forecast/plot.js';
+import {paint,frames} from '../../src/forecast/plot.js';
 test('F02 bounded R/M paths, dashed future and optional R bounds',()=>{
   const paths=[];
   const ctx={fillRect(){},beginPath(){paths.push([]);},stroke(){},
@@ -66,7 +66,7 @@ test('F02 no periodic timer, coalesce input and cancel on exit',()=>{
   assert.equal(drawn,1);
 });
 
-import {nextSleep,parseSleep} from '../src/forecast/sleep.js';
+import {nextSleep,parseSleep} from '../../src/forecast/sleep.js';
 test('F04 weekday of actual bedtime, one-off, post-bed intake and zone change',()=>{
   const prev=process.env.TZ;
   try {
@@ -85,4 +85,31 @@ test('F04 weekday of actual bedtime, one-off, post-bed intake and zone change',(
     process.env.TZ='America/New_York';
     assert.equal(nextSleep(Date.UTC(2026,2,8,5),week,150),null);
   } finally {if(prev) process.env.TZ=prev;else delete process.env.TZ;}
+});
+
+import {projection} from '../../src/forecast/plan.js';
+import {localDay} from '../../src/storage/records.js';
+test('F05 Q1 partial, Q2 exact, unknown upper, no sleep and M01 minute',()=>{
+  const now=new Date(2026,1,1,12).getTime();
+  const fixed={...cup,at:now,day:localDay(now,-new Date(now).getTimezoneOffset())};
+  const p={...defaults(),dayGoal:{value:200,unit:'mg'},sleepGoal:{value:25,unit:'mg'}};
+  const run=(d,once,upper)=>projection([d],now,p,once,upper);
+  const missing=run(fixed,null,false);
+  assert.equal(missing.result.day.mg,100);
+  assert.equal(missing.result.total.reason,'missing-sleep');
+  assert.equal(missing.time.minutes,615);
+  const plan=run(fixed,17*60,false);
+  assert.ok(Math.abs(plan.range.mg-51.724137928)<0.00001);
+  assert.equal(plan.result.total.mg,0);
+  assert.equal(plan.result.evening.warning,true);
+  const unknown=run({...fixed,hi:null},17*60,true);
+  assert.equal(unknown.result.total.reason,'unknown-upper');
+  assert.equal(unknown.time.reason,'unknown-upper');
+  assert.equal(unknown.range.mg,plan.range.mg);
+  p.sleepGoal=null;
+  assert.equal(run(fixed,null,true).result.total.mg,100);
+  p.sleepGoal={value:0.01,unit:'mg/kg'};
+  assert.equal(run(fixed,900,true).result.total.reason,'missing-mass');
+  p.massKg=50;
+  assert.equal(run(fixed,900,true).result.total.reason,'minimum');
 });

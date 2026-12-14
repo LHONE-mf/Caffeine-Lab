@@ -5,6 +5,8 @@ export function language(pref,system) {
   return name==='ru'||name==='zh'?name:'en';
 }
 export const words={
+  budget:['Бюджет','Budget','额度'], upper:['Верх','Upper','保守'], central:['Оценка','Base','估算'],
+  once:['Разово','Once','单次'], limited:['Ограничено','Limited','有限'],
   home:['Главная','Home','首页'], add:['Добавить','Add','添加'], history:['История','History','历史'],
   settings:['Настройки','Settings','设置'], back:['Назад','Back','返回'], more:['Далее','Next','下一项'],
   prev:['Ранее','Prev','上一项'], done:['Готово','Done','完成'], save:['Записать','Save','保存'],
