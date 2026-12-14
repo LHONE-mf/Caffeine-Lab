@@ -1,3 +1,4 @@
+process.env.TZ='UTC';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -51,8 +52,8 @@ const { bundle, files } = readBin(process.argv[2]);
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 12);
-assert.equal(config.app.version.name, '0.1.11');
+assert.equal(config.app.version.code, 13);
+assert.equal(config.app.version.name, '0.1.12');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
@@ -71,7 +72,7 @@ function ViewModel(options) {
   assert(options && typeof options === 'object', 'Missing ViewModel options');
   Object.assign(this, options);
 }
-let scope='cf12_';
+let scope='cf13_';
 const stored = new Map();
 let timer,frame;
 let native;
@@ -259,6 +260,7 @@ console.log('PASS: packed setup, duplicate guard, P1 vectors, reload, servings, 
 page.onDestroy();
 stored.clear();
 launch();
+at(Date.UTC(2025,11,10,12));
 tap(2,2,0,0,11,3,2,5,11,4,1,7,0,0,11,7);
 tap(5);
 const beforeGraph=new Map(stored);
@@ -308,6 +310,40 @@ tap(10);
 check(100,100,' / 200');
 assert.deepEqual(stored,beforeGraph);
 console.log('PASS: packed graph, globalX, crown, bounds, peak, sleep and budgets, no writes.');
+// F06: test the rendered buttons on the original and compact SDK scripts.
+tap(9,12,12);
+assert.equal(page.title,'Model · Base');
+tap(0,8,0,11);
+assert.equal(page.b5,'Daily 20 mg');
+assert.equal(page.b9,'No time');
+assert.ok(page.value.startsWith('R ') && page.value.endsWith('!'));
+tap(11);
+renderFrame(2);
+assert.equal(page.value,'R 100 → 180 mg');
+select(353);renderFrame(2);
+assert.notEqual(page.value,'R 100 → 180 mg');
+tap(10,2,6,0,11);
+assert.equal(page.b12,'');
+assert.ok(page.note.indexOf('13:00')>=0);
+tap(3,1,2,4);
+assert.equal(page.value,'No upper !');
+assert.equal(page.b9,'No upper');
+tap(11);
+assert.equal(page.value,'R 100 → 180 mg');
+tap(10,12,0,10,10,10);
+assert.ok(!frame);
+assert.deepEqual(stored,beforeGraph);
+page.onDestroy();launch();
+check(100,100,' / 200');
+tap(9,12,12,0,8,0,11,12);
+assert.equal(page.title,'Taken? 80 mg');
+assert.deepEqual(stored,beforeGraph);
+press(1);press(1);drain();
+check(180,180,' / 200');
+page.onDestroy();launch();
+check(180,180,' / 200');
+tap(7);check(100,100,' / 200');
+console.log('PASS: F06 packed comparison, missing upper, cancel, read-only restart, single confirmed intake.');
 // Clean same-build sessions. Inputs use compiled taps, including the
 // distinction between starring a recipe and registering its serving.
 for (const initial of [0,60]) {
@@ -360,7 +396,7 @@ for (const kind of ['manual','copy','calculator']) {
   tap(0,9);
   const name=page.title;
   assert.equal(page.b4,'Favorite +');
-  const slot='internal://app/cf12_';
+  const slot='internal://app/cf13_';
   const before=stored.get(slot+'d0a.json');
   assert.ok(before);
   if (kind==='manual') {
@@ -438,7 +474,7 @@ for (const version of [2,3]) {
   if(version===3) {old(8);old(5,2);old(6,0);}
   page.onDestroy();
   // Optional format fixtures only. The test HAP never imports older files.
-  scope='cf12_';
+  scope='cf13_';
   for (const [key,value] of [...stored]) stored.set(key.replace('cl2_',scope),value);
   const oldFiles=new Map(stored);
   launch();

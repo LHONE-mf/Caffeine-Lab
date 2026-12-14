@@ -36,7 +36,7 @@ test('F01 local day is half-open and follows timezone transitions',()=>{
   } finally {if(prev) process.env.TZ=prev;else delete process.env.TZ;}
 });
 
-import {paint,frames} from '../../src/forecast/plot.js';
+import {paint,frames} from '../../src/watch/planning/plot.js';
 test('F02 bounded R/M paths, dashed future and optional R bounds',()=>{
   const paths=[];
   const ctx={fillRect(){},beginPath(){paths.push([]);},stroke(){},
@@ -57,7 +57,7 @@ test('F02 no periodic timer, coalesce input and cancel on exit',()=>{
   let t=10,pending,delay,drawn=0;
   const f=frames((fn,ms)=>{assert.ok(!pending);pending=fn;delay=ms;return 1;},()=>{pending=null;},()=>t);
   const draw=()=>drawn++;
-  f.request(draw);f.request(draw);
+  f.request(()=>assert.fail("stale cursor"));f.request(draw);
   assert.equal(delay,250);
   t+=250;pending();pending=null;
   t+=10;f.request(draw);
@@ -120,4 +120,23 @@ test('F01 high density keeps every edge or reports overflow',()=>{
   const sparse=series(rows.slice(0,40),0,24,null,240);
   assert.ok(sparse.points.length<=128);
   assert.equal(sparse.points.filter(p=>p.dose>0).length,40);
+});
+
+import {comparison} from '../../src/forecast/series.js';
+test('F06 compare central R before and after a drink, including both endpoints',()=>{
+  for (const delay of [0,0.5,12,48]) {
+    const extra={...cup,at:delay*HOUR,mg:80,lo:null,hi:null};
+    const s=comparison([cup],0,extra,delay<12?12*HOUR:null);
+    assert.ok(s.points.length<=128);
+    assert.equal(s.points[0].at,0);
+    assert.equal(s.points.at(-1).at,s.end);
+    const jump=s.points.filter(p=>p.at===extra.at);
+    assert.equal(jump.length,2);
+    assert.equal(jump[0].base,jump[0].R);
+    assert.ok(Math.abs(jump[1].R-jump[1].base-80)<1e-8);
+    for (const p of s.points) {
+      if (p===jump[0]) continue;
+      assert.ok(Math.abs(totalState([cup,extra],p.at).R-p.R)<1e-8);
+    }
+  }
 });

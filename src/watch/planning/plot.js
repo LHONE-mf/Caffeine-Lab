@@ -21,7 +21,7 @@ export function paint(ctx,s,selected,bounds) {
     ctx.beginPath();
     for (let i=0;i<points.length;i++) {
       const p=points[i],x=horizontal(s,p.at),y=121-Math.round(112*p[key]/max);
-      if (!i || (p.at>s.now && i%2===0)) ctx.moveTo(x,y);
+      if (!i || (p.at>s.now && p.at!==points[i-1].at && i%2===0)) ctx.moveTo(x,y);
       else ctx.lineTo(x,y);
     }
     ctx.stroke();
@@ -31,24 +31,28 @@ export function paint(ctx,s,selected,bounds) {
     line('hi','#eddf85',1);
   }
   line('R','#ffac50',3);
-  line('M','#61c9ff',2);
+  line(s.comparison?'base':'M','#61c9ff',2);
   if (selected!==s.now) marker(selected,'#71f6af');
 }
 
 // At most one deferred frame. Navigation cancels it, rapid input updates
 // the pending selection without building a queue of native draws.
 export function frames(later,clear,now) {
-  let timer=null,last=null;
+  let timer=null,last=null,pending=null;
   function cancel() {
     if (timer!==null) clear(timer);
     timer=null;
+    pending=null;
   }
   function request(draw) {
+    pending=draw;
     if (timer!==null) return;
     const age=last===null?0:Math.max(0,now()-last);
     timer=later(()=>{
       timer=null;
-      try { draw(); } finally {last=now();}
+      const latest=pending;
+      pending=null;
+      try { latest(); } finally {last=now();}
     },Math.max(1,250-age));
   }
   return {request,cancel};

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {surface} from '../../src/watch/surface.js';
-import {graphScreen,mg} from '../../src/watch/graph.js';
+import {graphScreen,mg} from '../../src/watch/planning/graph.js';
 import {defaults} from '../../src/storage/settings.js';
 
 test('F03 globalX, crown, historical mass and vd, cancel pending frame',()=>{
@@ -33,7 +33,7 @@ test('F03 globalX, crown, historical mass and vd, cancel pending frame',()=>{
   assert.equal(mg(0.001),'<1');
 });
 
-import {readForecast} from '../../src/watch/graph.js';
+import {readForecast} from '../../src/watch/planning/graph.js';
 test('F01 oversized scratch input never becomes a partial chart or an empty journal',()=>{
   let result,reads=0;
   const rows=Array(16).fill({...defaults(),mg:1,at:0,lo:1,hi:1});

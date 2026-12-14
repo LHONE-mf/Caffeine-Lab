@@ -5,6 +5,11 @@ export function language(pref,system) {
   return name==='ru'||name==='zh'?name:'en';
 }
 export const words={
+  simulate:['Модель','Model','模拟'], noTime:['Нет времени','No time','无可用时间'],
+  logNow:['Выпил?','Taken?','已饮用?'], latest:['Последнее','Latest','最晚时间'],
+  until:['До сна','Until sleep','直到睡前'], noUpper:['Нет верх. гр.','No upper','上限未知'],
+  past:['Время прошло','Time passed','时间已过'],
+  withoutCup:['Синий · без','Blue · without','蓝色 · 原始'], withCup:['Оранж. · с','Orange · with','橙色 · 加入'],
   budget:['Бюджет','Budget','额度'], upper:['Верх','Upper','保守'], central:['Оценка','Base','估算'],
   once:['Разово','Once','单次'], limited:['Ограничено','Limited','有限'],
   home:['Главная','Home','首页'], add:['Добавить','Add','添加'], history:['История','History','历史'],

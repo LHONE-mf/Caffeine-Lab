@@ -1,6 +1,6 @@
-import {series} from '../forecast/series.js';
-import {horizontal,paint,frames} from '../forecast/plot.js';
-import {clock,stamp} from './time.js';
+import {series,comparison} from '../../forecast/series.js';
+import {horizontal,paint,frames} from './plot.js';
+import {clock,stamp} from '../time.js';
 
 export function localStamp(at) {
   const ms=Math.round(at);
@@ -32,6 +32,49 @@ export function readForecast(db,done,now) {
 export function graphScreen(u,later,clear) {
   const {t,page,draw}=u;
   const frame=frames(later,clear,u.now);
+  function refresh(s,p,bounds) {
+    frame.request(()=>{
+      if (!u.live || u.screen!=='graph' || page.busy) return;
+      try {paint(page.$refs.plot.getContext('2d'),s,p.at,bounds);}
+      catch (e) {page.note=t('error')+' Canvas';}
+    });
+  }
+  function bind(s,index,select,expand) {
+    const pts=s.points;
+    page.chart='128px';
+    page.lower='0px';
+    u.stopPlot=()=>{frame.cancel();u.plot=null;u.stopPlot=null;};
+    u.plot=event=>{
+      const x=event && event.globalX;
+      if (typeof x!=='number' || x<105 || x>361) return;
+      if (expand) {expand();return;}
+      let nearest=Infinity;
+      for (let i=0;i<pts.length;i++) {
+        const diff=Math.abs(horizontal(s,pts[i].at)+105-x);
+        if (diff<nearest || (diff===nearest && (pts[i].dose || !pts[index].dose))) {nearest=diff;index=i;}
+      }
+      select(index);
+    };
+    u.axis(delta=>{
+      index=Math.max(0,Math.min(pts.length-1,index+delta));
+      select(index);
+    });
+  }
+  u.compare=(rows,now,result,back)=>{
+    const s=comparison(rows,now,result.dose,result.sleepAt);
+    let index=s.points.length-1;
+    while (s.points[index].at>result.dose.at) index--;
+    function select(i) {
+      const p=s.points[i];
+      page.title=localStamp(p.at);
+      page.value='R '+mg(p.base)+' → '+mg(p.R)+' mg';
+      page.note=t('model')+' · '+t('central');
+      refresh(s,p,false);
+    }
+    draw('graph','','','',[[t('withoutCup')],[t('withCup')],[localStamp(result.dose.at).slice(-5)],['+'+result.dose.mg+' mg']],back);
+    bind(s,index,select,null);
+    select(index);
+  };
   u.forecast=()=>{
     u.read(readForecast,data=>{
       if (!data) {draw('dense',t('graph'),'—',t('dense'),[],u.reload);return;}
@@ -44,20 +87,13 @@ export function graphScreen(u,later,clear) {
         const pts=s.points;
         let index=pts.length-1;
         while (index>0 && pts[index].at>moment) index--;
-        function refresh() {
-          frame.request(()=>{
-            if (!u.live || u.screen!=='graph' || page.busy) return;
-            try {paint(page.$refs.plot.getContext('2d'),s,pts[index].at,bounds);}
-            catch (e) {page.note=t('error')+' Canvas';}
-          });
-        }
         function show() {
           const p=pts[index];
           page.title=localStamp(p.at)+(p.dose?' +'+p.dose:'');
           page.value='R '+mg(p.R)+'   M '+mg(p.M)+' mg';
           page.note=bounds?'R '+Math.floor(p.lo)+'–'+Math.ceil(p.hi)+' mg'+(p.incomplete?' · ?':''):
             (detail?t('focus'):t('graph'))+' · '+(day?day:hours+' h');
-          refresh();
+          refresh(s,pts[index],bounds);
         }
         function scale() {
           if (!day) hours=hours===12?24:hours===24?48:12;
@@ -75,24 +111,7 @@ export function graphScreen(u,later,clear) {
           [t('range')+' '+t(bounds?'on':'off'),()=>{bounds=!bounds;show();}],
           [t('peak'),()=>metrics(u,s.peak,pts[index],view)]
         ],u.reload,[null,[t('reload'),u.forecast],u.plan?[t('plan'),()=>u.plan(data,view)]:null]);
-        page.chart='128px';
-        page.lower='0px';
-        u.stopPlot=()=>{frame.cancel();u.plot=null;u.stopPlot=null;};
-        u.plot=event=>{
-          const x=event && event.globalX;
-          if (typeof x!=='number' || x<105 || x>361) return;
-          if (!detail) {detail=true;view();return;}
-          let nearest=Infinity;
-          for (let i=0;i<pts.length;i++) {
-            const diff=Math.abs(horizontal(s,pts[i].at)+105-x);
-            if (diff<nearest || (diff===nearest && (pts[i].dose || !pts[index].dose))) {nearest=diff;index=i;}
-          }
-          show();
-        };
-        u.axis(delta=>{
-          index=Math.max(0,Math.min(pts.length-1,index+delta));
-          show();
-        });
+        bind(s,index,i=>{index=i;show();},detail?null:()=>{detail=true;view();});
         show();
       }
       view();

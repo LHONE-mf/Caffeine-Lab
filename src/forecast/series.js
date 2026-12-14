@@ -1,4 +1,4 @@
-import {HOUR,unitState} from '../kinetics.js';
+import {HOUR,unitState,doseState} from '../kinetics.js';
 import {peakBetween,peak48} from '../peak.js';
 import {finite} from '../profile.js';
 
@@ -56,4 +56,26 @@ export function series(rows,now,hours,day,width) {
     points.push(point(rows,at,at===end));
   }
   return {points,start,end,now,peak:day?peak:peak48(rows,now)};
+}
+
+// Compare central R on a shared axis. Keep the two sides of the simulated
+// intake even when it coincides with the first or last sample.
+export function comparison(rows,now,dose,sleepAt) {
+  const end=Math.min(now+48*HOUR,Math.max(dose.at+6*HOUR,sleepAt || now));
+  const times=[dose.at];
+  if (sleepAt && sleepAt<end) times.push(sleepAt);
+  for (let i=0;i<=60;i++) {
+    const at=now+(end-now)*i/60;
+    if (at!==dose.at && at!==sleepAt) times.push(at);
+  }
+  if (sleepAt===end) times.push(end);
+  times.sort((a,b)=>a-b);
+  const points=[];
+  for (let i=0;i<times.length;i++) {
+    const at=times[i];
+    const base=point(rows,at,false).R;
+    if (at===dose.at) points.push({at,base,R:base});
+    points.push({at,base,R:base+doseState(dose,at).R});
+  }
+  return {points,start:now,end,now,comparison:true};
 }
