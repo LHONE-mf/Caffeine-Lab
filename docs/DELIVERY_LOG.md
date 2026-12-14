@@ -43,3 +43,4 @@ Queue: [DELIVERY_PLAN.md @ f81ea55](https://github.com/LHONE-mf/Caffeine-Lab/blo
 
 14.12.2026 в 06:39 МСК Андрей подтвердил на физическом GT 6 Pro «Все работает, запускай астру дальше работать». Принят C12 в пределах переданного чек-листа HAP 0.1.6 (7), SHA 4e6d18db75c03aa73934a7036e99edf6c039ac8b, [артефакт 16689364511](https://github.com/LHONE-mf/Caffeine-Lab/actions/runs/49146440990/artifacts/16689364511). Разрешён D01. Измерений и предельной ёмкости нет. Обновление поверх заполненного P2 (H8) физически не подтверждено.
 - D01 · Проверка реестра, дат, рынка, порций, границ и RU/EN/ZH. node --test test/registry.test.js PASS. Далее D02.
+- D02 · 9 позиций, 6 категорий. Проверены EFSA, Red Bull GB, Coca-Cola US и GU US, размер порции и отсутствие границ. node --test test/registry.test.js PASS. Далее D03.
