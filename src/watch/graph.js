@@ -72,7 +72,7 @@ export function graphScreen(u,later,clear) {
         draw('graph',t('graph'),'','',[
           [day?'12/24/48':hours+' h',scale],[t('editDay'),date],
           [t('range')+' '+t(bounds?'on':'off'),()=>{bounds=!bounds;show();}],
-          u.metrics?[t('peak'),()=>u.metrics(s.peak,pts[index],view)]:null
+          [t('peak'),()=>metrics(u,s.peak,pts[index],view)]
         ],u.reload,[null,[t('reload'),u.forecast],u.plan?[t('plan'),()=>u.plan(data,view)]:null]);
         page.chart='128px';
         page.lower='0px';
@@ -97,4 +97,23 @@ export function graphScreen(u,later,clear) {
       view();
     });
   };
+}
+
+// Resolve both instants through the journal, including archived profiles.
+function metrics(u,peak,p,back) {
+  u.read((db,done)=>db.lookup(p.at,selected=>db.lookup(peak.at,top=>done({selected,top}))),data=>{
+    function relative(value,profile,litres) {
+      if (!profile.massKg) return '—';
+      const n=value/profile.massKg/(litres?profile.vdLitresPerKg:1);
+      return n.toFixed(2);
+    }
+    const {selected,top}=data;
+    u.draw('metrics','M · '+localStamp(peak.at),mg(peak.M)+' mg',
+      relative(peak.M,top,true)+' mg/L',[
+        ['R '+mg(p.R)+' mg'],['M '+mg(p.M)+' mg'],
+        [relative(p.R,selected,false)+' mg/kg'],[relative(p.M,selected,true)+' mg/L'],
+        [localStamp(p.at).slice(0,8)],[localStamp(p.at).slice(-5)],
+        [u.t('mass')],[selected.massKg?selected.massKg+' kg':'—']
+      ],back);
+  });
 }
