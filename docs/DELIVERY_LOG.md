@@ -45,3 +45,4 @@ Queue: [DELIVERY_PLAN.md @ f81ea55](https://github.com/LHONE-mf/Caffeine-Lab/blo
 - D01 · Проверка реестра, дат, рынка, порций, границ и RU/EN/ZH. node --test test/registry.test.js PASS. Далее D02.
 - D02 · 9 позиций, 6 категорий. Проверены EFSA, Red Bull GB, Coca-Cola US и GU US, размер порции и отсутствие границ. node --test test/registry.test.js PASS. Далее D03.
 - D03 · [Научные источники](P3_SOURCES.md). Только совпадающие условия, пробелы η открыты. Далее D04 с явными входами.
+- D04 · node --test test/coffee.test.js PASS. Расчёт сырья, смеси, доли и растворимого. Далее D05.
