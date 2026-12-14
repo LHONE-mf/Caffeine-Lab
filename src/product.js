@@ -1,3 +1,4 @@
+import {planning} from './watch/planning.js';
 import {surface} from './watch/surface.js';
 import {profileControls} from './watch/profile.js';
 import {drinks} from './watch/drinks.js';
@@ -20,8 +21,9 @@ export function product(io,device,now) {
     u.now=now;
     io.attach(u);
     drinks(u);
+    planning(u);
     settingsScreen(u,profileControls(u));
-    u.draw('loading','Caffeine Lab','P4',u.t('wait'),[]);
+    u.draw('loading','Caffeine Lab','P5',u.t('wait'),[]);
     u.reload();
     try {
       device.getInfo({success:data=>{
@@ -35,7 +37,7 @@ export function product(io,device,now) {
     } catch (e) { /* Default English remains available. */ }
   }
   function event(page,key,value) {
-    if (current && current.page===page) current[key](value);
+    if (current && current.page===page && current[key]) current[key](value);
   }
   return {show,hide,event};
 }

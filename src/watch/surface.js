@@ -11,6 +11,7 @@ export function surface(page,system) {
     page.bg=themes[u.prefs.theme || 0];
   }
   function release() {
+    if (u.stopPlot) u.stopPlot();
     knob.release();
     rotate=null;
     focused=false;
@@ -24,6 +25,8 @@ export function surface(page,system) {
     page.minus='';
     page.plus='';
     page.track='0px';
+    page.chart='0px';
+    page.lower='43px';
     back=exit;
     actions=[];
     for (let i=0;i<13;i++) {
@@ -85,6 +88,16 @@ export function surface(page,system) {
     };
     show();
   }
+  u.axis=step=>{
+    page.minus='−';page.plus='+';page.track='24px';
+    rotate=step;
+    actions[13]=()=>step(-1);
+    actions[14]=()=>step(1);
+    actions[16]=()=>{
+      if (knob.focus(page)) focused=!focused;
+      page.note=t(focused?'out':'focus');
+    };
+  };
   function confirm(name,yes,no) {
     draw('confirm',name,t('confirm'),'',[[t('no'),no],[t('yes'),yes]],no);
   }

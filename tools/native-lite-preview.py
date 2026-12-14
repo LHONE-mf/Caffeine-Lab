@@ -82,6 +82,10 @@ def score_frame(frame, dest):
         raise ValueError("Unexpected JPEG dimensions")
     dest.write_bytes(payload)
     pixels = list(img.crop((83, 83, 383, 383)).getdata())
+    if dest.parent.name == "graph":
+        orange = sum(1 for r, g, b in pixels if r > 165 and g > 95 and r > b + 75)
+        blue = sum(1 for r, g, b in pixels if b > 150 and b > r + 50)
+        return {"orange": orange, "blue": blue, "expected_screen": orange > 30 and blue > 20}
     green = sum(1 for r, g, b in pixels if g > r + 25 and g > b + 15 and 40 < g < 140)
     red = sum(1 for r, g, b in pixels if r > g + 35 and r > b + 25 and 55 < r < 135)
     white = sum(1 for r, g, b in pixels if min(r, g, b) > 200)
@@ -114,6 +118,16 @@ def capture(sim, app, bundle, route, out):
                         while time.monotonic() < deadline and proc.poll() is None:
                             try:
                                 with connect(f"ws://127.0.0.1:{port}/{sid}", open_timeout=2, close_timeout=1) as ws:
+                                    if out.name == "graph":
+                                        # The simulator first emits the launch screen, then the paced Canvas.
+                                        for i in range(12):
+                                            frame = ws.recv(timeout=3)
+                                            stats = score_frame(frame, out / f"frame-{i}.jpg")
+                                            result["frames"].append(stats)
+                                            if stats["expected_screen"]:
+                                                result["expected_screen"] = True
+                                                break
+                                        break
                                     frame = ws.recv(timeout=3)
                                     stats = score_frame(frame, out / f"frame-{len(result['frames'])}.jpg")
                                     result["frames"].append(stats)
@@ -144,7 +158,7 @@ def recipe_probe(sim, hap, out):
         page = app / (route + ".js")
         probe = pathlib.Path(__file__).with_name("recipe-preview.js").read_text()
         page.write_text(probe + "\nrecipePreview(function(ViewModel,requireNative,setTimeout,clearTimeout){return " +
-                        page.read_text().strip() + "\n});")
+                        page.read_text().strip() + "\n}," + json.dumps(out.name == "graph") + ");")
         return capture(sim, app, bundle, route, out)
 
 
@@ -164,6 +178,7 @@ def main():
         print(name, json.dumps(results[name]), flush=True)
     if names == ("current",) and results["current"]["expected_screen"]:
         results["recipe"] = recipe_probe(sim, sys.argv[3], root / "recipe")
+        results["graph"] = recipe_probe(sim, sys.argv[3], root / "graph")
     (root / "results.json").write_text(json.dumps(results, indent=2))
     if names == ("current",):
         if not results["current"]["expected_screen"]:

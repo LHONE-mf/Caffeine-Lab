@@ -51,8 +51,8 @@ const { bundle, files } = readBin(process.argv[2]);
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 11);
-assert.equal(config.app.version.name, '0.1.10');
+assert.equal(config.app.version.code, 12);
+assert.equal(config.app.version.name, '0.1.11');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
@@ -71,9 +71,9 @@ function ViewModel(options) {
   assert(options && typeof options === 'object', 'Missing ViewModel options');
   Object.assign(this, options);
 }
-let scope='cf11_';
+let scope='cf12_';
 const stored = new Map();
-let timer;
+let timer,frame;
 let native;
 let fault;
 let writes = 0;
@@ -118,12 +118,17 @@ const context = vm.createContext({
     return {readText:issue,writeText:issue};
   },
   setTimeout(fn,delay) {
+    if (delay===250) {
+      assert(!native && !timer && !frame);
+      frame=fn;
+      return 2;
+    }
     assert.equal(delay,100);
     assert(!timer && !native);
     timer=fn;
     return 1;
   },
-  clearTimeout() { timer=null; }
+  clearTimeout(id) { if (id===2) frame=null; else timer=null; }
 });
 function evaluate(path) {
   assert(files.has(path), 'Missing BIN entry: ' + path);
@@ -154,8 +159,10 @@ function view() {
   const tree=page.render(page);
   assert.equal(tree.tag,'div');
   assert(tree.props.onBubbleEvents.swipe);
-  assert.equal(tree.children.length,10);
-  return tree.children;
+  assert.equal(tree.children.length,11);
+  const children=tree.children.slice();
+  assert.equal(children.splice(3,1)[0].children[0].tag,'canvas');
+  return children;
 }
 function textAt(node) {return node.props.attrs.value();}
 function check(mg,value,limit='',time) {
@@ -248,6 +255,59 @@ assert.equal(page.title,'Filter coffee');
 tap(5,1);
 check(0,0,limit);
 console.log('PASS: packed setup, duplicate guard, P1 vectors, reload, servings, favorite, repeat, history, edit, undo and delete.');
+// Bind the actual canvas, crown and footer handlers from the SDK output.
+page.onDestroy();
+stored.clear();
+launch();
+tap(2,2,0,0,11,3,2,5,11,4,1,7,0,0,11,7);
+tap(5);
+const beforeGraph=new Map(stored);
+let strokes=0,focused=false;
+const canvas={beginPath(){},moveTo(){},lineTo(){},fillRect(){},stroke(){strokes++;}};
+page.$refs={plot:{getContext:()=>canvas},knob:{rotation:o=>{focused=o.focus;}}};
+function renderFrame(n) {
+  assert.ok(frame && !native && !timer);
+  const draw=frame;
+  frame=null;
+  strokes=0;
+  draw();
+  assert.equal(strokes,n);
+}
+tap(9);
+assert.equal(page.value,'R 100   M 0 mg');
+renderFrame(2);
+const plot=page.render(page).children[3].children[0];
+function select(x) {plot.props.onBubbleEvents.click.call(page,{globalX:x});}
+select(233);renderFrame(2);
+select(353);
+assert.notEqual(page.value,'R 100   M 0 mg');
+select(233);
+assert.equal(page.value,'R 100   M 0 mg');
+tap(2);renderFrame(4);
+tap(0);assert.equal(page.b0,'48 h');
+tap(0);assert.equal(page.b0,'12 h');
+tap(0);assert.equal(page.b0,'24 h');
+view()[1].props.onBubbleEvents.click.call(page);
+assert.ok(focused);
+page.turn({value:51});
+assert.notEqual(page.value,'R 100   M 0 mg');
+tap(3);
+assert.ok(!frame && !focused);
+assert.equal(page.value,'89 mg');
+tap(10,12);
+assert.equal(page.title,'Budget · Base');
+assert.equal(page.b1,'100 mg');
+assert.ok(page.b5.endsWith('+615m'));
+assert.ok(page.note.indexOf(' · R ')>0);
+tap(6);assert.equal(page.title,'Budget · Upper');
+tap(7,2,3,0,0,11);
+assert.ok(page.note.indexOf('23:00')>=0);
+tap(10,1,11);
+renderFrame(4);
+tap(10);
+check(100,100,' / 200');
+assert.deepEqual(stored,beforeGraph);
+console.log('PASS: packed graph, globalX, crown, bounds, peak, sleep and budgets, no writes.');
 // Clean same-build sessions. Inputs use compiled taps, including the
 // distinction between starring a recipe and registering its serving.
 for (const initial of [0,60]) {
@@ -300,7 +360,7 @@ for (const kind of ['manual','copy','calculator']) {
   tap(0,9);
   const name=page.title;
   assert.equal(page.b4,'Favorite +');
-  const slot='internal://app/cf11_';
+  const slot='internal://app/cf12_';
   const before=stored.get(slot+'d0a.json');
   assert.ok(before);
   if (kind==='manual') {
@@ -378,7 +438,7 @@ for (const version of [2,3]) {
   if(version===3) {old(8);old(5,2);old(6,0);}
   page.onDestroy();
   // Optional format fixtures only. The test HAP never imports older files.
-  scope='cf11_';
+  scope='cf12_';
   for (const [key,value] of [...stored]) stored.set(key.replace('cl2_',scope),value);
   const oldFiles=new Map(stored);
   launch();

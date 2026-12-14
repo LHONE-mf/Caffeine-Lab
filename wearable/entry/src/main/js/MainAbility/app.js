@@ -4,5 +4,5 @@ export default {
   onCreate() {},
   onDestroy() {},
   // Isolated, persistent test files for this build only. Never erase cl2_.
-  journal(file, later, clear) { return runtime(file, later, clear, 'cf11_'); }
+  journal(file, later, clear) { return runtime(file, later, clear, 'cf12_'); }
 };

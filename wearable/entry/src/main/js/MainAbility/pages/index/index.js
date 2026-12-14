@@ -9,7 +9,9 @@ var watch = product($app.journal(file, function (fn, delay) {
 export default {
   data: {
     title: 'Caffeine Lab',
-    value: 'P4',
+    value: 'P5',
+    chart: '0px',
+    lower: '43px',
     note: 'Loading...',
     bg: '#5e1927',
     track: '0px',
@@ -44,6 +46,7 @@ export default {
   onShow() { watch.show(this); },
   onHide() { watch.hide(this); },
   onDestroy() { watch.hide(this); },
+  plotTap(e) { watch.event(this, 'plot', e); },
   swipe(e) { if (e) watch.event(this, 'swipe', e.direction); },
   turn(e) { watch.event(this, 'turn', e); },
   k0() { watch.event(this, 'press', 0); },

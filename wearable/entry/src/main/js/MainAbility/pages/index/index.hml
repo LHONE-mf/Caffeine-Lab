@@ -2,6 +2,9 @@
   <text class="title">{{ title }}</text>
   <text class="value" onclick="k16">{{ value }}</text>
   <text class="note" onclick="k15">{{ note }}</text>
+  <div class="frame" style="height: {{ chart }};">
+    <canvas ref="plot" class="plot" onclick="plotTap"></canvas>
+  </div>
   <div class="adjust" style="height: {{ track }};">
     <text class="step" onclick="k13">{{ minus }}</text>
     <slider class="knob" ref="knob" min="0" max="100" value="50" onchange="turn"></slider>
@@ -15,15 +18,15 @@
     <text class="key" style="background-color: {{ tone2 }};" onclick="k2">{{ b2 }}</text>
     <text class="key" style="background-color: {{ tone3 }};" onclick="k3">{{ b3 }}</text>
   </div>
-  <div class="row">
+  <div class="row" style="height: {{ lower }};">
     <text class="key" style="background-color: {{ tone4 }};" onclick="k4">{{ b4 }}</text>
     <text class="key" style="background-color: {{ tone5 }};" onclick="k5">{{ b5 }}</text>
   </div>
-  <div class="row">
+  <div class="row" style="height: {{ lower }};">
     <text class="key" style="background-color: {{ tone6 }};" onclick="k6">{{ b6 }}</text>
     <text class="key" style="background-color: {{ tone7 }};" onclick="k7">{{ b7 }}</text>
   </div>
-  <div class="row">
+  <div class="row" style="height: {{ lower }};">
     <text class="key" style="background-color: {{ tone8 }};" onclick="k8">{{ b8 }}</text>
     <text class="key" style="background-color: {{ tone9 }};" onclick="k9">{{ b9 }}</text>
   </div>

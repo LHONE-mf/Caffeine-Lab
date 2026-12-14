@@ -5,6 +5,8 @@ export function language(pref,system) {
   return name==='ru'||name==='zh'?name:'en';
 }
 export const words={
+  budget:['Бюджет','Budget','额度'], upper:['Верх','Upper','保守'], central:['Оценка','Base','估算'],
+  once:['Разово','Once','单次'], limited:['Ограничено','Limited','有限'],
   home:['Главная','Home','首页'], add:['Добавить','Add','添加'], history:['История','History','历史'],
   settings:['Настройки','Settings','设置'], back:['Назад','Back','返回'], more:['Далее','Next','下一项'],
   prev:['Ранее','Prev','上一项'], done:['Готово','Done','完成'], save:['Записать','Save','保存'],
@@ -38,7 +40,8 @@ export const words={
   absorption:['Всас. мин','Absorb min','吸收 分钟'], elimination:['Вывед. ч','Elim. h','消除 小时'],
   limit:['Цель','Goal','目标'], without:['Нет цели','No goal','无目标'], system:['Система','System','系统'],
   weekdays:['Пн Вт Ср Чт Пт Сб Вс','Mo Tu We Th Fr Sa Su','一 二 三 四 五 六 日'],
-  editDay:['Дата','Date','日期'], later:['Прогноз позже','Forecast later','预测暂不可用'],
+  editDay:['Дата','Date','日期'], graph:['График','Graph','曲线'], peak:['Пик / кг / л','Peak / kg / L','峰值 / 单位'],
+  dense:['Слишком много точек','Too many points','数据点过多'], plan:['План','Plan','计划'],
   number:['Число','Number','数字'], focus:['Головка','Crown','表冠'], out:['Отпустить','Release','释放'],
   volume:['Объём','Volume','体积'], cancel:['Отмена','Cancel','取消'], last:['Последняя','Last','最后'],
   custom:['Свои','My drinks','我的饮品'],portionUnit:['Порций','Servings','份数'], dose100:['мг/100 мл','mg/100 ml','毫克/100毫升'],

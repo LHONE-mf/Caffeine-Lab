@@ -1,3 +1,4 @@
+import {graphScreen} from './graph.js';
 import {session} from './session.js';
 import {homeScreen} from './home.js';
 import {historyScreen} from './history.js';
@@ -8,6 +9,7 @@ export function runtime(file,later,clear,prefix) {
   const io=session(file,later,clear,prefix);
   function attach(u) {
     io.attach(u);
+    graphScreen(u,later,clear);
     homeScreen(u);
     editor(u);
     historyScreen(u);
