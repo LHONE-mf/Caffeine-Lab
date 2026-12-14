@@ -113,3 +113,11 @@ test('F05 Q1 partial, Q2 exact, unknown upper, no sleep and M01 minute',()=>{
   p.massKg=50;
   assert.equal(run(fixed,900,true).result.total.reason,'minimum');
 });
+
+test('F01 high density keeps every edge or reports overflow',()=>{
+  const rows=Array.from({length:64},(_,i)=>({...cup,at:-i*60000}));
+  assert.equal(series(rows,0,24,null,240),null);
+  const sparse=series(rows.slice(0,40),0,24,null,240);
+  assert.ok(sparse.points.length<=128);
+  assert.equal(sparse.points.filter(p=>p.dose>0).length,40);
+});

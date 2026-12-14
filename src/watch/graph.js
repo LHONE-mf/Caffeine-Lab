@@ -38,11 +38,12 @@ export function graphScreen(u,later,clear) {
       const {rows,now}=data;
       let hours=24,day=null,bounds=false,detail=false;
       function view() {
-        const s=series(rows,now,hours,day,detail?240:120);
+        const moment=u.now();
+        const s=series(rows,moment,hours,day,detail?240:120);
         if (!s) {draw('dense',t('graph'),'—',t('dense'),[],u.reload);return;}
         const pts=s.points;
         let index=pts.length-1;
-        while (index>0 && pts[index].at>now) index--;
+        while (index>0 && pts[index].at>moment) index--;
         function refresh() {
           frame.request(()=>{
             if (!u.live || u.screen!=='graph' || page.busy) return;
@@ -84,7 +85,7 @@ export function graphScreen(u,later,clear) {
           let nearest=Infinity;
           for (let i=0;i<pts.length;i++) {
             const diff=Math.abs(horizontal(s,pts[i].at)+105-x);
-            if (diff<=nearest) {nearest=diff;index=i;}
+            if (diff<nearest || (diff===nearest && (pts[i].dose || !pts[index].dose))) {nearest=diff;index=i;}
           }
           show();
         };
