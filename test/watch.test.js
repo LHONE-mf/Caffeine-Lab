@@ -68,3 +68,15 @@ test('E06 choose favorite, one-tap serving, raw recipe absent until coefficient 
   u.press(6);f.drain();
   assert.equal(setup(f).root.recipes[0].mg,80);
 });
+
+import {clock,instant} from '../src/watch/time.js';
+test('E07 explicit offset distinguishes repeated wall hour, leap day and illegal dates',()=>{
+  const c={day:20261101,hour:1,minute:30,offset:-240};
+  assert.equal(instant({...c,offset:-300})-instant(c),3600000);
+  for(const day of [20240229,20261231,20260101]){
+    const v={...c,day};
+    assert.deepEqual(clock(instant(v),v.offset),v);
+  }
+  for(const bad of [{day:20260229},{hour:24},{minute:60},{offset:841}])
+    assert.throws(()=>instant({...c,...bad}));
+});
