@@ -80,3 +80,24 @@ test('E07 explicit offset distinguishes repeated wall hour, leap day and illegal
   for(const bad of [{day:20260229},{hour:24},{minute:60},{offset:841}])
     assert.throws(()=>instant({...c,...bad}));
 });
+
+import {editor} from '../src/watch/entry.js';
+import {all} from '../tools/journal-host.js';
+test('E08 manual zero, explicit uncertainty, future rejection, one command and failed write',()=>{
+  const files=new Map(),f=fakeFile(files),u=setup(f);
+  homeScreen(u);drinks(u);editor(u);
+  u.press(6);f.drain();
+  u.press(0);u.press(5);u.press(0);u.press(11);
+  u.press(6);u.press(1);
+  u.press(1);u.press(1);u.press(2);u.press(3);u.press(11);
+  u.press(6);assert.equal(u.page.note,'Future time');
+  u.press(5);u.press(0);u.press(0);f.drain();
+  const rows=all(files).value;
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].hi,null);
+  assert.equal(rows[0].mg,0);
+  u.press(4);f.drain('torn',4);
+  assert.equal(u.screen,'error');
+  u.press(0);f.drain();
+  assert.equal(u.summary.today,0);
+});
