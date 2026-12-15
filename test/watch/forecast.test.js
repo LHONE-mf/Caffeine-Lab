@@ -41,3 +41,33 @@ test('F01 oversized scratch input never becomes a partial chart or an empty jour
   assert.equal(result,null);
   assert.equal(reads,9);
 });
+
+test('F07 compact graph, limit meter, detail tap, cancellation and density fallback',()=>{
+  const fills=[];
+  let frame,strokes=0,expanded=false;
+  const ctx={fillRect(...args){fills.push(args);},beginPath(){},moveTo(){},lineTo(){},stroke(){strokes++;}};
+  const page={$refs:{plot:{getContext:()=>ctx}}};
+  const u=surface(page,'en');
+  u.now=()=>0;
+  graphScreen(u,fn=>{frame=fn;return 1;},()=>{frame=null;});
+  u.forecast=detail=>{expanded=detail;};
+  u.overview=()=>'summary';
+  u.summary={today:100};
+  u.snapshot={now:0,rows:[{...defaults(),mg:100,lo:100,hi:100,at:0}]};
+  u.draw('home','','','',[]);
+  u.dashboard(200);
+  frame();
+  assert.equal(strokes,2);
+  assert.deepEqual(fills[2],[8,0,120,5]);
+  u.plot({globalX:233});
+  assert.equal(expanded,true);
+  u.dashboard(200);
+  u.release();
+  assert.equal(frame,null);
+  u.snapshot.rows=null;
+  u.background=(action,done)=>done(null);
+  u.draw('home','','','',[]);
+  u.dashboard(200);
+  assert.equal(page.summary,'— Too many points');
+  assert.equal(page.chart,'0px');
+});

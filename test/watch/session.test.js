@@ -208,3 +208,62 @@ test('E11 Favorite root at 4096 bytes commits and 4097 fails before either mirro
     assert.equal(f.files.get('d0a'),old.get('d0a'));
   }
 });
+
+const reference=JSON.parse(readFileSync('test/fixtures/kinetics.json','utf8'))[0];
+test('F07 home, detailed curve and Plan share Python M01, refresh and return without writes',()=>{
+  const f=fakeFile(),clock={now:new Date(2026,0,10,12).getTime()};
+  const p=screen(f,clock);
+  tap(f,p,2,2,0,0,11,3,2,5,11,4,1,7,0,0,11,7,5);
+  const five=Math.round(reference.samples.find(s=>s.at===5*HOUR).R);
+  assert.equal(p.summary,'≈ Sleep '+five+' · Budget 0 mg');
+  const before=new Map(f.files);
+  const n=f.calls.length;
+  tap(f,p,11);
+  assert.equal(f.calls.length-n,4);
+  tap(f,p,10);
+  assert.ok(p.note.endsWith('17:00 · R '+five+' mg'));
+  assert.equal(p.value,'0 mg');
+  assert.equal(p.b1,'100 mg');
+  clock.now+=600000;
+  tap(f,p,10);
+  assert.equal(p.value,Math.round(reference.samples.find(s=>s.at===600000).R)+' mg');
+  clock.now+=5*HOUR-600000;
+  tap(f,p,11);
+  assert.equal(p.value,five+' mg');
+  assert.equal(p.summary,'≈ Sleep 2 · Budget 100 mg');
+  tap(f,p,9);
+  assert.equal(p.value,'R '+five+'   M '+five+' mg');
+  tap(f,p,3);
+  assert.equal(p.title,'M · Now');
+  tap(f,p,10,10);
+  clock.now+=7*HOUR;
+  tap(f,p,11);
+  assert.equal(p.title,'Today 0 / 200 mg');
+  assert.equal(p.value,'20 mg');
+  assert.equal(p.summary,'≈ Sleep 2 · Budget 200 mg');
+  assert.deepEqual(f.files,before);
+});
+
+test('F07 disabled goals, no schedule, interrupt a second month read for immediate registration',()=>{
+  const f=fakeFile(),clock={now:new Date(2026,0,31,23).getTime()};
+  const p=screen(f,clock);
+  tap(f,p,6,5);
+  assert.equal(p.summary,'≈ Sleep — · Budget — Off');
+  clock.now+=2*HOUR;
+  tap(f,p,4);
+  assert.equal(p.title,'Today 60 mg');
+  p.k11();
+  while(p.busy) {f.dispatch();f.reply();}
+  f.dispatch();
+  p.k5();
+  assert.equal(p.note,'Saving...');
+  f.reply();f.drain();
+  assert.equal(p.title,'Today 160 mg');
+  assert.equal(p.summary,'≈ Sleep — · Budget — Off');
+  p.onHide();p.onShow();f.drain();
+  assert.equal(p.title,'Today 160 mg');
+  assert.equal(p.value,'238 mg');
+  const other=fakeFile(),q=screen(other,clock);
+  tap(other,q,3,2,5,11,7);
+  assert.equal(q.summary,'≈ Sleep — · Budget — Sleep?');
+});

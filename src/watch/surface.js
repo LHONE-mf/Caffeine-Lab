@@ -26,6 +26,9 @@ export function surface(page,system) {
     page.plus='';
     page.track='0px';
     page.chart='0px';
+    page.summary='';
+    page.strip='0px';
+    page.footer='43px';
     page.lower='43px';
     back=exit;
     actions=[];

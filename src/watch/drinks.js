@@ -78,6 +78,6 @@ export function drinks(u) {
       u.hotSeq=u.seq;
       u.hot=rows.map(row=>list(u.root).find(item=>item.id===row.id)).filter(Boolean);
       shortcuts(favs,u.hot,0);
-    });
+    },()=>{u.page.b2=t('error');});
   };
 }

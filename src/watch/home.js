@@ -1,4 +1,5 @@
 import {repeat,undo,add} from '../storage/journal.js';
+import {goalLimit} from '../budget.js';
 import {storedDose} from '../dose.js';
 
 export function manual(mg,limits) {
@@ -10,8 +11,7 @@ export function homeScreen(u) {
   u.undo=()=>u.write(undo);
   u.home=message=>{
     const s=u.summary,p=u.profile;
-    const g=p.dayGoal;
-    const limit=g && (g.unit==='mg'?g.value:p.massKg?g.value*p.massKg:null);
+    const limit=goalLimit(p.dayGoal,p.massKg,false).mg;
     const over=limit && s.today>limit;
     const unit=p.massKg && u.prefs.unit || 'mg';
     const value=unit==='mg/L'?u.systemic/(p.massKg*p.vdLitresPerKg):
@@ -28,7 +28,8 @@ export function homeScreen(u) {
       [t('history'),u.history],[t('settings'),u.settings],
       quick(60),quick(100),quick(150),has?[t('undo'),u.undo]:null,
       ['25 mg · '+duration,u.reload],[t('graph'),u.forecast]
-    ]);
+    ],null,[[t('plan'),u.openPlan],[t('reload'),u.reload]]);
+    if (u.dashboard) u.dashboard(limit);
   };
   u.main=key=>key==='home'?u.reload():u[key]();
 }

@@ -82,7 +82,7 @@ def score_frame(frame, dest):
         raise ValueError("Unexpected JPEG dimensions")
     dest.write_bytes(payload)
     pixels = list(img.crop((83, 83, 383, 383)).getdata())
-    if dest.parent.name in ("graph", "compare"):
+    if dest.parent.name in ("graph", "compare", "home"):
         orange = sum(1 for r, g, b in pixels if r > 165 and g > 95 and r > b + 75)
         blue = sum(1 for r, g, b in pixels if b > 150 and b > r + 50)
         return {"orange": orange, "blue": blue, "expected_screen": orange > 30 and blue > 20}
@@ -118,7 +118,7 @@ def capture(sim, app, bundle, route, out):
                         while time.monotonic() < deadline and proc.poll() is None:
                             try:
                                 with connect(f"ws://127.0.0.1:{port}/{sid}", open_timeout=2, close_timeout=1) as ws:
-                                    if out.name in ("graph", "compare"):
+                                    if out.name in ("graph", "compare", "home"):
                                         # The simulator first emits the launch screen, then the paced Canvas.
                                         for i in range(12):
                                             frame = ws.recv(timeout=3)
@@ -177,7 +177,7 @@ def main():
             results[name] = {"expected_screen": False, "error": repr(err)}
         print(name, json.dumps(results[name]), flush=True)
     if names == ("current",) and results["current"]["expected_screen"]:
-        for screen in ("recipe", "graph", "model", "compare"):
+        for screen in ("recipe", "graph", "model", "compare", "home"):
             results[screen] = recipe_probe(sim, sys.argv[3], root / screen)
     (root / "results.json").write_text(json.dumps(results, indent=2))
     if names == ("current",):

@@ -5,6 +5,10 @@
   <div class="frame" style="height: {{ chart }};">
     <canvas ref="plot" class="plot" onclick="plotTap"></canvas>
   </div>
+  <div class="row" style="height: {{ strip }};">
+    <text class="summary" onclick="k10">{{ summary }}</text>
+    <text class="nav" onclick="k11">{{ b11 }}</text>
+  </div>
   <div class="adjust" style="height: {{ track }};">
     <text class="step" onclick="k13">{{ minus }}</text>
     <slider class="knob" ref="knob" min="0" max="100" value="50" onchange="turn"></slider>
@@ -30,7 +34,7 @@
     <text class="key" style="background-color: {{ tone8 }};" onclick="k8">{{ b8 }}</text>
     <text class="key" style="background-color: {{ tone9 }};" onclick="k9">{{ b9 }}</text>
   </div>
-  <div class="row">
+  <div class="row" style="height: {{ footer }};">
     <text class="nav" onclick="k10">{{ b10 }}</text>
     <text class="nav" onclick="k11">{{ b11 }}</text>
     <text class="nav" onclick="k12">{{ b12 }}</text>

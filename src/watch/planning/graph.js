@@ -9,7 +9,7 @@ export function localStamp(at) {
 
 export function mg(x) { return x>0 && x<1?'<1':String(Math.round(x)); }
 
-// Read only on request. Bound the scratch space independently of journal
+// Read a bounded snapshot. Bound the scratch space independently of journal
 // capacity. Never return a truncated history as a complete projection.
 export function readForecast(db,done,now) {
   const rows=[];
@@ -32,6 +32,40 @@ export function readForecast(db,done,now) {
 export function graphScreen(u,later,clear) {
   const {t,page,draw}=u;
   const frame=frames(later,clear,u.now);
+  u.openPlan=()=>u.read(readForecast,data=>{
+    if (data) u.plan(data,u.reload);
+    else draw('dense',t('graph'),'—',t('dense'),[],u.reload);
+  });
+  u.dashboard=limit=>{
+    const {now,rows}=u.snapshot;
+    page.footer='0px';
+    page.strip='34px';
+    page.lower='37px';
+    page.summary=t('wait');
+    const canvas=page.$refs && page.$refs.plot;
+    if (canvas) page.chart='52px';
+    function failed() {page.chart='0px';page.summary='— '+t('error');}
+    function display(data) {
+      if (!data) {page.chart='0px';page.summary='— '+t('dense');return;}
+      try {
+        page.summary=u.overview(data.rows,now);
+        if (!canvas) return;
+        u.plot=()=>u.forecast(true);
+        u.stopPlot=()=>{frame.cancel();u.plot=null;u.stopPlot=null;};
+        frame.request(()=>{
+          if (!u.live || u.screen!=='home' || page.busy) return;
+          try {
+            const s=series(data.rows,now,24,null,96,true);
+            if (!s) {page.chart='0px';page.note=t('dense');return;}
+            const color=['#ff8798','#e7b783','#93e7ac','#83caff','#ffffff'][u.prefs.theme || 0];
+            paint(canvas.getContext('2d'),s,now,false,{limit,today:u.summary.today,color});
+          } catch (e) {page.chart='0px';page.note=t('error')+' Canvas';}
+        });
+      } catch (e) {failed();}
+    }
+    if (rows) display({rows});
+    else u.background((db,done)=>readForecast(db,done,now),display,failed);
+  };
   function refresh(s,p,bounds) {
     frame.request(()=>{
       if (!u.live || u.screen!=='graph' || page.busy) return;
@@ -75,11 +109,11 @@ export function graphScreen(u,later,clear) {
     bind(s,index,select,null);
     select(index);
   };
-  u.forecast=()=>{
+  u.forecast=expanded=>{
     u.read(readForecast,data=>{
       if (!data) {draw('dense',t('graph'),'—',t('dense'),[],u.reload);return;}
-      const {rows,now}=data;
-      let hours=24,day=null,bounds=false,detail=false;
+      const {rows}=data;
+      let hours=24,day=null,bounds=false,detail=expanded===true;
       function view() {
         const moment=u.now();
         const s=series(rows,moment,hours,day,detail?240:120);
@@ -100,16 +134,16 @@ export function graphScreen(u,later,clear) {
           day=null;detail=true;view();
         }
         function date() {
-          u.number(t('date'),day || Number(localStamp(now).slice(0,8)),1,n=>{
+          u.number(t('date'),day || Number(localStamp(u.now()).slice(0,8)),1,n=>{
             const d=new Date(Math.floor(n/10000),Math.floor(n/100)%100-1,n%100);
-            if (n>Number(localStamp(now).slice(0,8)) || Number(localStamp(d.getTime()).slice(0,8))!==n) throw Error('Date');
+            if (n>Number(localStamp(u.now()).slice(0,8)) || Number(localStamp(d.getTime()).slice(0,8))!==n) throw Error('Date');
             day=n;detail=true;view();
           },view);
         }
         draw('graph',t('graph'),'','',[
           [day?'12/24/48':hours+' h',scale],[t('editDay'),date],
-          [t('range')+' '+t(bounds?'on':'off'),()=>{bounds=!bounds;show();}],
-          [t('peak'),()=>metrics(u,s.peak,pts[index],view)]
+          [t('range')+' '+t(bounds?'on':'off'),()=>{bounds=!bounds;page.b2=t('range')+' '+t(bounds?'on':'off');show();}],
+          [t('peak'),()=>metrics(u,s.peak,pts[index],view,!day && s.peak.at===moment)]
         ],u.reload,[null,[t('reload'),u.forecast],u.plan?[t('plan'),()=>u.plan(data,view)]:null]);
         bind(s,index,i=>{index=i;show();},detail?null:()=>{detail=true;view();});
         show();
@@ -120,7 +154,7 @@ export function graphScreen(u,later,clear) {
 }
 
 // Resolve both instants through the journal, including archived profiles.
-function metrics(u,peak,p,back) {
+function metrics(u,peak,p,back,isNow) {
   u.read((db,done)=>db.lookup(p.at,selected=>db.lookup(peak.at,top=>done({selected,top}))),data=>{
     function relative(value,profile,litres) {
       if (!profile.massKg) return '—';
@@ -128,7 +162,7 @@ function metrics(u,peak,p,back) {
       return n.toFixed(2);
     }
     const {selected,top}=data;
-    u.draw('metrics','M · '+localStamp(peak.at),mg(peak.M)+' mg',
+    u.draw('metrics','M · '+(isNow?u.t('now'):localStamp(peak.at)),mg(peak.M)+' mg',
       relative(peak.M,top,true)+' mg/L',[
         ['R '+mg(p.R)+' mg'],['M '+mg(p.M)+' mg'],
         [relative(p.R,selected,false)+' mg/kg'],[relative(p.M,selected,true)+' mg/L'],

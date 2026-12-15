@@ -61,7 +61,8 @@ function recipePreview(createPage,screen) {
       page=this;
       show.call(page);
       drain();
-      if (screen==='graph') tap(6,5,9);
+      if (screen==='home') setTimeout(function(){tap(2,2,0,0,11,3,2,5,11,4,2,3,0,0,11,7,5);},1);
+      else if (screen==='graph') tap(6,5,9);
       else {
         tap(2,2,0,0,11,3,2,5,11,4,2,3,0,0,11,7,5,9,12,12,0,8,0,11);
         if (screen==='compare') tap(11);

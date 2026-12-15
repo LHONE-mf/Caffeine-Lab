@@ -27,7 +27,7 @@ export function point(rows,at,before) {
 }
 
 // Reserve both sides of each vertical edge before allocating the regular grid.
-export function series(rows,now,hours,day,width) {
+export function series(rows,now,hours,day,width,compact=false) {
   const half=hours*HOUR/2;
   const {start,end}=day?dayWindow(day):{start:now-half,end:now+half};
   const times=[start,end];
@@ -55,7 +55,7 @@ export function series(rows,now,hours,day,width) {
     if (jumps.indexOf(at)>=0) points.push(point(rows,at,true));
     points.push(point(rows,at,at===end));
   }
-  return {points,start,end,now,peak:day?peak:peak48(rows,now)};
+  return {points,start,end,now,peak:day || compact?peak:peak48(rows,now)};
 }
 
 // Compare central R on a shared axis. Keep the two sides of the simulated

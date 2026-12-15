@@ -4,7 +4,7 @@ import {timeToGoal} from '../timing.js';
 import {localDay} from '../storage/records.js';
 import {nextSleep} from './sleep.js';
 
-export function projection(history,at,profile,once,conservative) {
+export function projection(history,at,profile,once,conservative,overview=false) {
   const {dayGoal,sleepGoal,massKg,sleep}=profile;
   const sleepAt=nextSleep(at,sleep,once);
   const date=localDay(at,-new Date(at).getTimezoneOffset());
@@ -21,7 +21,8 @@ export function projection(history,at,profile,once,conservative) {
     result.evening={reason:'minimum'};
     result.total=result.evening;
   }
-  const time=target!==null && !invalid?timeToGoal(history,at,target,conservative):{reason:result.evening.reason};
   const range=sleepAt===null?null:remainingRange(history,sleepAt);
+  if (overview) return {result,sleepAt,range};
+  const time=target!==null && !invalid?timeToGoal(history,at,target,conservative):{reason:result.evening.reason};
   return {result,time,sleepAt,range};
 }
