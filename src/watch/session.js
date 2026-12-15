@@ -14,6 +14,7 @@ export function session(file,later,clear,prefix) {
     u.release();
     page.busy=true;
     page.note=u.t(write?'writing':'wait');
+    if (u.screen==='home') page.hint=page.note;
     transaction(queue,write?u.seq+1:null,(db,done)=>{
       if (!write && u.seq!==undefined && db.seq!==u.seq) throw Error('Reload');
       phase='SET';

@@ -267,3 +267,55 @@ test('F07 disabled goals, no schedule, interrupt a second month read for immedia
   tap(other,q,3,2,5,11,7);
   assert.equal(q.summary,'≈ Sleep — · Budget — Sleep?');
 });
+
+test('F07 round home separates intake from residual and preserves one-tap repeat and undo',()=>{
+  for (const [language,caption,intake,menu,repeat,undo] of [
+    ['en','Est. remaining','Intake today','More','Repeat','Undo'],
+    ['ru','Остаток сейчас','Выпито сегодня','Ещё','Повторить','Отмена'],
+    ['zh','当前估算剩余','今日摄入','更多','重复','撤销']
+  ]) {
+    const f=fakeFile(),clock={now:new Date(2026,11,15,12).getTime(),language};
+    const p=screen(f,clock);
+    tap(f,p,2,2,0,0,11,7);
+    assert.equal(p.face,'466px');
+    assert.equal(p.panel,'0px');
+    assert.equal(p.progress,'0px');
+    assert.equal(p.b12,menu);
+    const empty=new Map(f.files);
+    tap(f,p,1,7);
+    assert.deepEqual(f.files,empty);
+    tap(f,p,12);
+    assert.equal(p.face,'0px');
+    assert.equal(p.first,'0px');
+    assert.equal(p.b5,'+100');
+    tap(f,p,5);
+    assert.equal(p.progress,'144px');
+    clock.now+=5*HOUR;
+    tap(f,p,12,11);
+    assert.equal(p.caption,caption);
+    assert.equal(p.intake,intake+' 100 / 200 mg');
+    assert.equal(p.estimate,'≈ 52 mg');
+    assert.equal(p.repeatLabel,repeat);
+    assert.equal(p.undoLabel,undo);
+    p.k1();p.k1();f.drain();
+    assert.equal(p.progress,'288px');
+    assert.equal(p.estimate,'≈ 152 mg');
+    tap(f,p,7);
+    assert.equal(p.progress,'144px');
+    assert.equal(p.estimate,'≈ 52 mg');
+    const before=new Map(f.files);
+    tap(f,p,12);
+    p.swipe({direction:'right'});f.drain();
+    assert.equal(p.face,'466px');
+    tap(f,p,12,12);
+    assert.equal(p.face,'466px');
+    tap(f,p,12,3,10);
+    assert.equal(p.face,'466px');
+    tap(f,p,12,10,10);
+    assert.equal(p.face,'466px');
+    tap(f,p,12,2,10);
+    assert.equal(p.face,'466px');
+    assert.deepEqual(f.files,before);
+    p.onDestroy();
+  }
+});

@@ -19,6 +19,14 @@ export function surface(page,system) {
   function draw(screen,title,value,note,buttons,exit,footer) {
     release();
     u.screen=screen;
+    const home=screen==='home',menu=screen==='more';
+    page.bg=home || menu?'#0c0e12':themes[u.prefs.theme || 0];
+    page.face=home?'466px':'0px';
+    page.panel=home?'0px':'466px';
+    page.heading=menu?'0px':'76px';
+    page.centerWidth=menu?'106px':'88px';
+    page.first=menu?'0px':'43px';
+    page.lowerPair=menu?'49px':'43px';
     page.title=title;
     page.value=String(value);
     page.note=note;
@@ -29,14 +37,14 @@ export function surface(page,system) {
     page.summary='';
     page.strip='0px';
     page.footer='43px';
-    page.lower='43px';
+    page.lower=menu?'49px':'43px';
     back=exit;
     actions=[];
     for (let i=0;i<13;i++) {
       const pair=i<10?buttons[i]:(footer || [])[i-10];
       page['b'+i]=pair?pair[0]:'';
       actions[i]=pair && pair[1];
-      if (i<10) page['tone'+i]=actions[i]?'#18171b':page.bg;
+      if (i<10) page['tone'+i]=actions[i]?(menu?'#303640':'#18171b'):page.bg;
     }
     if (exit && !page.b10) { page.b10=t('back');actions[10]=exit; }
   }

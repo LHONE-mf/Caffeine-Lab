@@ -52,8 +52,8 @@ const { bundle, files } = readBin(process.argv[2]);
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 14);
-assert.equal(config.app.version.name, '0.1.13');
+assert.equal(config.app.version.code, 15);
+assert.equal(config.app.version.name, '0.1.14');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
@@ -72,7 +72,7 @@ function ViewModel(options) {
   assert(options && typeof options === 'object', 'Missing ViewModel options');
   Object.assign(this, options);
 }
-let scope='cf14_';
+let scope='cf15_';
 const stored = new Map();
 let timer,frame;
 let native;
@@ -156,12 +156,17 @@ function launch(path=root + route.pages[0] + '.js') {
   page.onShow();
   drain();
 }
+function face() {return page.render(page).children[0].children;}
+function panel() {return page.render(page).children[1].children;}
 function view() {
   const tree=page.render(page);
   assert.equal(tree.tag,'div');
   assert(tree.props.onBubbleEvents.swipe);
-  assert.equal(tree.children.length,12);
-  const children=tree.children.slice();
+  assert.equal(tree.children.length,2);
+  const children=panel().slice();
+  const heading=children.shift();
+  children.unshift(...heading.children);
+  assert.equal(children.length,12);
   assert.equal(children.splice(3,1)[0].children[0].tag,'canvas');
   const strip=children.splice(3,1)[0];
   assert.equal(textAt(strip.children[0]),page.summary);
@@ -170,12 +175,27 @@ function view() {
 function textAt(node) {return node.props.attrs.value();}
 function check(mg,value,limit='',time) {
   const nodes=view();
+  assert.equal(page.face,'466px');
+  assert.equal(textAt(face()[1]),'≈ '+value+' mg');
+  assert.equal(textAt(face()[2]),'Intake today '+mg+limit+' mg');
   assert.equal(textAt(nodes[0]),'Today '+mg+limit+' mg');
   assert.equal(textAt(nodes[1]),value+' mg');
   assert.equal(textAt(nodes[2]),page.note);
   if(time) assert.equal(textAt(nodes[8].children[0]),'25 mg · '+time);
 }
 function press(k) {
+  if (page.face==='466px') {
+    const home=face();
+    const button={0:home[5].children[0],1:home[5].children[1],7:home[6].children[1],
+      10:home[4],12:home[6].children[0]}[k];
+    if (button) {
+      assert.ok(textAt(button));
+      button.props.onBubbleEvents.click.call(page);
+      return;
+    }
+    press(12);
+    assert.equal(page.first,'0px');
+  }
   const nodes=view();
   const button=k===15?nodes[2]:nodes[4+Math.floor(Math.min(10,k)/2)].children[k>=10?k-10:k%2];
   assert.ok(textAt(button),'Empty key '+k+' on '+page.title);
@@ -277,20 +297,24 @@ function renderFrame(n) {
   draw();
   assert.equal(strokes,n);
 }
-const strip=page.render(page).children[4].children;
-assert.equal(textAt(strip[1]),'Reload');
-strip[1].props.onBubbleEvents.click.call(page);drain();
+assert.equal(textAt(face()[0]),'Est. remaining');
+assert.equal(page.progress,'144px');
+assert.equal(textAt(face()[6].children[0]),'More');
+tap(12);
+assert.equal(page.b11,'Reload');
+tap(11);
 assert.equal(page.summary,'≈ Sleep 52 · Budget 0 mg');
-renderFrame(2);
-strip[0].props.onBubbleEvents.click.call(page);drain();
+assert.equal(textAt(face()[4]),page.summary);
+assert.ok(!frame);
+tap(10);
 assert.equal(page.value,'0 mg');
 assert.ok(page.note.endsWith('R 52 mg'));
-tap(10);renderFrame(2);
-page.render(page).children[3].children[0].props.onBubbleEvents.click.call(page,{globalX:233});
+tap(10,12);renderFrame(2);
+panel()[2].children[0].props.onBubbleEvents.click.call(page,{globalX:233});
 drain();
 assert.equal(page.value,'R 100   M 0 mg');
 renderFrame(2);
-const plot=page.render(page).children[3].children[0];
+const plot=panel()[2].children[0];
 function select(x) {plot.props.onBubbleEvents.click.call(page,{globalX:x});}
 select(233);renderFrame(2);
 select(353);
@@ -343,7 +367,7 @@ assert.equal(page.b9,'No upper');
 tap(11);
 assert.equal(page.value,'R 100 → 180 mg');
 tap(10,12,0,10,10,10);
-renderFrame(2);
+assert.equal(page.face,'466px');
 assert.ok(!frame);
 assert.deepEqual(stored,beforeGraph);
 page.onDestroy();launch();
@@ -409,7 +433,7 @@ for (const kind of ['manual','copy','calculator']) {
   tap(0,9);
   const name=page.title;
   assert.equal(page.b4,'Favorite +');
-  const slot='internal://app/cf14_';
+  const slot='internal://app/cf15_';
   const before=stored.get(slot+'d0a.json');
   assert.ok(before);
   if (kind==='manual') {
@@ -487,7 +511,7 @@ for (const version of [2,3]) {
   if(version===3) {old(8);old(5,2);old(6,0);}
   page.onDestroy();
   // Optional format fixtures only. The test HAP never imports older files.
-  scope='cf14_';
+  scope='cf15_';
   for (const [key,value] of [...stored]) stored.set(key.replace('cl2_',scope),value);
   const oldFiles=new Map(stored);
   launch();

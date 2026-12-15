@@ -1,42 +1,62 @@
 <div class="container" style="background-color: {{ bg }};" onswipe="swipe">
-  <text class="title">{{ title }}</text>
-  <text class="value" onclick="k16">{{ value }}</text>
-  <text class="note" onclick="k15">{{ note }}</text>
-  <div class="frame" style="height: {{ chart }};">
-    <canvas ref="plot" class="plot" onclick="plotTap"></canvas>
+  <div class="stack" style="height: {{ face }};">
+    <text class="caption">{{ caption }}</text>
+    <text class="readout" style="font-size: {{ readout }};">{{ estimate }}</text>
+    <text class="daily" style="font-size: {{ daySize }};">{{ intake }}</text>
+    <div class="rail" style="background-color: {{ rail }};">
+      <div class="fill" style="width: {{ progress }}; background-color: {{ accent }};"></div>
+    </div>
+    <text class="hint" onclick="k10">{{ hint }}</text>
+    <div class="major">
+      <text class="primary" style="background-color: {{ accent }};" onclick="k0">{{ b0 }}</text>
+      <text class="repeat" style="color: {{ ink }};" onclick="k1">{{ repeatLabel }}</text>
+    </div>
+    <div class="minor">
+      <text class="option" onclick="k12">{{ b12 }}</text>
+      <text class="option" style="color: {{ ink }};" onclick="k7">{{ undoLabel }}</text>
+    </div>
   </div>
-  <div class="row" style="height: {{ strip }};">
-    <text class="summary" onclick="k10">{{ summary }}</text>
-    <text class="nav" onclick="k11">{{ b11 }}</text>
-  </div>
-  <div class="adjust" style="height: {{ track }};">
-    <text class="step" onclick="k13">{{ minus }}</text>
-    <slider class="knob" ref="knob" min="0" max="100" value="50" onchange="turn"></slider>
-    <text class="step" onclick="k14">{{ plus }}</text>
-  </div>
-  <div class="row">
-    <text class="key" style="background-color: {{ tone0 }};" onclick="k0">{{ b0 }}</text>
-    <text class="key" style="background-color: {{ tone1 }};" onclick="k1">{{ b1 }}</text>
-  </div>
-  <div class="row">
-    <text class="key" style="background-color: {{ tone2 }};" onclick="k2">{{ b2 }}</text>
-    <text class="key" style="background-color: {{ tone3 }};" onclick="k3">{{ b3 }}</text>
-  </div>
-  <div class="row" style="height: {{ lower }};">
-    <text class="key" style="background-color: {{ tone4 }};" onclick="k4">{{ b4 }}</text>
-    <text class="key" style="background-color: {{ tone5 }};" onclick="k5">{{ b5 }}</text>
-  </div>
-  <div class="row" style="height: {{ lower }};">
-    <text class="key" style="background-color: {{ tone6 }};" onclick="k6">{{ b6 }}</text>
-    <text class="key" style="background-color: {{ tone7 }};" onclick="k7">{{ b7 }}</text>
-  </div>
-  <div class="row" style="height: {{ lower }};">
-    <text class="key" style="background-color: {{ tone8 }};" onclick="k8">{{ b8 }}</text>
-    <text class="key" style="background-color: {{ tone9 }};" onclick="k9">{{ b9 }}</text>
-  </div>
-  <div class="row" style="height: {{ footer }};">
-    <text class="nav" onclick="k10">{{ b10 }}</text>
-    <text class="nav" onclick="k11">{{ b11 }}</text>
-    <text class="nav" onclick="k12">{{ b12 }}</text>
+  <div class="stack" style="height: {{ panel }};">
+    <div class="stack" style="height: {{ heading }};">
+      <text class="title">{{ title }}</text>
+      <text class="value" onclick="k16">{{ value }}</text>
+    </div>
+    <text class="note" onclick="k15">{{ note }}</text>
+    <div class="frame" style="height: {{ chart }};">
+      <canvas ref="plot" class="plot" onclick="plotTap"></canvas>
+    </div>
+    <div class="row" style="height: {{ strip }};">
+      <text class="summary" onclick="k10">{{ summary }}</text>
+    </div>
+    <div class="adjust" style="height: {{ track }};">
+      <text class="step" onclick="k13">{{ minus }}</text>
+      <slider class="knob" ref="knob" min="0" max="100" value="50" onchange="turn"></slider>
+      <text class="step" onclick="k14">{{ plus }}</text>
+    </div>
+    <div class="row" style="height: {{ first }};">
+      <text class="key" style="background-color: {{ tone0 }};" onclick="k0">{{ b0 }}</text>
+      <text class="key" style="background-color: {{ tone1 }};" onclick="k1">{{ b1 }}</text>
+    </div>
+    <div class="row" style="height: {{ lowerPair }};">
+      <text class="key" style="background-color: {{ tone2 }};" onclick="k2">{{ b2 }}</text>
+      <text class="key" style="background-color: {{ tone3 }};" onclick="k3">{{ b3 }}</text>
+    </div>
+    <div class="row" style="height: {{ lower }};">
+      <text class="key" style="background-color: {{ tone4 }};" onclick="k4">{{ b4 }}</text>
+      <text class="key" style="background-color: {{ tone5 }};" onclick="k5">{{ b5 }}</text>
+    </div>
+    <div class="row" style="height: {{ lower }};">
+      <text class="key" style="background-color: {{ tone6 }};" onclick="k6">{{ b6 }}</text>
+      <text class="key" style="background-color: {{ tone7 }};" onclick="k7">{{ b7 }}</text>
+    </div>
+    <div class="row" style="height: {{ lower }};">
+      <text class="key" style="background-color: {{ tone8 }};" onclick="k8">{{ b8 }}</text>
+      <text class="key" style="background-color: {{ tone9 }};" onclick="k9">{{ b9 }}</text>
+    </div>
+    <div class="row" style="height: {{ footer }};">
+      <text class="nav" onclick="k10">{{ b10 }}</text>
+      <text class="nav" style="width: {{ centerWidth }};" onclick="k11">{{ b11 }}</text>
+      <text class="nav" onclick="k12">{{ b12 }}</text>
+    </div>
   </div>
 </div>

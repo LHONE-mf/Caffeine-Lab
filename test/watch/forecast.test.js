@@ -56,12 +56,16 @@ test('F07 compact graph, limit meter, detail tap, cancellation and density fallb
   u.snapshot={now:0,rows:[{...defaults(),mg:100,lo:100,hi:100,at:0}]};
   u.draw('home','','','',[]);
   u.dashboard(200);
+  assert.equal(page.chart,'0px');
+  assert.equal(strokes,0);
+  u.draw('more','','','',[]);
+  u.dashboard(200,true);
   frame();
   assert.equal(strokes,2);
   assert.deepEqual(fills[2],[8,0,120,5]);
   u.plot({globalX:233});
   assert.equal(expanded,true);
-  u.dashboard(200);
+  u.dashboard(200,true);
   u.release();
   assert.equal(frame,null);
   u.snapshot.rows=null;

@@ -36,29 +36,31 @@ export function graphScreen(u,later,clear) {
     if (data) u.plan(data,u.reload);
     else draw('dense',t('graph'),'—',t('dense'),[],u.reload);
   });
-  u.dashboard=limit=>{
+  u.dashboard=(limit,menu)=>{
     const {now,rows}=u.snapshot;
-    page.footer='0px';
-    page.strip='34px';
-    page.lower='37px';
-    page.summary=t('wait');
-    const canvas=page.$refs && page.$refs.plot;
+    if (menu) page.strip='44px';
+    const status=page.hint;
+    function summary(text) {
+      page.summary=text;
+      if (!status) page.hint=text;
+    }
+    summary(t('wait'));
+    const canvas=menu && page.$refs && page.$refs.plot;
     if (canvas) page.chart='52px';
-    function failed() {page.chart='0px';page.summary='— '+t('error');}
+    function failed() {page.chart='0px';summary('— '+t('error'));}
     function display(data) {
-      if (!data) {page.chart='0px';page.summary='— '+t('dense');return;}
+      if (!data) {page.chart='0px';summary('— '+t('dense'));return;}
       try {
-        page.summary=u.overview(data.rows,now);
+        summary(u.overview(data.rows,now));
         if (!canvas) return;
         u.plot=()=>u.forecast(true);
         u.stopPlot=()=>{frame.cancel();u.plot=null;u.stopPlot=null;};
         frame.request(()=>{
-          if (!u.live || u.screen!=='home' || page.busy) return;
+          if (!u.live || u.screen!=='more' || page.busy) return;
           try {
             const s=series(data.rows,now,24,null,96,true);
             if (!s) {page.chart='0px';page.note=t('dense');return;}
-            const color=['#ff8798','#e7b783','#93e7ac','#83caff','#ffffff'][u.prefs.theme || 0];
-            paint(canvas.getContext('2d'),s,now,false,{limit,today:u.summary.today,color});
+            paint(canvas.getContext('2d'),s,now,false,{limit,today:u.summary.today,color:page.accent});
           } catch (e) {page.chart='0px';page.note=t('error')+' Canvas';}
         });
       } catch (e) {failed();}
