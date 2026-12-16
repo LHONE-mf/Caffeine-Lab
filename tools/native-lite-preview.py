@@ -101,7 +101,29 @@ def score_frame(frame, dest):
             "expected_screen": (red if dest.parent.name in ("current", "recipe", "model") else green) > 15000 and white > 50}
 
 
-def capture(sim, app, bundle, route, out):
+def follow(ws, out, deadline, result):
+    # A connection and a rendered launch page are not a completed route.
+    count = 0
+    while time.monotonic() < deadline:
+        try:
+            frame = ws.recv(timeout=1)
+            if isinstance(frame, bytes):
+                dest = out / f"step-{count:03}.jpg"
+                if struct.unpack_from(">IiiiiH", frame)[:5] != (0x12345678, 466, 466, 466, 466):
+                    raise ValueError("Invalid live frame")
+                dest.write_bytes(frame[40:])
+                count += 1
+        except TimeoutError:
+            pass
+        log = (out / "simulator.log").read_text(errors="replace")
+        markers = [line.split("F07 ")[-1] for line in log.splitlines() if "F07 " in line]
+        result.update(frame_count=count, markers=markers)
+        if "F07 FAIL" in log or "F07 PASS" in log:
+            result["expected_screen"] = "F07 PASS" in log and count > 10
+            return
+
+
+def capture(sim, app, bundle, route, out, replay=False):
     sid = uuid.uuid4().hex
     base = "lite" + sid[:16]
     pipe = pathlib.Path("/tmp") / (base + "_commandPipe")
@@ -122,10 +144,13 @@ def capture(sim, app, bundle, route, out):
                         "-lws", str(port), "-sid", sid]
                 with subprocess.Popen(args, cwd=sim.parent, stdout=log, stderr=subprocess.STDOUT) as proc:
                     try:
-                        deadline = time.monotonic() + 20
+                        deadline = time.monotonic() + (80 if replay else 20)
                         while time.monotonic() < deadline and proc.poll() is None:
                             try:
                                 with connect(f"ws://127.0.0.1:{port}/{sid}", open_timeout=2, close_timeout=1) as ws:
+                                    if replay:
+                                        follow(ws, out, deadline, result)
+                                        break
                                     if out.name.split("-")[0] in CHARTS:
                                         # The simulator first emits the launch screen, then the paced Canvas.
                                         for i in range(12):
