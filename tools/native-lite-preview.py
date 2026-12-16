@@ -101,9 +101,12 @@ def score_frame(frame, dest):
             "expected_screen": (red if dest.parent.name in ("current", "recipe", "model") else green) > 15000 and white > 50}
 
 
-def follow(ws, out, deadline, result):
+def follow(ws, out, deadline, result, pid):
     # A connection and a rendered launch page are not a completed route.
     count = 0
+    start = time.monotonic()
+    stage = ""
+    sampled = 0
     while time.monotonic() < deadline:
         try:
             frame = ws.recv(timeout=1)
@@ -118,6 +121,12 @@ def follow(ws, out, deadline, result):
         log = (out / "simulator.log").read_text(errors="replace")
         markers = [line.split("F07 ")[-1] for line in log.splitlines() if "F07 " in line]
         result.update(frame_count=count, markers=markers)
+        if out.name == "final-cycles" and (time.monotonic() - sampled >= 1 or (markers and stage != markers[-1])):
+            stage = markers[-1] if markers else "startup"
+            sampled = time.monotonic()
+            rss = subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+            with (out / "memory.tsv").open("a") as samples:
+                samples.write(f"{time.monotonic()-start:.3f}\t{count}\t{rss}\t{stage}\n")
         if "F07 FAIL" in log or "F07 PASS" in log:
             result["expected_screen"] = "F07 PASS" in log and count > 10
             return
@@ -144,12 +153,12 @@ def capture(sim, app, bundle, route, out, replay=False):
                         "-lws", str(port), "-sid", sid]
                 with subprocess.Popen(args, cwd=sim.parent, stdout=log, stderr=subprocess.STDOUT) as proc:
                     try:
-                        deadline = time.monotonic() + (80 if replay else 20)
+                        deadline = time.monotonic() + (210 if out.name == "final-cycles" else 80 if replay else 20)
                         while time.monotonic() < deadline and proc.poll() is None:
                             try:
                                 with connect(f"ws://127.0.0.1:{port}/{sid}", open_timeout=2, close_timeout=1) as ws:
                                     if replay:
-                                        follow(ws, out, deadline, result)
+                                        follow(ws, out, deadline, result, proc.pid)
                                         break
                                     if out.name.split("-")[0] in CHARTS:
                                         # The simulator first emits the launch screen, then the paced Canvas.

@@ -42,11 +42,12 @@ def inject(hap, dest, build, mode):
     assert hashlib.sha256(raw).hexdigest() == HASHES[build]
     app, bundle, route = native.unpack(hap, dest)
     page = app / (route + ".js")
-    driver = pathlib.Path(__file__).with_name("f07-live.js").read_text()
+    cycles = mode == "cycles"
+    driver = pathlib.Path(__file__).with_name("f07-cycles.js" if cycles else "f07-live.js").read_text()
+    params = "ViewModel,requireNative" + (",setTimeout,clearTimeout" if cycles else "")
+    args = "12" if cycles else json.dumps(steps(build, mode), separators=(",",":")) + (",35" if mode == "fast" else ",360")
     script = ("\n".join(line.strip() for line in driver.splitlines() if not line.startswith("//"))
-              + "\nreplay(function(ViewModel,requireNative){return " + page.read_text().strip()
-              + "\n}," + json.dumps(steps(build, mode), separators=(",",":"))
-              + (",35);" if mode=="fast" else ",360);"))
+              + "\nreplay(function(" + params + "){return " + page.read_text().strip() + "\n}," + args + ");")
     assert len(script.encode()) <= 49152
     page.write_text(script)
     return app, bundle, route
@@ -54,9 +55,9 @@ def inject(hap, dest, build, mode):
 
 def run(sim, root, inputs):
     results = {}
-    for build, hap in zip(HASHES, inputs, strict=True):
+    for build, hap in zip(list(HASHES)[:1] if len(inputs)==1 else HASHES, inputs, strict=True):
         modes = ["focus","plain","fast","empty","typical"] if build == "final" else ["focus"]
-        for mode in modes:
+        for mode in (["cycles"] if len(inputs)==1 else modes):
             name = build + "-" + mode
             out = root / name
             out.mkdir(parents=True, exist_ok=True)
