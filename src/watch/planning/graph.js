@@ -144,7 +144,7 @@ export function graphScreen(u,later,clear) {
         }
         draw('graph',t('graph'),'','',[
           [day?'12/24/48':hours+' h',scale],[t('editDay'),date],
-          [t('range')+' '+t(bounds?'on':'off'),()=>{bounds=!bounds;page.b2=t('range')+' '+t(bounds?'on':'off');show();}],
+          [t('range')+' '+t(bounds?'on':'off'),()=>{bounds=!bounds;page.b2=t('range')+' '+t(bounds?'on':'off');if (u.arrange) u.arrange();show();}],
           [t('peak'),()=>metrics(u,s.peak,pts[index],view,!day && s.peak.at===moment)]
         ],u.reload,[null,[t('reload'),u.forecast],u.plan?[t('plan'),()=>u.plan(data,view)]:null]);
         bind(s,index,i=>{index=i;show();},detail?null:()=>{detail=true;view();});

@@ -1,4 +1,4 @@
-export const themes=['#5e1927','#43291e','#14532d','#143454','#242424'];
+export const themes=['#ff8975','#e7ba8d','#86dfbe','#90c7ff','#f0f1f3'];
 export const languages=['auto','ru','en','zh'];
 export function language(pref,system) {
   const name=pref && pref!=='auto'?pref:String(system || '').slice(0,2).toLowerCase();

@@ -52,8 +52,8 @@ const { bundle, files } = readBin(process.argv[2]);
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 15);
-assert.equal(config.app.version.name, '0.1.14');
+assert.equal(config.app.version.code, 16);
+assert.equal(config.app.version.name, '0.1.15');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
@@ -72,7 +72,7 @@ function ViewModel(options) {
   assert(options && typeof options === 'object', 'Missing ViewModel options');
   Object.assign(this, options);
 }
-let scope='cf15_';
+let scope='cf16_';
 const stored = new Map();
 let timer,frame;
 let native;
@@ -163,16 +163,13 @@ function view() {
   assert.equal(tree.tag,'div');
   assert(tree.props.onBubbleEvents.swipe);
   assert.equal(tree.children.length,2);
-  const children=panel().slice();
-  const heading=children.shift();
-  children.unshift(...heading.children);
-  assert.equal(children.length,12);
-  assert.equal(children.splice(3,1)[0].children[0].tag,'canvas');
-  const strip=children.splice(3,1)[0];
-  assert.equal(textAt(strip.children[0]),page.summary);
-  return children;
+  const nodes=panel();
+  assert.equal(nodes.length,13);
+  assert.equal(nodes[2].children[0].tag,'canvas');
+  assert.equal(textAt(nodes[3].children[0]),page.summary);
+  return nodes[0].children.concat(nodes[1]);
 }
-function textAt(node) {return node.props.attrs.value();}
+function textAt(node) {const v=node.props.attrs.value;return typeof v==='function'?v():v;}
 function check(mg,value,limit='',time) {
   const nodes=view();
   assert.equal(page.face,'466px');
@@ -181,25 +178,34 @@ function check(mg,value,limit='',time) {
   assert.equal(textAt(nodes[0]),'Today '+mg+limit+' mg');
   assert.equal(textAt(nodes[1]),value+' mg');
   assert.equal(textAt(nodes[2]),page.note);
-  if(time) assert.equal(textAt(nodes[8].children[0]),'25 mg · '+time);
+  if(time) assert.equal(page.b8,'25 mg · '+time);
+}
+function click(button) {
+  assert.ok(textAt(button),'Empty key on '+page.title);
+  button.props.onBubbleEvents.click.call(page);
 }
 function press(k) {
   if (page.face==='466px') {
     const home=face();
     const button={0:home[5].children[0],1:home[5].children[1],7:home[6].children[1],
       10:home[4],12:home[6].children[0]}[k];
-    if (button) {
-      assert.ok(textAt(button));
-      button.props.onBubbleEvents.click.call(page);
-      return;
-    }
+    if (button) return click(button);
     press(12);
-    assert.equal(page.first,'0px');
+    assert.equal(page.route,'more');
   }
-  const nodes=view();
-  const button=k===15?nodes[2]:nodes[4+Math.floor(Math.min(10,k)/2)].children[k>=10?k-10:k%2];
-  assert.ok(textAt(button),'Empty key '+k+' on '+page.title);
-  button.props.onBubbleEvents.click.call(page);
+  const nodes=panel();
+  if(page.route==='more' && k>=4 && k<=6) return click(nodes[5].children[k-4]);
+  if(page.route==='number') {
+    const digit=[1,2,3,4,5,6,7,8,9,15,0,12].indexOf(k);
+    if(digit>=0) return click(nodes[6].children[Math.floor(digit/3)].children[digit%3]);
+  }
+  let slot=page.idList.split(',').indexOf(String(k));
+  if(slot<0 && page.pager) {
+    click(nodes[11].children[0]);
+    slot=page.idList.split(',').indexOf(String(k));
+  }
+  assert.ok(slot>=0,'Missing '+k+' in '+page.route+' '+page.idList);
+  return click(slot<8?nodes[7+Math.floor(slot/2)].children[slot%2]:nodes[12].children[slot-8]);
 }
 function tap(...keys) {for(const key of keys){press(key);drain();}}
 function save(key) {
@@ -433,7 +439,7 @@ for (const kind of ['manual','copy','calculator']) {
   tap(0,9);
   const name=page.title;
   assert.equal(page.b4,'Favorite +');
-  const slot='internal://app/cf15_';
+  const slot='internal://app/cf16_';
   const before=stored.get(slot+'d0a.json');
   assert.ok(before);
   if (kind==='manual') {
@@ -511,7 +517,7 @@ for (const version of [2,3]) {
   if(version===3) {old(8);old(5,2);old(6,0);}
   page.onDestroy();
   // Optional format fixtures only. The test HAP never imports older files.
-  scope='cf15_';
+  scope='cf16_';
   for (const [key,value] of [...stored]) stored.set(key.replace('cl2_',scope),value);
   const oldFiles=new Map(stored);
   launch();

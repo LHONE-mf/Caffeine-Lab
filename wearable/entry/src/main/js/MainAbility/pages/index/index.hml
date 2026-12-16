@@ -18,8 +18,8 @@
   </div>
   <div class="stack" style="height: {{ panel }};">
     <div class="stack" style="height: {{ heading }};">
-      <text class="title">{{ title }}</text>
-      <text class="value" onclick="k16">{{ value }}</text>
+      <text class="title" style="font-size: {{ titleSize }}; color: {{ accent }};">{{ title }}</text>
+      <text class="value" style="font-size: {{ valueSize }};" onclick="k16">{{ value }}</text>
     </div>
     <text class="note" onclick="k15">{{ note }}</text>
     <div class="frame" style="height: {{ chart }};">
@@ -33,30 +33,56 @@
       <slider class="knob" ref="knob" min="0" max="100" value="50" onchange="turn"></slider>
       <text class="step" onclick="k14">{{ plus }}</text>
     </div>
-    <div class="row" style="height: {{ first }};">
-      <text class="key" style="background-color: {{ tone0 }};" onclick="k0">{{ b0 }}</text>
-      <text class="key" style="background-color: {{ tone1 }};" onclick="k1">{{ b1 }}</text>
+    <div class="row" style="height: {{ quick }};">
+      <text class="dose" onclick="k4">{{ b4 }}</text>
+      <text class="dose" onclick="k5">{{ b5 }}</text>
+      <text class="dose" onclick="k6">{{ b6 }}</text>
     </div>
-    <div class="row" style="height: {{ lowerPair }};">
-      <text class="key" style="background-color: {{ tone2 }};" onclick="k2">{{ b2 }}</text>
-      <text class="key" style="background-color: {{ tone3 }};" onclick="k3">{{ b3 }}</text>
+    <div class="stack" style="height: {{ keypad }};">
+      <div class="keys">
+        <text class="digit" onclick="k1">1</text>
+        <text class="digit" onclick="k2">2</text>
+        <text class="digit" onclick="k3">3</text>
+      </div>
+      <div class="keys">
+        <text class="digit" onclick="k4">4</text>
+        <text class="digit" onclick="k5">5</text>
+        <text class="digit" onclick="k6">6</text>
+      </div>
+      <div class="keys">
+        <text class="digit" onclick="k7">7</text>
+        <text class="digit" onclick="k8">8</text>
+        <text class="digit" onclick="k9">9</text>
+      </div>
+      <div class="keys">
+        <text class="digit" onclick="k15">.</text>
+        <text class="digit" onclick="k0">0</text>
+        <text class="digit" onclick="k12">Del</text>
+      </div>
     </div>
-    <div class="row" style="height: {{ lower }};">
-      <text class="key" style="background-color: {{ tone4 }};" onclick="k4">{{ b4 }}</text>
-      <text class="key" style="background-color: {{ tone5 }};" onclick="k5">{{ b5 }}</text>
+    <div class="row" style="height: {{ row0 }};">
+      <text class="card" style="width: {{ wide0 }}; font-size: {{ size0 }}; background-color: {{ tone0 }};" onclick="s0">{{ line0 }}</text>
+      <text class="card" style="width: {{ side0 }}; font-size: {{ size1 }}; background-color: {{ tone1 }};" onclick="s1">{{ line1 }}</text>
     </div>
-    <div class="row" style="height: {{ lower }};">
-      <text class="key" style="background-color: {{ tone6 }};" onclick="k6">{{ b6 }}</text>
-      <text class="key" style="background-color: {{ tone7 }};" onclick="k7">{{ b7 }}</text>
+    <div class="row" style="height: {{ row1 }};">
+      <text class="card" style="width: {{ wide1 }}; font-size: {{ size2 }}; background-color: {{ tone2 }};" onclick="s2">{{ line2 }}</text>
+      <text class="card" style="width: {{ side1 }}; font-size: {{ size3 }}; background-color: {{ tone3 }};" onclick="s3">{{ line3 }}</text>
     </div>
-    <div class="row" style="height: {{ lower }};">
-      <text class="key" style="background-color: {{ tone8 }};" onclick="k8">{{ b8 }}</text>
-      <text class="key" style="background-color: {{ tone9 }};" onclick="k9">{{ b9 }}</text>
+    <div class="row" style="height: {{ row2 }};">
+      <text class="card" style="width: {{ wide2 }}; font-size: {{ size4 }}; background-color: {{ tone4 }};" onclick="s4">{{ line4 }}</text>
+      <text class="card" style="width: {{ side2 }}; font-size: {{ size5 }}; background-color: {{ tone5 }};" onclick="s5">{{ line5 }}</text>
+    </div>
+    <div class="row" style="height: {{ row3 }};">
+      <text class="card" style="width: {{ wide3 }}; font-size: {{ size6 }}; background-color: {{ tone6 }};" onclick="s6">{{ line6 }}</text>
+      <text class="card" style="width: {{ side3 }}; font-size: {{ size7 }}; background-color: {{ tone7 }};" onclick="s7">{{ line7 }}</text>
+    </div>
+    <div class="row" style="height: {{ turnHeight }};">
+      <text class="pager" style="color: {{ accent }};" onclick="s11">{{ pager }}</text>
     </div>
     <div class="row" style="height: {{ footer }};">
-      <text class="nav" onclick="k10">{{ b10 }}</text>
-      <text class="nav" style="width: {{ centerWidth }};" onclick="k11">{{ b11 }}</text>
-      <text class="nav" onclick="k12">{{ b12 }}</text>
+      <text class="nav" onclick="s8">{{ nav0 }}</text>
+      <text class="middle" style="color: {{ accent }};" onclick="s9">{{ nav1 }}</text>
+      <text class="nav" onclick="s10">{{ nav2 }}</text>
     </div>
   </div>
 </div>

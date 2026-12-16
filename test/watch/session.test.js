@@ -319,3 +319,53 @@ test('F07 round home separates intake from residual and preserves one-tap repeat
     p.onDestroy();
   }
 });
+
+test('F07 visible cards, adjacent release, single repeat, undo and persisted display',()=>{
+  const f=fakeFile(),clock={now:Date.UTC(2026,0,1,12)};
+  let p=screen(f,clock);
+  const slot=i=>{p['s'+i]();f.drain();};
+  const writes=()=>f.calls.filter(c=>c.write).length;
+  tap(f,p,6,12,4);
+  assert.equal(p.intake,'Intake today 60 mg');
+  const before=writes();
+  tap(f,p,0);
+  p.swipe({direction:'right'});f.drain();
+  assert.equal(p.route,'home');
+  tap(f,p,1);
+  assert.equal(writes(),before);
+  clock.now+=301;
+  p.k1();p.k1();f.drain();
+  assert.equal(p.intake,'Intake today 120 mg');
+  tap(f,p,7);
+  assert.equal(p.intake,'Intake today 60 mg');
+  tap(f,p,12);
+  slot(4);
+  assert.equal(p.route,'settings');
+  slot(4);
+  assert.equal(p.route,'display');
+  const initial=p.accent;
+  slot(2);
+  assert.notEqual(p.accent,initial);
+  const accent=p.accent;
+  for(const name of ['RU','EN','ZH','EN','RU']) {slot(0);assert.equal(p.value,name);}
+  slot(10);
+  p.onDestroy();
+  p=screen(f,clock);
+  assert.equal(p.accent,accent);
+  assert.equal(p.intake,'Выпито сегодня 60 mg');
+  const mark=writes();
+  tap(f,p,12);
+  slot(2);
+  assert.equal(p.route,'history');
+  assert.match(p.line5,/Удалить/);
+  slot(5);
+  assert.equal(p.route,'confirm');
+  slot(0);
+  slot(8);
+  tap(f,p,0);
+  p.swipe({direction:'up'});
+  assert.match(p.pager,/2 \/ 2/);
+  p.swipe({direction:'down'});
+  assert.match(p.pager,/1 \/ 2/);
+  assert.equal(writes(),mark);
+});

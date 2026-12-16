@@ -9,6 +9,7 @@ export function session(file,later,clear,prefix) {
     let phase='OPEN';
     const page=u.page;
     if (page.busy || !u.live) return;
+    if (write && u.now()>=u.swiped && u.now()-u.swiped<300) return;
     const now=u.now();
     const offset=-new Date(now).getTimezoneOffset();
     u.release();

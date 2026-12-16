@@ -39,7 +39,6 @@ export function homeScreen(u) {
     page.repeatLabel=t('repeat');
     page.undoLabel=t('undo');
     page.ink=has?'#ffffff':'#99a1ad';
-    page.accent=['#ff8798','#e7b783','#93e7ac','#83caff','#ffffff'][u.prefs.theme || 0];
     page.rail=limit?'#363e49':page.bg;
     page.progress=(limit?Math.round(288*Math.min(1,s.today/limit)):0)+'px';
     page.hint=(message || over)?note:'';

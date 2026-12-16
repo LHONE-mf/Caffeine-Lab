@@ -73,11 +73,11 @@ export function drinks(u) {
     }
     if (!u.hasRecords || u.hotSeq===u.seq) { shortcuts(favs,u.hasRecords?u.hot:[],0);return; }
     shortcuts(favs,[],0);
-    u.page.b2=u.t('wait');
+    u.page.note=u.t('wait');
     u.background(frequent,rows=>{
       u.hotSeq=u.seq;
       u.hot=rows.map(row=>list(u.root).find(item=>item.id===row.id)).filter(Boolean);
       shortcuts(favs,u.hot,0);
-    },()=>{u.page.b2=t('error');});
+    },()=>{u.page.note=t('error');});
   };
 }
