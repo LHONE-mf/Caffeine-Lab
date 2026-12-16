@@ -156,9 +156,6 @@ def capture(sim, app, bundle, route, out, replay=False, observer=None):
                         deadline = time.monotonic() + (210 if out.name == "final-cycles" else 80 if replay else 20)
                         if observer:
                             deadline = time.monotonic() + 450
-                            if out.name != "stream":
-                                observer(None, out, deadline, result, proc.pid)
-                                return result
                         while time.monotonic() < deadline and proc.poll() is None:
                             try:
                                 with connect(f"ws://127.0.0.1:{port}/{sid}", open_timeout=2, close_timeout=1) as ws:

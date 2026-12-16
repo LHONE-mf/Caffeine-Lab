@@ -10,7 +10,8 @@ from importlib import import_module
 
 replay = import_module("f07-replay")
 native = replay.native
-MODES = ("full", "stream", "quietCanvas", "idle", "points", "plain", "prior")
+# The full stream arm is already complete. Simulator needs a connected client.
+MODES = ("quietCanvas", "idle", "points", "plain", "prior", "quietPoints")
 
 
 def inject(hap, dest, mode):
@@ -20,7 +21,7 @@ def inject(hap, dest, mode):
     driver = pathlib.Path(__file__).with_name("f07-cycles.js").read_text()
     script = ("\n".join(line.strip() for line in driver.splitlines() if not line.startswith("//"))
               + "\nreplay(function(ViewModel,requireNative,setTimeout,clearTimeout){return "
-              + page.read_text().strip() + "\n}," + json.dumps(mode) + ");")
+              + page.read_text().strip() + "\n}," + json.dumps("points" if mode == "quietPoints" else mode) + ");")
     assert len(script.encode()) <= 49152
     page.write_text(script)
     # Count paint entries. Only the negative control discards drawing commands,
@@ -30,7 +31,7 @@ def inject(hap, dest, mode):
     needle = 'n.fillStyle="#111216"'
     assert code.count(needle) == 1
     hook = 'console.warn("PAINT_CONTOUR");'
-    if mode == "quietCanvas":
+    if mode in ("quietCanvas", "quietPoints"):
         hook += 'var noop=function(){};n={fillRect:noop,beginPath:noop,moveTo:noop,lineTo:noop,stroke:noop};'
     code = code.replace(needle, hook + needle)
     assert len(code.encode()) <= 49152
@@ -45,15 +46,12 @@ def monitor(ws, out, deadline, result, pid):
     count = 0
     with (out / "samples.tsv").open("w") as samples:
         while time.monotonic() < deadline:
-            if ws is None:
-                time.sleep(0.13)
-            else:
-                try:
-                    frame = ws.recv(timeout=0.13)
-                    if isinstance(frame, bytes):
-                        count += 1
-                except TimeoutError:
-                    pass
+            try:
+                frame = ws.recv(timeout=0.13)
+                if isinstance(frame, bytes):
+                    count += 1
+            except TimeoutError:
+                pass
             log = (out / "simulator.log").read_text(errors="replace")
             marker = log.rsplit("F07 ", 1)[-1].partition("\n")[0] if "F07 " in log else "startup"
             now = time.monotonic() - start
