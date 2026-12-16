@@ -10,25 +10,7 @@ on:
 permissions:
   contents: read
 jobs:
-  inputs:
-    runs-on: ubuntu-latest
-    outputs:
-      replay: ${{ steps.check.outputs.replay }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - id: check
-        if: github.event_name == 'pull_request' && github.event.pull_request.number == 10
-        run: |
-          baseline=5011c0587d9caa381cab9677bafdaf1597148e4a
-          git cat-file -e "$baseline"
-          if git diff --quiet "$baseline" HEAD -- src wearable; then
-            echo "replay=true" >> "$GITHUB_OUTPUT"
-          fi
   build:
-    needs: inputs
-    if: needs.inputs.outputs.replay != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -135,13 +117,7 @@ jobs:
           retention-days: 30
 
   preview:
-    needs: [inputs, build]
-    if: always() && !cancelled() && (needs.build.result == 'success' || needs.inputs.outputs.replay == 'true')
-    permissions:
-      contents: read
-      actions: read
-    env:
-      REPLAY: ${{ needs.inputs.outputs.replay }}
+    needs: build
     runs-on: macos-15
     timeout-minutes: 25
     steps:
@@ -149,22 +125,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Fetch previously built F07 artifacts
-        if: env.REPLAY == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for id in 49768142110 49472460773; do
-            gh run download "$id" --name "caffeinelab-metadata-$id" -D "$RUNNER_TEMP/$id"
-            (cd "$RUNNER_TEMP/$id" && shasum -a 256 -c SHA256SUMS)
-          done
       - uses: actions/download-artifact@v4
-        if: env.REPLAY != 'true'
         with:
           name: caffeinelab-metadata-${{ github.run_id }}
           path: ${{ runner.temp }}/candidate
       - name: Verify artifact
-        if: env.REPLAY != 'true'
         run: |
           cd "$RUNNER_TEMP/candidate"
           shasum -a 256 -c SHA256SUMS
@@ -203,12 +168,7 @@ jobs:
           set -euo pipefail
           python -m pip install websockets==15.0.1 Pillow==12.0.0
           mkdir -p "$RUNNER_TEMP/native-preview"
-          if [[ "$REPLAY" == true ]]; then
-            python tools/f07-plateau.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" \
-              "$RUNNER_TEMP"/{49768142110,49472460773}/CaffeineLab-metadata-unsigned.hap
-          else
-            python tools/native-lite-preview.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" "$RUNNER_TEMP/candidate/CaffeineLab-metadata-unsigned.hap"
-          fi
+          python tools/native-lite-preview.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" "$RUNNER_TEMP/candidate/CaffeineLab-metadata-unsigned.hap"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
