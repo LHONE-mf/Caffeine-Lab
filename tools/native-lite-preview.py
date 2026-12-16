@@ -70,7 +70,7 @@ def drain(listener, filename):
         pass
 
 
-CHARTS = ("graph", "rangeOn", "historical", "more", "compare", "short", "long")
+CHARTS = ("graph", "reloaded", "rangeOn", "historical", "more", "compare", "short", "long")
 
 
 def score_frame(frame, dest):

@@ -29,9 +29,9 @@
       <text class="summary" onclick="k10">{{ summary }}</text>
     </div>
     <div class="adjust" style="height: {{ track }};">
-      <text class="step" onclick="k13">{{ minus }}</text>
-      <slider class="knob" ref="knob" min="0" max="100" value="50" onchange="turn"></slider>
-      <text class="step" onclick="k14">{{ plus }}</text>
+      <text class="step" style="width: {{ stepWidth }}; height: {{ stepSize }};" onclick="k13">{{ minus }}</text>
+      <slider class="knob" style="width: {{ axisWidth }}; height: {{ axisHeight }};" ref="knob" min="0" max="100" value="50" onchange="turn"></slider>
+      <text class="step" style="width: {{ stepWidth }}; height: {{ stepSize }};" onclick="k14">{{ plus }}</text>
     </div>
     <div class="row" style="height: {{ quick }};">
       <text class="dose" onclick="k4">{{ b4 }}</text>
@@ -80,9 +80,9 @@
       <text class="pager" style="color: {{ accent }};" onclick="s11">{{ pager }}</text>
     </div>
     <div class="row" style="height: {{ footer }};">
-      <text class="nav" onclick="s8">{{ nav0 }}</text>
+      <text class="nav" style="font-size: {{ navSize }};" onclick="s8">{{ nav0 }}</text>
       <text class="middle" style="color: {{ accent }};" onclick="s9">{{ nav1 }}</text>
-      <text class="nav" onclick="s10">{{ nav2 }}</text>
+      <text class="nav" style="font-size: {{ navSize }};" onclick="s10">{{ nav2 }}</text>
     </div>
   </div>
 </div>

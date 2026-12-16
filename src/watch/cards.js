@@ -6,7 +6,7 @@ const layouts={
   more:'9 2 3', entry:'0 12 35 46',
   catalog:'01 2 34 56|7', range:'0 1 2', time:'0 12 34 5',
   calc:'0 1 23 45|67 89', detail:'0:1 2:3 4 5',
-  graph:'01 23', metrics:'01 23 4:5 6:7', plan:'0:1 2:3 4:5 67|8 9',
+  graph:'01 23', graphTools:'1 2 3 4', metrics:'01 23 4:5 6:7', plan:'0:1 2:3 4:5 67|8 9',
   help:'0:1 2:3 4:5 6:7|8:9', pick:'01 2', simulation:'01 23 4 5|6:7 8:9',
   confirm:'0 1', error:'0'
 };
@@ -60,6 +60,7 @@ export function cards(u) {
     const s=u.screen;
     index=0;
     let spec=layouts[s] || '';
+    if (s==='graph' && u.enabled(4)) spec='04';
     if (s==='history') {
       let n=2;
       spec='01';
@@ -81,9 +82,13 @@ export function cards(u) {
     })).filter(group=>group.length);
     if (!sections.length) sections=[[]];
     const menu=s==='more',number=s==='number';
+    p.navSize=s==='graph' && u.enabled(4)?'22px':'18px';
+    p.axisWidth='206px';
+    p.axisHeight='24px';
+    p.stepSize='34px';p.stepWidth='52px';
     p.heading=menu?'0px':'72px';
     p.keypad=number?'216px':'0px';
-    p.quick=menu?'54px':'0px';
+    p.quick=menu?'66px':'0px';
     p.footer=s==='loading'?'0px':'52px';
     p.first='0px';
     p.titleSize=String(p.title).length>18 || s==='graph'?'18px':'22px';

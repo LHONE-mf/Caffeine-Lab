@@ -140,15 +140,28 @@ export function graphScreen(u,later,clear) {
             const d=new Date(Math.floor(n/10000),Math.floor(n/100)%100-1,n%100);
             if (n>Number(localStamp(u.now()).slice(0,8)) || Number(localStamp(d.getTime()).slice(0,8))!==n) throw Error('Date');
             day=n;detail=true;view();
-          },view);
+          },chart);
         }
-        draw('graph',t('graph'),'','',[
-          [day?'12/24/48':hours+' h',scale],[t('editDay'),date],
-          [t('range')+' '+t(bounds?'on':'off'),()=>{bounds=!bounds;page.b2=t('range')+' '+t(bounds?'on':'off');if (u.arrange) u.arrange();show();}],
-          [t('peak'),()=>metrics(u,s.peak,pts[index],view,!day && s.peak.at===moment)]
-        ],u.reload,[null,[t('reload'),u.forecast],u.plan?[t('plan'),()=>u.plan(data,view)]:null]);
-        bind(s,index,i=>{index=i;show();},detail?null:()=>{detail=true;view();});
-        show();
+        function tools() {
+          draw('graphTools',t('graph'),page.value,page.title,[
+            null,[t('editDay'),date],
+            [t('range')+' '+t(bounds?'on':'off'),()=>{bounds=!bounds;chart();}],
+            [t('peak'),()=>metrics(u,s.peak,pts[index],chart,!day && s.peak.at===moment)],
+            [t('reload'),u.forecast]
+          ],chart);
+        }
+        function chart() {
+          draw('graph',t('graph'),'','',[
+            [day?'12/24/48':hours+' h',scale],null,null,null,[t('menu'),tools]
+          ],u.reload,[null,null,u.plan?[t('plan'),()=>u.plan(data,view)]:null]);
+          bind(s,index,i=>{index=i;show();},detail?null:()=>{detail=true;view();});
+          page.track='54px';
+          page.axisWidth='126px';
+          page.axisHeight='10px';
+          page.stepSize='48px';page.stepWidth='84px';
+          show();
+        }
+        chart();
       }
       view();
     });

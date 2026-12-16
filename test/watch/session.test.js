@@ -233,7 +233,7 @@ test('F07 home, detailed curve and Plan share Python M01, refresh and return wit
   assert.equal(p.summary,'≈ Sleep 2 · Budget 100 mg');
   tap(f,p,9);
   assert.equal(p.value,'R '+five+'   M '+five+' mg');
-  tap(f,p,3);
+  tap(f,p,4,3);
   assert.equal(p.title,'M · Now');
   tap(f,p,10,10);
   clock.now+=7*HOUR;
@@ -368,4 +368,32 @@ test('F07 visible cards, adjacent release, single repeat, undo and persisted dis
   p.swipe({direction:'down'});
   assert.match(p.pager,/1 \/ 2/);
   assert.equal(writes(),mark);
+});
+
+test('More ignores swipe releases and accepts one quick dose at the 300 ms boundary',()=>{
+  for (const [i,mg] of [60,100,150].entries()) {
+    const f=fakeFile(),clock={now:Date.UTC(2026,0,1,12)};
+    const p=screen(f,clock);
+    tap(f,p,6,12);
+    const files=new Map(f.files);
+    p.swipe({direction:'up'});
+    tap(f,p,i+4);
+    clock.now+=299;
+    tap(f,p,i+4);
+    assert.deepEqual(f.files,files);
+    assert.equal(p.route,'more');
+    clock.now++;
+    p['k'+(i+4)]();
+    p['k'+(4+(i+1)%3)]();
+    f.drain();
+    assert.equal(p.intake,'Intake today '+mg+' mg');
+    tap(f,p,7);
+    assert.equal(p.intake,'Intake today 0 mg');
+    tap(f,p,12);
+    p.swipe({direction:'right'});f.drain();
+    assert.equal(p.route,'home');
+    const before=new Map(f.files);
+    tap(f,p,i+4,1);
+    assert.deepEqual(f.files,before);
+  }
 });

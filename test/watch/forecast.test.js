@@ -21,7 +21,10 @@ test('F03 globalX, crown, historical mass and vd, cancel pending frame',()=>{
   assert.equal(page.value,'R 100   M 0 mg');
   u.press(16);assert.ok(focus);
   u.turn({value:51});assert.notEqual(page.value,'R 100   M 0 mg');
-  u.plot({globalX:233});u.press(3);
+  u.plot({globalX:233});u.press(4);
+  assert.equal(u.screen,'graphTools');
+  assert.ok(!focus);
+  u.press(3);
   assert.equal(fn,null);
   assert.ok(!focus);
   assert.equal(page.value,'89 mg');
