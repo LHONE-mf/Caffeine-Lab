@@ -132,7 +132,7 @@ def follow(ws, out, deadline, result, pid):
             return
 
 
-def capture(sim, app, bundle, route, out, replay=False, observer=None):
+def capture(sim, app, bundle, route, out, replay=False, observer=None, screen_mode=None):
     sid = uuid.uuid4().hex
     base = "lite" + sid[:16]
     pipe = pathlib.Path("/tmp") / (base + "_commandPipe")
@@ -151,11 +151,13 @@ def capture(sim, app, bundle, route, out, replay=False, observer=None):
                         "-or", "466", "466", "-cr", "466", "466", "-j", str(app),
                         "-n", bundle, "-url", route, "-s", base,
                         "-lws", str(port), "-sid", sid]
+                if screen_mode:
+                    args.extend(["-sm", screen_mode])
                 with subprocess.Popen(args, cwd=sim.parent, stdout=log, stderr=subprocess.STDOUT) as proc:
                     try:
                         deadline = time.monotonic() + (210 if out.name == "final-cycles" else 80 if replay else 20)
                         if observer:
-                            deadline = time.monotonic() + 450
+                            deadline = time.monotonic() + (115 if screen_mode else 450)
                         while time.monotonic() < deadline and proc.poll() is None:
                             try:
                                 with connect(f"ws://127.0.0.1:{port}/{sid}", open_timeout=2, close_timeout=1) as ws:

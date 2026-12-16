@@ -53,7 +53,14 @@ function replay(create, mode) {
         check(p.chart==='128px' && writes===mark);
         if(p.$refs.plot!==plot){changed++;plot=p.$refs.plot;}
         log('back');
-        if(++cycle>(original?mode:40)) steps=[10,'done'];
+        if(mode==='transport'){
+          // One graph, 8 checkpoints of 20 steps each. No menu or reload.
+          steps=[];
+          if(cycle++<8){
+            for(var n=0;n<20;n++) steps.push(13+n%2);
+            steps.push(-1,-1,-1,-1,'back');
+          } else steps=[10,-1,-1,-1,-1,-1,-1,-1,'done'];
+        } else if(++cycle>(original?mode:40)) steps=[10,'done'];
         else if(original){
           steps=[0,0,0,'plot',14,13];
           if(cycle%2) steps.push(16,'turn');
