@@ -1,5 +1,6 @@
 // Test driver for the temporary copy only. Never restart the page between cycles.
-function replay(create, count) {
+function replay(create, mode) {
+  var original=typeof mode==='number';
   var p, files={}, reads=0, writes=0, mark, live=0, high=0, fired=0, stopped=0;
   var cycle=0, i=0, plot, changed=0, focused=0, planMs=0, real=Date.now;
   var start=real(), base=new Date(2026,11,16,12).getTime();
@@ -23,7 +24,7 @@ function replay(create, count) {
   }
   function check(ok){if(!ok) throw Error('state');}
   function tap(k) {
-    if(p.route==='home'||p.route==='number'||k>12||(p.route==='more'&&k>=4&&k<=6)){
+    if(!p.route||p.route==='home'||p.route==='number'||k>12||(p.route==='more'&&k>=4&&k<=6)){
       p['k'+k]();return;
     }
     var n=p.idList.split(',').indexOf(String(k));
@@ -39,35 +40,42 @@ function replay(create, count) {
         mark=writes;
         plot=p.$refs.plot;
       } else if(k==='plan'){
-        check(p.route==='graph');
+        check(p.chart==='128px');
         log('before');
         var t=real();
         tap(12);
         planMs=real()-t;
         log('after');
       } else if(k==='check'){
-        check(p.route==='plan' && writes===mark);
+        check(p.chart==='0px' && writes===mark);
         log('plan');
       } else if(k==='back'){
-        check(p.route==='graph' && writes===mark);
+        check(p.chart==='128px' && writes===mark);
         if(p.$refs.plot!==plot){changed++;plot=p.$refs.plot;}
         log('back');
-        if(++cycle>count) steps=[10,'done'];
-        else {
+        if(++cycle>(original?mode:40)) steps=[10,'done'];
+        else if(original){
           steps=[0,0,0,'plot',14,13];
           if(cycle%2) steps.push(16,'turn');
           steps=steps.concat([4,10,4,2,4,3,10,4,1,11,4,4,'plan','check',10,'back']);
+        } else {
+          var old=mode==='prior', quiet=mode==='plain', m=old?-1:4;
+          steps=[0,0,0,'plot',14,13,quiet?-1:16,quiet?14:'turn',m,old?-1:10,
+            m,2,m,3,10,m,1,11,m,old?11:4,'plan','check',10,'back'];
+          if(mode==='idle'||mode==='points'){
+            for(var j=0;j<23;j++) steps[j]=mode==='points'&&j<13?13+j%2:-1;
+          }
         }
         i=0;
       } else if(k==='plot') p.plotTap({globalX:289});
       else if(k==='turn'){
         if(p.note==='Отпустить') focused++;
-        p.turn({value:cycle%4===1?51:50});
+        p.turn({value:(original?cycle%4===1:cycle%2)?51:50});
       } else if(k==='done'){
-        check(writes===mark && p.intake==='Выпито сегодня 60 / 200 mg' && p.route==='home');
+        check(writes===mark && p.intake==='Выпито сегодня 60 / 200 mg' && p.face==='466px');
         p.caption='F07 PASS';log('PASS');return;
-      } else tap(k);
-      setTimeout(next,340);
+      } else if(k!==-1) tap(k);
+      setTimeout(next,original?340:310);
     } catch(e){p.title='F07 FAIL';log('FAIL');}
   }
   options.onShow=function(){

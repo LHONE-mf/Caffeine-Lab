@@ -36,11 +36,15 @@ def steps(build, mode):
     return route+["24 h",12,12,0,8,0,11,"result",10,10,10,"done"]
 
 
-def inject(hap, dest, build, mode):
+def payload(hap, dest, build):
     with zipfile.ZipFile(hap) as package:
         raw = package.read("entry-default-unsigned.bin")
     assert hashlib.sha256(raw).hexdigest() == HASHES[build]
-    app, bundle, route = native.unpack(hap, dest)
+    return native.unpack(hap, dest)
+
+
+def inject(hap, dest, build, mode):
+    app, bundle, route = payload(hap, dest, build)
     page = app / (route + ".js")
     cycles = mode == "cycles"
     driver = pathlib.Path(__file__).with_name("f07-cycles.js" if cycles else "f07-live.js").read_text()

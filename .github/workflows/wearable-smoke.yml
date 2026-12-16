@@ -154,9 +154,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          id=49768142110
-          gh run download "$id" --name "caffeinelab-metadata-$id" -D "$RUNNER_TEMP/$id"
-          (cd "$RUNNER_TEMP/$id" && shasum -a 256 -c SHA256SUMS)
+          for id in 49768142110 49472460773; do
+            gh run download "$id" --name "caffeinelab-metadata-$id" -D "$RUNNER_TEMP/$id"
+            (cd "$RUNNER_TEMP/$id" && shasum -a 256 -c SHA256SUMS)
+          done
       - uses: actions/download-artifact@v4
         if: env.REPLAY != 'true'
         with:
@@ -203,8 +204,8 @@ jobs:
           python -m pip install websockets==15.0.1 Pillow==12.0.0
           mkdir -p "$RUNNER_TEMP/native-preview"
           if [[ "$REPLAY" == true ]]; then
-            python tools/f07-replay.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" \
-              "$RUNNER_TEMP/49768142110/CaffeineLab-metadata-unsigned.hap"
+            python tools/f07-plateau.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" \
+              "$RUNNER_TEMP"/{49768142110,49472460773}/CaffeineLab-metadata-unsigned.hap
           else
             python tools/native-lite-preview.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" "$RUNNER_TEMP/candidate/CaffeineLab-metadata-unsigned.hap"
           fi

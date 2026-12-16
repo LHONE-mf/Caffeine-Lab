@@ -132,7 +132,7 @@ def follow(ws, out, deadline, result, pid):
             return
 
 
-def capture(sim, app, bundle, route, out, replay=False):
+def capture(sim, app, bundle, route, out, replay=False, observer=None):
     sid = uuid.uuid4().hex
     base = "lite" + sid[:16]
     pipe = pathlib.Path("/tmp") / (base + "_commandPipe")
@@ -154,9 +154,17 @@ def capture(sim, app, bundle, route, out, replay=False):
                 with subprocess.Popen(args, cwd=sim.parent, stdout=log, stderr=subprocess.STDOUT) as proc:
                     try:
                         deadline = time.monotonic() + (210 if out.name == "final-cycles" else 80 if replay else 20)
+                        if observer:
+                            deadline = time.monotonic() + 450
+                            if out.name != "stream":
+                                observer(None, out, deadline, result, proc.pid)
+                                return result
                         while time.monotonic() < deadline and proc.poll() is None:
                             try:
                                 with connect(f"ws://127.0.0.1:{port}/{sid}", open_timeout=2, close_timeout=1) as ws:
+                                    if observer:
+                                        observer(ws, out, deadline, result, proc.pid)
+                                        break
                                     if replay:
                                         follow(ws, out, deadline, result, proc.pid)
                                         break
