@@ -2,6 +2,7 @@
 .adjust { display: flex; flex-direction: row; width: 310px; justify-content: center; align-items: center; overflow: hidden; }
 .knob { width: 206px; height: 24px; }
 .frame { width: 256px; overflow: hidden; }
+.cursor { top: 5px; width: 2px; height: 117px; background-color: #71f6af; }
 .plot { width: 256px; height: 128px; }
 .summary { width: 324px; height: 42px; font-size: 20px; text-align: center; color: #ffffff; }
 

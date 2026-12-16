@@ -3,7 +3,7 @@ export function horizontal(s,at) {
   return 8+Math.round(240*(at-s.start)/(s.end-s.start));
 }
 
-export function paint(ctx,s,selected,bounds,meter) {
+export function paint(ctx,s,bounds,meter) {
   const height=meter?38:112;
   const points=s.points;
   let max=1;
@@ -16,12 +16,10 @@ export function paint(ctx,s,selected,bounds,meter) {
     ctx.fillStyle=meter.color;
     ctx.fillRect(8,0,Math.round(240*Math.min(1,meter.today/meter.limit)),5);
   }
-  function marker(at,color) {
-    if (at<s.start || at>s.end) return;
-    ctx.fillStyle=color;
-    ctx.fillRect(horizontal(s,at),5,1,height+5);
+  if (s.now>=s.start && s.now<=s.end) {
+    ctx.fillStyle='#ffffff';
+    ctx.fillRect(horizontal(s,s.now),5,1,height+5);
   }
-  marker(s.now,'#ffffff');
   function line(key,color,width) {
     ctx.strokeStyle=color;
     ctx.lineWidth=width;
@@ -39,11 +37,9 @@ export function paint(ctx,s,selected,bounds,meter) {
   }
   line('R','#ffac50',3);
   line(s.comparison?'base':'M','#61c9ff',2);
-  if (selected!==s.now) marker(selected,'#71f6af');
 }
 
-// At most one deferred frame. Navigation cancels it, rapid input updates
-// the pending selection without building a queue of native draws.
+// At most one deferred frame. Navigation cancels it.
 export function frames(later,clear,now) {
   let timer=null,last=null,pending=null;
   function cancel() {

@@ -27,6 +27,7 @@ export default {
     repeatLabel: '',
     undoLabel: '',
     chart: '0px',
+    cursorX: '256px',
     summary: '',
     strip: '0px',
     footer: '43px',

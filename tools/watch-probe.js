@@ -45,6 +45,7 @@ function watchProbe(create,lang,steps) {
       else if(k==='minute') now+=60000;
       else if(k==='pending') pending=true;
       else if(k==='fail') fail=true;
+      else if(k==='point') page.plotTap({globalX:289});
       else if(k==='next') page.s11();
       else tap(k);
       if(!pending) drain();

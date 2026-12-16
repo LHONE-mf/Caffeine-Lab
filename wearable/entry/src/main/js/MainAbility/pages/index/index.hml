@@ -22,9 +22,10 @@
       <text class="value" style="font-size: {{ valueSize }};" onclick="k16">{{ value }}</text>
     </div>
     <text class="note" onclick="k15">{{ note }}</text>
-    <div class="frame" style="height: {{ chart }};">
+    <stack class="frame" style="height: {{ chart }};">
       <canvas ref="plot" class="plot" onclick="plotTap"></canvas>
-    </div>
+      <div class="cursor" style="left: {{ cursorX }};" onclick="plotTap"></div>
+    </stack>
     <div class="row" style="height: {{ strip }};">
       <text class="summary" onclick="k10">{{ summary }}</text>
     </div>

@@ -53,12 +53,14 @@ function replay(create, mode) {
         check(p.chart==='128px' && writes===mark);
         if(p.$refs.plot!==plot){changed++;plot=p.$refs.plot;}
         log('back');
-        if(mode==='transport'){
+        if(mode==='transport'||mode==='cursor'){
           // One graph, 8 checkpoints of 20 steps each. No menu or reload.
           steps=[];
           if(cycle++<8){
             for(var n=0;n<20;n++) steps.push(13+n%2);
             steps.push(-1,-1,-1,-1,'back');
+          } else if(mode==='cursor'){
+            steps=[0,'plot',-1,'cursorTap',14,-1,'cursorPlus',16,'turn',-1,'cursorTurn',10,'done'];
           } else steps=[10,-1,-1,-1,-1,-1,-1,-1,'done'];
         } else if(++cycle>(original?mode:40)) steps=[10,'done'];
         else if(original){
@@ -78,6 +80,8 @@ function replay(create, mode) {
       else if(k==='turn'){
         if(p.note==='Отпустить') focused++;
         p.turn({value:(original?cycle%4===1:cycle%2)?51:50});
+      } else if(typeof k==='string' && k.indexOf('cursor')===0){
+        log(k);
       } else if(k==='done'){
         check(writes===mark && p.intake==='Выпито сегодня 60 / 200 mg' && p.face==='466px');
         p.caption='F07 PASS';log('PASS');return;

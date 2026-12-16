@@ -2,6 +2,7 @@
 import concurrent.futures
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -14,9 +15,9 @@ native = replay.native
 MODES = ("quietCanvas", "idle", "points", "plain", "prior", "quietPoints")
 
 
-def inject(hap, dest, mode):
+def inject(hap, dest, mode, candidate=False):
     build = "prior" if mode == "prior" else "final"
-    app, bundle, route = replay.payload(hap, dest, build)
+    app, bundle, route = native.unpack(hap, dest) if candidate else replay.payload(hap, dest, build)
     page = app / (route + ".js")
     driver = pathlib.Path(__file__).with_name("f07-cycles.js").read_text()
     script = ("\n".join(line.strip() for line in driver.splitlines() if not line.startswith("//"))
@@ -28,8 +29,7 @@ def inject(hap, dest, mode):
     # after getContext and before fillRect. The graph and series still run.
     source = app / "app.js"
     code = source.read_text()
-    needle = 'n.fillStyle="#111216"'
-    assert code.count(needle) == 1
+    needle, = re.findall(r'[$\w]+\.fillStyle="#111216"', code)
     hook = 'console.warn("PAINT_CONTOUR");'
     if mode in ("quietCanvas", "quietPoints"):
         hook += 'var noop=function(){};n={fillRect:noop,beginPath:noop,moveTo:noop,lineTo:noop,stroke:noop};'
@@ -44,12 +44,14 @@ def monitor(ws, out, deadline, result, pid):
     stage = ""
     last = -1
     count = 0
+    latest = None
     with (out / "samples.tsv").open("w") as samples:
         while time.monotonic() < deadline:
             try:
                 frame = ws.recv(timeout=0.13)
                 if isinstance(frame, bytes):
                     count += 1
+                    latest = frame
             except TimeoutError:
                 pass
             log = (out / "simulator.log").read_text(errors="replace")
@@ -58,6 +60,8 @@ def monitor(ws, out, deadline, result, pid):
             if now-last < 1 and marker == stage:
                 continue
             stage, last = marker, now
+            if marker.startswith("cursor") and latest:
+                (out / (marker.split()[0] + ".jpg")).write_bytes(latest[40:])
             rss = subprocess.run(["ps","-o","rss=","-p",str(pid)], capture_output=True, text=True).stdout.strip()
             heap = (out / "commands.log")
             messages = heap.read_bytes().split(b'\0')[:-1] if heap.exists() else []

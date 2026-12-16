@@ -78,3 +78,52 @@ test('F07 compact graph, limit meter, detail tap, cancellation and density fallb
   assert.equal(page.summary,'— Too many points');
   assert.equal(page.chart,'0px');
 });
+
+test('F07 one curve per view, moving cursor shares touch, buttons and crown',()=>{
+  let pending=null,draws=0,focus=false;
+  const ctx={fillRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){draws++;}};
+  const page={$refs:{plot:{getContext:()=>ctx},knob:{rotation:o=>{focus=o.focus;}}}};
+  const u=surface(page,'en');
+  u.now=()=>Date.UTC(2026,1,1,12);
+  u.read=(_,done)=>done({rows:[{...defaults(),at:u.now(),mg:60,lo:50,hi:70}]});
+  u.plan=(_,back)=>u.draw('plan','','','',[],back);
+  graphScreen(u,fn=>{assert.equal(pending,null);pending=fn;return 1;},()=>{pending=null;});
+  function paintOnce(expected) {
+    const draw=pending;
+    pending=null;
+    draw();
+    assert.equal(draws,expected);
+  }
+  u.forecast(true);
+  u.plot({globalX:353});
+  paintOnce(2);
+  assert.equal(page.cursorX,'248px');
+  const end=page.title;
+  u.press(13);
+  assert.equal(page.cursorX,'244px');
+  assert.notEqual(page.title,end);
+  u.press(16);
+  u.turn({value:51});
+  assert.equal(page.title,end);
+  assert.equal(page.cursorX,'248px');
+  u.plot({globalX:233});
+  assert.equal(page.value,'R 60   M 0 mg');
+  assert.equal(page.cursorX,'256px');
+  assert.equal(pending,null);
+  u.press(4);u.press(2);
+  assert.equal(focus,false);
+  paintOnce(6);
+  for(let i=0;i<160;i++) u.press(13+i%2);
+  assert.equal(pending,null);
+  u.press(0);
+  paintOnce(10);
+  u.press(16);
+  u.plot({globalX:113});
+  assert.equal(page.cursorX,'8px');
+  u.press(12);
+  assert.equal(page.cursorX,'256px');
+  assert.equal(focus,false);
+  assert.equal(pending,null);
+  u.press(10);
+  paintOnce(14);
+});

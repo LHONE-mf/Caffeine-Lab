@@ -60,7 +60,7 @@ export function graphScreen(u,later,clear) {
           try {
             const s=series(data.rows,now,24,null,96,true);
             if (!s) {page.chart='0px';page.note=t('dense');return;}
-            paint(canvas.getContext('2d'),s,now,false,{limit,today:u.summary.today,color:page.accent});
+            paint(canvas.getContext('2d'),s,false,{limit,today:u.summary.today,color:page.accent});
           } catch (e) {page.chart='0px';page.note=t('error')+' Canvas';}
         });
       } catch (e) {failed();}
@@ -68,10 +68,15 @@ export function graphScreen(u,later,clear) {
     if (rows) display({rows});
     else u.background((db,done)=>readForecast(db,done,now),display,failed);
   };
-  function refresh(s,p,bounds) {
+  // Keep the white now line on the canvas. Hide the movable line outside
+  // the clipped 256 px stack when both instants coincide.
+  function cursor(s,at) {
+    page.cursorX=at===s.now?'256px':horizontal(s,at)+'px';
+  }
+  function refresh(s,bounds) {
     frame.request(()=>{
       if (!u.live || u.screen!=='graph' || page.busy) return;
-      try {paint(page.$refs.plot.getContext('2d'),s,p.at,bounds);}
+      try {paint(page.$refs.plot.getContext('2d'),s,bounds);}
       catch (e) {page.note=t('error')+' Canvas';}
     });
   }
@@ -79,7 +84,7 @@ export function graphScreen(u,later,clear) {
     const pts=s.points;
     page.chart='128px';
     page.lower='0px';
-    u.stopPlot=()=>{frame.cancel();u.plot=null;u.stopPlot=null;};
+    u.stopPlot=()=>{frame.cancel();page.cursorX='256px';u.plot=null;u.stopPlot=null;};
     u.plot=event=>{
       const x=event && event.globalX;
       if (typeof x!=='number' || x<105 || x>361) return;
@@ -105,11 +110,12 @@ export function graphScreen(u,later,clear) {
       page.title=localStamp(p.at);
       page.value='R '+mg(p.base)+' → '+mg(p.R)+' mg';
       page.note=t('model')+' · '+t('central');
-      refresh(s,p,false);
+      cursor(s,p.at);
     }
     draw('graph','','','',[[t('withoutCup')],[t('withCup')],[localStamp(result.dose.at).slice(-5)],['+'+result.dose.mg+' mg']],back);
     bind(s,index,select,null);
     select(index);
+    refresh(s,false);
   };
   u.forecast=expanded=>{
     u.read(readForecast,data=>{
@@ -129,7 +135,7 @@ export function graphScreen(u,later,clear) {
           page.value='R '+mg(p.R)+'   M '+mg(p.M)+' mg';
           page.note=bounds?'R '+Math.floor(p.lo)+'–'+Math.ceil(p.hi)+' mg'+(p.incomplete?' · ?':''):
             (detail?t('focus'):t('graph'))+' · '+(day?day:hours+' h');
-          refresh(s,pts[index],bounds);
+          cursor(s,p.at);
         }
         function scale() {
           if (!day) hours=hours===12?24:hours===24?48:12;
@@ -160,6 +166,7 @@ export function graphScreen(u,later,clear) {
           page.axisHeight='10px';
           page.stepSize='48px';page.stepWidth='84px';
           show();
+          refresh(s,bounds);
         }
         chart();
       }
