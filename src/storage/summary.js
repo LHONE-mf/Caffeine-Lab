@@ -120,7 +120,7 @@ export function summaryAt(state, now, today) {
 
 export function home(db, now, offset, done) {
   const day = localDay(now,offset);
-  function show(state) {
+  function show(state,rows) {
     if (state.groups.length <= 8 && db.root.count) db.root.roll = state;
     function finish(mg) {
       const result=summaryAt(state,now,mg);
@@ -131,14 +131,14 @@ export function home(db, now, offset, done) {
         systemic+=group.A*unitState(group,elapsed).M+
           group.M*Math.exp(-Math.LN2*(elapsed/HOUR)/group.eliminationHalfLifeHours);
       }
-      done(result,state.at!==null,systemic);
+      done(result,state.at!==null,systemic,db.root.count===0?[]:rows);
     }
     if (state.day === day) finish(state.today);
     else if (state.day === null || day > state.day) finish(0);
     else daily(db,day,function (result) { finish(result.mg); });
   }
   if (!db.root.roll || db.root.count === 0) rebuildSummary(db,show);
-  else db.read(db.root.count-1,function () { show(db.root.roll); });
+  else db.read(db.root.count-1,function (rows) { show(db.root.roll,db.root.count===1?rows:null); });
 }
 
 export function cachedAfterAppend(root, d) {

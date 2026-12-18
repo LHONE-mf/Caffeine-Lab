@@ -52,8 +52,8 @@ const { bundle, files } = readBin(process.argv[2]);
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 13);
-assert.equal(config.app.version.name, '0.1.12');
+assert.equal(config.app.version.code, 18);
+assert.equal(config.app.version.name, '0.1.17');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
@@ -72,7 +72,7 @@ function ViewModel(options) {
   assert(options && typeof options === 'object', 'Missing ViewModel options');
   Object.assign(this, options);
 }
-let scope='cf13_';
+let scope='cf16_';
 const stored = new Map();
 let timer,frame;
 let native;
@@ -156,28 +156,57 @@ function launch(path=root + route.pages[0] + '.js') {
   page.onShow();
   drain();
 }
+function face() {return page.render(page).children[0].children;}
+function panel() {return page.render(page).children[1].children;}
 function view() {
   const tree=page.render(page);
   assert.equal(tree.tag,'div');
   assert(tree.props.onBubbleEvents.swipe);
-  assert.equal(tree.children.length,11);
-  const children=tree.children.slice();
-  assert.equal(children.splice(3,1)[0].children[0].tag,'canvas');
-  return children;
+  assert.equal(tree.children.length,2);
+  const nodes=panel();
+  assert.equal(nodes.length,13);
+  assert.equal(nodes[2].tag,'stack');
+  assert.equal(nodes[2].children.map(n=>n.tag).join(','),'canvas,div');
+  assert.equal(textAt(nodes[3].children[0]),page.summary);
+  return nodes[0].children.concat(nodes[1]);
 }
-function textAt(node) {return node.props.attrs.value();}
+function textAt(node) {const v=node.props.attrs.value;return typeof v==='function'?v():v;}
 function check(mg,value,limit='',time) {
   const nodes=view();
+  assert.equal(page.face,'466px');
+  assert.equal(textAt(face()[1]),'≈ '+value+' mg');
+  assert.equal(textAt(face()[2]),'Intake today '+mg+limit+' mg');
   assert.equal(textAt(nodes[0]),'Today '+mg+limit+' mg');
   assert.equal(textAt(nodes[1]),value+' mg');
   assert.equal(textAt(nodes[2]),page.note);
-  if(time) assert.equal(textAt(nodes[8].children[0]),'25 mg · '+time);
+  if(time) assert.equal(page.b8,'25 mg · '+time);
+}
+function click(button) {
+  assert.ok(textAt(button),'Empty key on '+page.title);
+  button.props.onBubbleEvents.click.call(page);
 }
 function press(k) {
-  const nodes=view();
-  const button=k===15?nodes[2]:nodes[4+Math.floor(Math.min(10,k)/2)].children[k>=10?k-10:k%2];
-  assert.ok(textAt(button),'Empty key '+k+' on '+page.title);
-  button.props.onBubbleEvents.click.call(page);
+  if (page.face==='466px') {
+    const home=face();
+    const button={0:home[5].children[0],1:home[5].children[1],7:home[6].children[1],
+      10:home[4],12:home[6].children[0]}[k];
+    if (button) return click(button);
+    press(12);
+    assert.equal(page.route,'more');
+  }
+  const nodes=panel();
+  if(page.route==='more' && k>=4 && k<=6) return click(nodes[5].children[k-4]);
+  if(page.route==='number') {
+    const digit=[1,2,3,4,5,6,7,8,9,15,0,12].indexOf(k);
+    if(digit>=0) return click(nodes[6].children[Math.floor(digit/3)].children[digit%3]);
+  }
+  let slot=page.idList.split(',').indexOf(String(k));
+  if(slot<0 && page.pager) {
+    click(nodes[11].children[0]);
+    slot=page.idList.split(',').indexOf(String(k));
+  }
+  assert.ok(slot>=0,'Missing '+k+' in '+page.route+' '+page.idList);
+  return click(slot<8?nodes[7+Math.floor(slot/2)].children[slot%2]:nodes[12].children[slot-8]);
 }
 function tap(...keys) {for(const key of keys){press(key);drain();}}
 function save(key) {
@@ -195,6 +224,17 @@ assert.equal(writes,0);
 assert.equal(page.value,'Setup');
 tap(6);
 check(0,0);
+tap(12);
+const dose=page.styleSheet.classSelectors.dose;
+assert.equal(dose.width,92);
+assert.equal(dose.height,52);
+assert.equal(dose.marginLeft+dose.marginRight,26);
+assert.equal(page.quick,'66px');
+assert.deepEqual([page.navWidth0,page.navWidth1,page.navWidth2],['80px','104px','80px']);
+const middle=page.styleSheet.classSelectors.middle;
+assert.equal(middle.marginLeft,7);
+assert.equal(middle.marginRight,7);
+assert.deepEqual(Array.from(panel()[5].children,textAt),['+60','+100','+150']);
 press(5);press(5);drain();
 check(100,100,'','10:15');
 tap(3,1,0,1,0,0,11);
@@ -275,24 +315,61 @@ function renderFrame(n) {
   draw();
   assert.equal(strokes,n);
 }
-tap(9);
+assert.equal(textAt(face()[0]),'Est. remaining');
+assert.equal(page.progress,'144px');
+assert.equal(textAt(face()[6].children[0]),'More');
+tap(12);
+assert.equal(page.b11,'Reload');
+tap(11);
+assert.equal(page.summary,'≈ Sleep 52 · Budget 0 mg');
+assert.equal(textAt(face()[4]),page.summary);
+assert.ok(!frame);
+tap(10);
+assert.equal(page.value,'0 mg');
+assert.ok(page.note.endsWith('R 52 mg'));
+tap(10,12);renderFrame(2);
+panel()[2].children[0].props.onBubbleEvents.click.call(page,{globalX:233});
+drain();
 assert.equal(page.value,'R 100   M 0 mg');
 renderFrame(2);
-const plot=page.render(page).children[3].children[0];
+const plot=panel()[2].children[0];
 function select(x) {plot.props.onBubbleEvents.click.call(page,{globalX:x});}
-select(233);renderFrame(2);
+select(233);
+assert.equal(page.cursorX,'256px');
 select(353);
+assert.equal(page.cursorX,'248px');
+assert.ok(!frame);
 assert.notEqual(page.value,'R 100   M 0 mg');
 select(233);
 assert.equal(page.value,'R 100   M 0 mg');
-tap(2);renderFrame(4);
-tap(0);assert.equal(page.b0,'48 h');
-tap(0);assert.equal(page.b0,'12 h');
-tap(0);assert.equal(page.b0,'24 h');
+const axis=panel()[4].children;
+assert.deepEqual([page.nav0,page.nav1,page.nav2],['Back','','Plan']);
+assert.deepEqual([page.navWidth0,page.navWidth1,page.navWidth2],['112px','0px','112px']);
+assert.equal(page.stepWidth,'84px');
+assert.equal(page.stepSize,'48px');
+click(axis[2]);
+const point=page.title;
+assert.notEqual(page.value,'R 100   M 0 mg');
+tap(4);
+assert.equal(page.route,'graphTools');
+assert.equal(page.line6,'Reload');
+tap(10);
+assert.equal(page.title,point);
+click(panel()[4].children[0]);
+assert.equal(page.value,'R 100   M 0 mg');
+tap(4,2);renderFrame(4);
+tap(0);assert.equal(page.b0,'48 h');renderFrame(4);
+tap(0);assert.equal(page.b0,'12 h');renderFrame(4);
+tap(0);assert.equal(page.b0,'24 h');renderFrame(4);
 view()[1].props.onBubbleEvents.click.call(page);
 assert.ok(focused);
 page.turn({value:51});
+assert.notEqual(page.cursorX,'256px');
+assert.ok(!frame);
 assert.notEqual(page.value,'R 100   M 0 mg');
+tap(4);
+assert.equal(page.route,'graphTools');
+assert.ok(!frame && !focused);
 tap(3);
 assert.ok(!frame && !focused);
 assert.equal(page.value,'89 mg');
@@ -304,7 +381,7 @@ assert.ok(page.note.indexOf(' · R ')>0);
 tap(6);assert.equal(page.title,'Budget · Upper');
 tap(7,2,3,0,0,11);
 assert.ok(page.note.indexOf('23:00')>=0);
-tap(10,1,11);
+tap(10,4,1,11);
 renderFrame(4);
 tap(10);
 check(100,100,' / 200');
@@ -320,7 +397,9 @@ assert.ok(page.value.startsWith('R ') && page.value.endsWith('!'));
 tap(11);
 renderFrame(2);
 assert.equal(page.value,'R 100 → 180 mg');
-select(353);renderFrame(2);
+select(353);
+assert.equal(page.cursorX,'248px');
+assert.ok(!frame);
 assert.notEqual(page.value,'R 100 → 180 mg');
 tap(10,2,6,0,11);
 assert.equal(page.b12,'');
@@ -331,6 +410,7 @@ assert.equal(page.b9,'No upper');
 tap(11);
 assert.equal(page.value,'R 100 → 180 mg');
 tap(10,12,0,10,10,10);
+assert.equal(page.face,'466px');
 assert.ok(!frame);
 assert.deepEqual(stored,beforeGraph);
 page.onDestroy();launch();
@@ -396,7 +476,7 @@ for (const kind of ['manual','copy','calculator']) {
   tap(0,9);
   const name=page.title;
   assert.equal(page.b4,'Favorite +');
-  const slot='internal://app/cf13_';
+  const slot='internal://app/cf16_';
   const before=stored.get(slot+'d0a.json');
   assert.ok(before);
   if (kind==='manual') {
@@ -474,7 +554,7 @@ for (const version of [2,3]) {
   if(version===3) {old(8);old(5,2);old(6,0);}
   page.onDestroy();
   // Optional format fixtures only. The test HAP never imports older files.
-  scope='cf13_';
+  scope='cf16_';
   for (const [key,value] of [...stored]) stored.set(key.replace('cl2_',scope),value);
   const oldFiles=new Map(stored);
   launch();

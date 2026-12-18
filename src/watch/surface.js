@@ -8,7 +8,8 @@ export function surface(page,system) {
   function t(key) { return label(u.lang,key); }
   function apply() {
     u.lang=language(u.prefs.lang,u.system);
-    page.bg=themes[u.prefs.theme || 0];
+    page.accent=themes[u.prefs.theme || 0];
+    page.bg='#080a0d';
   }
   function release() {
     if (u.stopPlot) u.stopPlot();
@@ -19,6 +20,12 @@ export function surface(page,system) {
   function draw(screen,title,value,note,buttons,exit,footer) {
     release();
     u.screen=screen;
+    const home=screen==='home',menu=screen==='more';
+    page.accent=themes[u.prefs.theme || 0];
+    page.face=home?'466px':'0px';
+    page.panel=home?'0px':'466px';
+    page.heading=menu?'0px':'76px';
+    page.first=menu?'0px':'43px';
     page.title=title;
     page.value=String(value);
     page.note=note;
@@ -26,16 +33,19 @@ export function surface(page,system) {
     page.plus='';
     page.track='0px';
     page.chart='0px';
-    page.lower='43px';
+    page.summary='';
+    page.strip='0px';
+    page.footer='43px';
+    page.lower=menu?'49px':'43px';
     back=exit;
     actions=[];
     for (let i=0;i<13;i++) {
       const pair=i<10?buttons[i]:(footer || [])[i-10];
       page['b'+i]=pair?pair[0]:'';
       actions[i]=pair && pair[1];
-      if (i<10) page['tone'+i]=actions[i]?'#18171b':page.bg;
     }
     if (exit && !page.b10) { page.b10=t('back');actions[10]=exit; }
+    if (u.arrange) u.arrange();
   }
   function press(id) {
     if (!u.live || page.busy || !actions[id]) return;
@@ -44,6 +54,7 @@ export function surface(page,system) {
   }
   function swipe(direction) {
     if (!u.live || page.busy) return;
+    if (u.flip && (direction==='up' || direction==='down')) {u.flip(direction);return;}
     const target=swipeTarget(u.screen,direction);
     if (target && u.stopScan) u.stopScan();
     if (target==='back' && back) back();
@@ -74,7 +85,7 @@ export function surface(page,system) {
     draw('number',name,'','',keys,exit,[null,['OK',ok],['Del',()=>{
       replace=false;raw=raw.slice(0,-1);show();
     }]]);
-    page.minus='−';page.plus='+';page.track='24px';
+    page.minus='−';page.plus='+';page.track='34px';
     rotate=delta=>{
       raw=String(Math.round((Number(raw || 0)+delta*step)*1000000)/1000000);
       replace=true;show();
@@ -89,7 +100,7 @@ export function surface(page,system) {
     show();
   }
   u.axis=step=>{
-    page.minus='−';page.plus='+';page.track='24px';
+    page.minus='−';page.plus='+';page.track='34px';
     rotate=step;
     actions[13]=()=>step(-1);
     actions[14]=()=>step(1);
@@ -102,5 +113,5 @@ export function surface(page,system) {
     draw('confirm',name,t('confirm'),'',[[t('no'),no],[t('yes'),yes]],no);
   }
   apply();
-  return Object.assign(u,{draw,t,press,swipe,turn,number,confirm,apply,release});
+  return Object.assign(u,{enabled:id=>!!actions[id],draw,t,press,swipe,turn,number,confirm,apply,release});
 }
