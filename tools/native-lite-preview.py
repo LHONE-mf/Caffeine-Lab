@@ -58,11 +58,13 @@ def unpack(hap, target):
     return app, bundle, route["pages"][0]
 
 
-def drain(listener, filename):
+def drain(listener, filename, channel):
     listener.settimeout(8)
     try:
         conn, _ = listener.accept()
         with conn, filename.open("wb") as log:
+            if channel is not None:
+                channel.append(conn)
             while data := conn.recv(4096):
                 log.write(data)
                 log.flush()
@@ -132,7 +134,7 @@ def follow(ws, out, deadline, result, pid):
             return
 
 
-def capture(sim, app, bundle, route, out, replay=False, observer=None, screen_mode=None):
+def capture(sim, app, bundle, route, out, replay=False, observer=None, screen_mode=None, channel=None):
     sid = uuid.uuid4().hex
     base = "lite" + sid[:16]
     pipe = pathlib.Path("/tmp") / (base + "_commandPipe")
@@ -143,7 +145,7 @@ def capture(sim, app, bundle, route, out, replay=False, observer=None, screen_mo
     with socket.socket(socket.AF_UNIX) as listener:
         listener.bind(str(pipe))
         listener.listen(1)
-        thread = threading.Thread(target=drain, args=(listener, out / "commands.log"), daemon=True)
+        thread = threading.Thread(target=drain, args=(listener, out / "commands.log", channel), daemon=True)
         thread.start()
         try:
             with (out / "simulator.log").open("wb") as log:
@@ -199,7 +201,7 @@ def capture(sim, app, bundle, route, out, replay=False, observer=None, screen_mo
     return result
 
 
-def probe_copy(sim, hap, out, args):
+def probe_copy(sim, hap, out, args, **options):
     # Never edit the original preview, artifact or device storage.
     out.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as temp:
@@ -210,7 +212,7 @@ def probe_copy(sim, hap, out, args):
         probe = pathlib.Path(__file__).with_name(script).read_text()
         page.write_text(probe + "\n" + method + "(function(ViewModel,requireNative,setTimeout,clearTimeout){return " +
                         page.read_text().strip() + "\n}," + (args or json.dumps(out.name)) + ");")
-        return capture(sim, app, bundle, route, out)
+        return capture(sim, app, bundle, route, out, **options)
 
 
 def main():

@@ -1,16 +1,16 @@
 // Inject only into a disposable simulator copy. No network or personal files.
-function watchProbe(create,lang,steps) {
-  var files={},timer,page,fail=false,now=new Date(2026,11,15,12).getTime();
+function watchProbe(create,lang,steps,touch) {
+  var ready=false,files={},timer,page,fail=false,now=new Date(2026,11,15,12).getTime();
   Date.now=function(){return now;};
   function api(name) {
     if(name==='system.device') return {getInfo:function(o){o.success({language:lang});}};
     return {
       readText:function(o){if(files[o.uri]) o.success({text:files[o.uri]});else o.fail('missing',301);},
-      writeText:function(o){if(fail) o.fail('full',302);else {files[o.uri]=o.text;o.success();}}
+      writeText:function(o){if(ready) console.warn('TOUCH write');if(fail) o.fail('full',302);else {files[o.uri]=o.text;o.success();}}
     };
   }
   var options=create(function(o){return o;},api,function(fn,ms){
-    if(ms===100){timer=fn;return 1;}
+    if(ms===100 && !ready){timer=fn;return 1;}
     return {handle:setTimeout(fn,ms)};
   },function(id){if(id===1) timer=null;else clearTimeout(id.handle);});
   function drain() {
@@ -31,6 +31,16 @@ function watchProbe(create,lang,steps) {
     if(i<0) throw Error('Missing '+page.route+' '+k);
     page['s'+i]();
   }
+  if(touch) {
+    Object.keys(options).forEach(function(key){
+      if(!/^[ks][0-9]+$/.test(key)) return;
+      var handler=options[key];
+      options[key]=function(event){
+        if(ready) console.warn('TOUCH '+key);
+        return handler.call(this,event);
+      };
+    });
+  }
   var show=options.onShow;
   options.onShow=function(){
     if(page) return;
@@ -50,6 +60,7 @@ function watchProbe(create,lang,steps) {
       else tap(k);
       if(!pending) drain();
     }
+    ready=!!touch;
   };
   return new ViewModel(options);
 }

@@ -1,6 +1,6 @@
 .container { display: flex; flex-direction: column; justify-content: center; align-items: center; left: 0px; top: 0px; width: 466px; height: 466px; background-color: #080a0d; }
-.adjust { display: flex; flex-direction: row; width: 310px; justify-content: center; align-items: center; overflow: hidden; }
-.knob { width: 206px; height: 24px; }
+.adjust { display: flex; flex-direction: row; width: 322px; justify-content: center; align-items: center; overflow: hidden; }
+.knob { margin-left: 6px; margin-right: 6px; width: 206px; height: 24px; }
 .frame { width: 256px; overflow: hidden; }
 .cursor { top: 5px; width: 2px; height: 117px; background-color: #71f6af; }
 .plot { width: 256px; height: 128px; }
@@ -17,16 +17,16 @@
 .primary { width: 172px; height: 68px; margin-left: 5px; margin-right: 5px; border-radius: 33px; text-align: center; font-size: 26px; color: #0c0e12; }
 .repeat { width: 172px; height: 68px; margin-left: 5px; margin-right: 5px; border-radius: 33px; text-align: center; font-size: 26px; color: #ffffff; background-color: #25292e; }
 .minor { display: flex; flex-direction: row; justify-content: center; align-items: center; width: 278px; height: 62px; }
-.option { width: 124px; height: 54px; margin-left: 5px; margin-right: 5px;  text-align: center; font-size: 23px; color: #ffffff; }
+.option { background-color: #22262c; border-radius: 26px; width: 124px; height: 54px; margin-left: 5px; margin-right: 5px; text-align: center; font-size: 23px; color: #ffffff; }
 .title { width: 272px; height: 32px; text-align: center; }
 .value { width: 338px; height: 40px; text-align: center; color: #ffffff; }
 .note { width: 360px; height: 30px; text-align: center; color: #ccd1d9; font-size: 19px; }
-.step { width: 52px; height: 34px; font-size: 27px; text-align: center; color: #ffffff; }
+.step { background-color: #22262c; border-radius: 17px; width: 52px; height: 34px; font-size: 27px; text-align: center; color: #ffffff; }
 .row { width: 360px; display: flex; flex-direction: row; align-items: center; justify-content: center; overflow: hidden; }
 .card { height: 48px; margin-left: 4px; margin-right: 4px; border-radius: 21px; text-align: center; color: #ffffff; }
-.nav { width: 80px; height: 50px; font-size: 18px; text-align: center; color: #ffffff; }
-.middle { width: 104px; height: 50px; font-size: 19px; text-align: center; }
-.pager { width: 238px; height: 40px; text-align: center; font-size: 21px; }
+.nav { background-color: #22262c; border-radius: 25px; height: 50px; font-size: 18px; text-align: center; color: #ffffff; }
+.middle { background-color: #22262c; border-radius: 25px; margin-left: 7px; margin-right: 7px; height: 50px; font-size: 19px; text-align: center; }
+.pager { background-color: #22262c; border-radius: 20px; width: 238px; height: 40px; text-align: center; font-size: 21px; }
 .keys { display: flex; flex-direction: row; align-items: center; justify-content: center; height: 54px; width: 328px; }
 .digit { width: 96px; height: 48px; margin-left: 4px; margin-right: 4px; border-radius: 23px; text-align: center; color: #ffffff; background-color: #22262c; font-size: 28px; }
 .dose { width: 92px; height: 52px; margin-left: 13px; margin-right: 13px; border-radius: 26px; text-align: center; color: #fff3e8; background-color: #67392d; font-size: 24px; }

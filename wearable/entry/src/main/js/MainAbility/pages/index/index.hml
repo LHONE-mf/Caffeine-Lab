@@ -81,9 +81,9 @@
       <text class="pager" style="color: {{ accent }};" onclick="s11">{{ pager }}</text>
     </div>
     <div class="row" style="height: {{ footer }};">
-      <text class="nav" style="font-size: {{ navSize }};" onclick="s8">{{ nav0 }}</text>
-      <text class="middle" style="color: {{ accent }};" onclick="s9">{{ nav1 }}</text>
-      <text class="nav" style="font-size: {{ navSize }};" onclick="s10">{{ nav2 }}</text>
+      <text class="nav" style="width: {{ navWidth0 }}; font-size: {{ navSize }};" onclick="s8">{{ nav0 }}</text>
+      <text class="middle" style="width: {{ navWidth1 }}; color: {{ accent }};" onclick="s9">{{ nav1 }}</text>
+      <text class="nav" style="width: {{ navWidth2 }}; font-size: {{ navSize }};" onclick="s10">{{ nav2 }}</text>
     </div>
   </div>
 </div>

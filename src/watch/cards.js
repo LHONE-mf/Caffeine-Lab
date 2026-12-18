@@ -39,7 +39,7 @@ export function cards(u) {
       const a=row?Number(row[0]):null;
       const b=pair?Number(row[1]):null;
       const caption=row.length===3?p['b'+a]+'  ·  '+p['b'+row[2]]:'';
-      p['row'+i]=row?(screen==='graph'?'48px':sections.length>1?'50px':'55px'):'0px';
+      p['row'+i]=row?(screen==='graph'?'48px':sections.length>1?'50px':screen==='more'?'52px':'55px'):'0px';
       p['wide'+i]=pair?'164px':'334px';
       p['side'+i]=pair?'164px':'0px';
       cell(a,i*2,pair,caption);
@@ -49,6 +49,8 @@ export function cards(u) {
     for(let i=0;i<3;i++) {
       const id=nav[i];
       p['nav'+i]=id===null?'':p['b'+id] || '';
+      const width=i===1?'104px':screen==='graph'?'112px':'80px';
+      p['navWidth'+i]=p['nav'+i]?width:'0px';
       keys[i+8]=id;
     }
     p.pager=sections.length>1?(index?'↑  2 / 2':'↓  1 / 2'):'';
