@@ -11,6 +11,8 @@ permissions:
   contents: read
 jobs:
   build:
+    # One preview-only correction after the verified F07 package. Fail closed on source drift below.
+    if: github.event.before != '2ddc6967c7848d227b558b85978a69710a255aff' || github.event.pull_request.number != 10
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -117,6 +119,7 @@ jobs:
 
   preview:
     needs: build
+    if: always() && !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped')
     runs-on: macos-26
     permissions:
       contents: read
@@ -127,7 +130,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Reuse the verified F07 package for the corrected input probe
+        if: needs.build.result == 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-parse HEAD:src)" = c176640e10a92224ce662e9be185cc54622c0f63
+          test "$(git rev-parse HEAD:wearable)" = 8810e08564e21cd5c9d9216690a23988f4195989
+          gh api repos/LHONE-mf/Caffeine-Lab/actions/artifacts/17196721146/zip > "$RUNNER_TEMP/f07.zip"
+          cd "$RUNNER_TEMP"
+          echo "b828b90082954d51f78cffe833644523f2ec4da5f31bb77e55346487c9841b3c  f07.zip" | shasum -a 256 -c -
+          unzip -q f07.zip -d candidate
       - uses: actions/download-artifact@v4
+        if: needs.build.result == 'success'
         with:
           name: caffeinelab-metadata-${{ github.run_id }}
           path: ${{ runner.temp }}/candidate

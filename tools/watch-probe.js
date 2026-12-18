@@ -33,7 +33,7 @@ function watchProbe(create,lang,steps,touch) {
   }
   if(touch) {
     Object.keys(options).forEach(function(key){
-      if(!/^[ks][0-9]+$/.test(key)) return;
+      if((key[0]!=='s' && key[0]!=='k') || !(key[1]>='0' && key[1]<='9')) return;
       var handler=options[key];
       options[key]=function(event){
         if(ready) console.warn('TOUCH '+key);
