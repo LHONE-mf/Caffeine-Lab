@@ -8,6 +8,10 @@ export function ordinal(day) {
   return instant({day,hour:0,minute:0,offset:0}) / DAY_MS;
 }
 
+export function calendarDay(index) {
+  return localDay(index * DAY_MS,0);
+}
+
 function starts(today, period) {
   const date = new Date(today * DAY_MS);
   if (period === 'week') {
