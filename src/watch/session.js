@@ -9,11 +9,13 @@ export function session(file,later,clear,prefix) {
     let phase='OPEN';
     const page=u.page;
     if (page.busy || !u.live) return;
+    if (write && u.now()>=u.swiped && u.now()-u.swiped<300) return;
     const now=u.now();
     const offset=-new Date(now).getTimezoneOffset();
     u.release();
     page.busy=true;
     page.note=u.t(write?'writing':'wait');
+    if (u.screen==='home') page.hint=page.note;
     transaction(queue,write?u.seq+1:null,(db,done)=>{
       if (!write && u.seq!==undefined && db.seq!==u.seq) throw Error('Reload');
       phase='SET';
@@ -32,24 +34,26 @@ export function session(file,later,clear,prefix) {
     });
   }
   function attach(u) {
-    // An older P3 journal has no frequency cache. Never make a favorite
-    // wait for the full scan. Any navigation or write cancels this read.
-    u.background=(action,next)=>{
+    // The home chart and legacy frequency scan yield immediately to input.
+    u.background=(action,next,failed)=>{
+      if (u.stopScan) u.stopScan();
+      const screen=u.screen;
       u.stopScan=()=>{queue.cancel();u.stopScan=null;};
       transaction(queue,null,action,(err,result)=>{
         u.stopScan=null;
-        if (!u.live || u.screen!=='add') return;
-        if (err || result.seq!==u.seq) {u.page.b2=u.t('error');return;}
+        if (!u.live || u.screen!==screen) return;
+        if (err || result.seq!==u.seq) {failed();return;}
         next(result.value);
       });
     };
     u.read=(action,next)=>run(u,action,next,false);
     u.reload=()=>{
       u.seq=undefined;
-      u.read((db,done,now,offset)=>home(db,now,offset,(summary,hasRecords,systemic)=>done({summary,hasRecords,systemic,root:db.root,now})),show);
+      u.read((db,done,now,offset)=>home(db,now,offset,(summary,hasRecords,systemic,rows)=>done({summary,hasRecords,systemic,rows,root:db.root,now})),show);
     };
     function show(data,recovered,message) {
       u.summary=data.summary;
+      u.snapshot={now:data.now,rows:data.rows};
       u.systemic=data.systemic;
       u.hasRecords=data.hasRecords;
       u.root=data.root;
@@ -63,9 +67,9 @@ export function session(file,later,clear,prefix) {
     u.write=(action,after,fav)=>run(u,(db,done,now,offset,step)=>{
       action(db,()=>{
         step('SUM');
-        home(db,now,offset,(summary,hasRecords,systemic)=>{
+        home(db,now,offset,(summary,hasRecords,systemic,rows)=>{
           step('ROOT');
-          done({summary,hasRecords,systemic,root:db.root,now});
+          done({summary,hasRecords,systemic,rows,root:db.root,now});
         });
       },now,offset);
     },data=>{

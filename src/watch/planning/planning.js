@@ -5,21 +5,28 @@ import {mg,localStamp} from './graph.js';
 
 export function planning(u) {
   const {t}=u;
+  function reason(key) {
+    if (key==='no-time') return t('noTime');
+    if (key==='unknown-upper') return t('noUpper');
+    if (key==='disabled') return t('off');
+    if (key==='missing-mass') return '— kg?';
+    if (key==='missing-sleep') return '— '+t('sleep')+'?';
+    if (key==='minimum') return '— min 1 mg';
+    return key==='over-48h'?'>48 h':'— max?';
+  }
+  function amount(b) {
+    if (b.reason) return reason(b.reason)+(b.warning?' !':'');
+    return b.mg+' mg'+(b.limited?' *':'')+(b.warning?' !':'');
+  }
+  u.overview=(rows,now)=>{
+    const {range,result}=projection(rows,now,u.profile,null,false,true);
+    const sleep=t('sleep')+' '+(range?mg(range.mg):'—');
+    const total=result.total;
+    const budget=total.reason==='disabled'?'— '+t('off'):amount(total);
+    return '≈ '+sleep+' · '+t('budget')+' '+budget;
+  };
   u.plan=(data,back)=>{
     let once=null,upper=false;
-    function reason(key) {
-      if (key==='no-time') return t('noTime');
-      if (key==='unknown-upper') return t('noUpper');
-      if (key==='disabled') return t('off');
-      if (key==='missing-mass') return '— kg?';
-      if (key==='missing-sleep') return '— '+t('sleep')+'?';
-      if (key==='minimum') return '— min 1 mg';
-      return key==='over-48h'?'>48 h':'— max?';
-    }
-    function amount(b) {
-      if (b.reason) return reason(b.reason)+(b.warning?' !':'');
-      return b.mg+' mg'+(b.limited?' *':'')+(b.warning?' !':'');
-    }
     function show() {
       const now=u.now();
       const {result,time,sleepAt,range}=projection(data.rows,now,u.profile,once,upper);

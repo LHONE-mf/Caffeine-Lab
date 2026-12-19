@@ -58,16 +58,21 @@ def unpack(hap, target):
     return app, bundle, route["pages"][0]
 
 
-def drain(listener, filename):
+def drain(listener, filename, channel):
     listener.settimeout(8)
     try:
         conn, _ = listener.accept()
         with conn, filename.open("wb") as log:
+            if channel is not None:
+                channel.append(conn)
             while data := conn.recv(4096):
                 log.write(data)
                 log.flush()
     except OSError:
         pass
+
+
+CHARTS = ("graph", "cursor", "reloaded", "rangeOn", "historical", "more", "compare", "short", "long")
 
 
 def score_frame(frame, dest):
@@ -82,10 +87,15 @@ def score_frame(frame, dest):
         raise ValueError("Unexpected JPEG dimensions")
     dest.write_bytes(payload)
     pixels = list(img.crop((83, 83, 383, 383)).getdata())
-    if dest.parent.name in ("graph", "compare"):
+    case = dest.parent.name.split("-")[0]
+    if case in CHARTS:
         orange = sum(1 for r, g, b in pixels if r > 165 and g > 95 and r > b + 75)
         blue = sum(1 for r, g, b in pixels if b > 150 and b > r + 50)
         return {"orange": orange, "blue": blue, "expected_screen": orange > 30 and blue > 20}
+    if case not in ("old", "meta", "cjs"):
+        dark = sum(1 for r, g, b in pixels if max(r, g, b) < 38)
+        white = sum(1 for r, g, b in pixels if min(r, g, b) > 200)
+        return {"dark": dark, "white": white, "expected_screen": dark > 15000 and white > 50}
     green = sum(1 for r, g, b in pixels if g > r + 25 and g > b + 15 and 40 < g < 140)
     red = sum(1 for r, g, b in pixels if r > g + 35 and r > b + 25 and 55 < r < 135)
     white = sum(1 for r, g, b in pixels if min(r, g, b) > 200)
@@ -93,7 +103,38 @@ def score_frame(frame, dest):
             "expected_screen": (red if dest.parent.name in ("current", "recipe", "model") else green) > 15000 and white > 50}
 
 
-def capture(sim, app, bundle, route, out):
+def follow(ws, out, deadline, result, pid):
+    # A connection and a rendered launch page are not a completed route.
+    count = 0
+    start = time.monotonic()
+    stage = ""
+    sampled = 0
+    while time.monotonic() < deadline:
+        try:
+            frame = ws.recv(timeout=1)
+            if isinstance(frame, bytes):
+                dest = out / f"step-{count:03}.jpg"
+                if struct.unpack_from(">IiiiiH", frame)[:5] != (0x12345678, 466, 466, 466, 466):
+                    raise ValueError("Invalid live frame")
+                dest.write_bytes(frame[40:])
+                count += 1
+        except TimeoutError:
+            pass
+        log = (out / "simulator.log").read_text(errors="replace")
+        markers = [line.split("F07 ")[-1] for line in log.splitlines() if "F07 " in line]
+        result.update(frame_count=count, markers=markers)
+        if out.name == "final-cycles" and (time.monotonic() - sampled >= 1 or (markers and stage != markers[-1])):
+            stage = markers[-1] if markers else "startup"
+            sampled = time.monotonic()
+            rss = subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+            with (out / "memory.tsv").open("a") as samples:
+                samples.write(f"{time.monotonic()-start:.3f}\t{count}\t{rss}\t{stage}\n")
+        if "F07 FAIL" in log or "F07 PASS" in log:
+            result["expected_screen"] = "F07 PASS" in log and count > 10
+            return
+
+
+def capture(sim, app, bundle, route, out, replay=False, observer=None, screen_mode=None, channel=None):
     sid = uuid.uuid4().hex
     base = "lite" + sid[:16]
     pipe = pathlib.Path("/tmp") / (base + "_commandPipe")
@@ -104,7 +145,7 @@ def capture(sim, app, bundle, route, out):
     with socket.socket(socket.AF_UNIX) as listener:
         listener.bind(str(pipe))
         listener.listen(1)
-        thread = threading.Thread(target=drain, args=(listener, out / "commands.log"), daemon=True)
+        thread = threading.Thread(target=drain, args=(listener, out / "commands.log", channel), daemon=True)
         thread.start()
         try:
             with (out / "simulator.log").open("wb") as log:
@@ -112,13 +153,23 @@ def capture(sim, app, bundle, route, out):
                         "-or", "466", "466", "-cr", "466", "466", "-j", str(app),
                         "-n", bundle, "-url", route, "-s", base,
                         "-lws", str(port), "-sid", sid]
+                if screen_mode:
+                    args.extend(["-sm", screen_mode])
                 with subprocess.Popen(args, cwd=sim.parent, stdout=log, stderr=subprocess.STDOUT) as proc:
                     try:
-                        deadline = time.monotonic() + 20
+                        deadline = time.monotonic() + (210 if out.name == "final-cycles" else 80 if replay else 20)
+                        if observer:
+                            deadline = time.monotonic() + (115 if screen_mode else 450)
                         while time.monotonic() < deadline and proc.poll() is None:
                             try:
                                 with connect(f"ws://127.0.0.1:{port}/{sid}", open_timeout=2, close_timeout=1) as ws:
-                                    if out.name in ("graph", "compare"):
+                                    if observer:
+                                        observer(ws, out, deadline, result, proc.pid)
+                                        break
+                                    if replay:
+                                        follow(ws, out, deadline, result, proc.pid)
+                                        break
+                                    if out.name.split("-")[0] in CHARTS:
                                         # The simulator first emits the launch screen, then the paced Canvas.
                                         for i in range(12):
                                             frame = ws.recv(timeout=3)
@@ -150,16 +201,18 @@ def capture(sim, app, bundle, route, out):
     return result
 
 
-def recipe_probe(sim, hap, out):
+def probe_copy(sim, hap, out, args, **options):
     # Never edit the original preview, artifact or device storage.
     out.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as temp:
         app, bundle, route = unpack(hap, pathlib.Path(temp))
         page = app / (route + ".js")
-        probe = pathlib.Path(__file__).with_name("recipe-preview.js").read_text()
-        page.write_text(probe + "\nrecipePreview(function(ViewModel,requireNative,setTimeout,clearTimeout){return " +
-                        page.read_text().strip() + "\n}," + json.dumps(out.name) + ");")
-        return capture(sim, app, bundle, route, out)
+        method = "watchProbe" if args else "recipePreview"
+        script = "watch-probe.js" if args else "recipe-preview.js"
+        probe = pathlib.Path(__file__).with_name(script).read_text()
+        page.write_text(probe + "\n" + method + "(function(ViewModel,requireNative,setTimeout,clearTimeout){return " +
+                        page.read_text().strip() + "\n}," + (args or json.dumps(out.name)) + ");")
+        return capture(sim, app, bundle, route, out, **options)
 
 
 def main():
@@ -177,8 +230,24 @@ def main():
             results[name] = {"expected_screen": False, "error": repr(err)}
         print(name, json.dumps(results[name]), flush=True)
     if names == ("current",) and results["current"]["expected_screen"]:
-        for screen in ("recipe", "graph", "model", "compare"):
-            results[screen] = recipe_probe(sim, sys.argv[3], root / screen)
+        results["recipe"] = probe_copy(sim, sys.argv[3], root / "recipe", None)
+        code = "import {cases} from './tools/watch-cases.js'; console.log(JSON.stringify(cases()))"
+        paths = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", code]))
+        gallery = ['<meta charset="utf-8"><style>body{background:#24252a;color:white;font:16px sans-serif}'
+                   'figure{display:inline-grid;margin:6px}img{border-radius:50%}input:checked~figure img{width:37mm}'
+                   '</style><input type=checkbox id=size><label for=size>37 mm (approx.) / 466 px</label><hr>']
+        for case, steps in paths.items():
+            for lang in ("ru", "en", "zh"):
+                name = case + "-" + lang
+                args = json.dumps(lang) + "," + json.dumps(steps)
+                result = probe_copy(sim, sys.argv[3], root / name, args)
+                results[name] = result
+                print(name, result["expected_screen"], flush=True)
+                if result["frames"]:
+                    frame = len(result["frames"]) - 1
+                    gallery.append(f'<figure>{name}<img src="{name}/frame-{frame}.jpg"></figure>')
+            (root / "index.html").write_text("\n".join(gallery))
+            (root / "results.json").write_text(json.dumps(results, indent=2))
     (root / "results.json").write_text(json.dumps(results, indent=2))
     if names == ("current",):
         if not results["current"]["expected_screen"]:

@@ -2,8 +2,9 @@
 // with synthetic files and a deterministic timer queue in the simulator VM.
 function recipePreview(createPage,screen) {
   var files, timer, page;
+  var language=screen && screen.slice(-2);
   function nativeModule(key) {
-    if (key==='system.device') return {getInfo:function(o){o.success({language:'en'});}};
+    if (key==='system.device') return {getInfo:function(o){o.success({language:language==='zh' || language==='ru'?language:'en'});}};
     return {
       readText:function(o){if (files[o.uri]) o.success({text:files[o.uri]}); else o.fail('missing',301);},
       writeText:function(o){files[o.uri]=o.text;o.success();}
@@ -36,7 +37,7 @@ function recipePreview(createPage,screen) {
     files={};
     launch();
     tap(6);
-    if (initial) tap(4);
+    if (initial) tap(12,4);
     tap(0,5,8,0,11,5);
     if (page.title!=='Today '+initial+' mg') return page.value==='SET'?'SET':'Recipe failed';
     tap(0,9,4);
@@ -61,9 +62,16 @@ function recipePreview(createPage,screen) {
       page=this;
       show.call(page);
       drain();
-      if (screen==='graph') tap(6,5,9);
+      if (screen.slice(0,4)==='home' || screen.slice(0,4)==='more') {
+        var now=new Date(2026,11,15,12).getTime();
+        Date.now=function(){return now;};
+        tap(2,2,0,0,11,3,2,5,11,4,2,3,0,0,11,7,12,5);
+        now+=5*3600000;
+        tap(12,11);
+        if (screen.slice(0,4)==='more') tap(12);
+      } else if (screen==='graph') tap(6,12,5,12,9);
       else {
-        tap(2,2,0,0,11,3,2,5,11,4,2,3,0,0,11,7,5,9,12,12,0,8,0,11);
+        tap(2,2,0,0,11,3,2,5,11,4,2,3,0,0,11,7,12,5,12,9,12,12,0,8,0,11);
         if (screen==='compare') tap(11);
       }
     };

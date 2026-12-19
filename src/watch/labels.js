@@ -1,10 +1,12 @@
-export const themes=['#5e1927','#43291e','#14532d','#143454','#242424'];
+export const themes=['#ff8975','#e7ba8d','#86dfbe','#90c7ff','#f0f1f3'];
 export const languages=['auto','ru','en','zh'];
 export function language(pref,system) {
   const name=pref && pref!=='auto'?pref:String(system || '').slice(0,2).toLowerCase();
   return name==='ru'||name==='zh'?name:'en';
 }
 export const words={
+  menu:['Ещё','More','更多'], estimate:['Остаток сейчас','Est. remaining','当前估算剩余'], intake:['Выпито сегодня','Intake today','今日摄入'],
+  concentration:['Концентрация','Concentration','估算浓度'],
   simulate:['Модель','Model','模拟'], noTime:['Нет времени','No time','无可用时间'],
   logNow:['Выпил?','Taken?','已饮用?'], latest:['Последнее','Latest','最晚时间'],
   until:['До сна','Until sleep','直到睡前'], noUpper:['Нет верх. гр.','No upper','上限未知'],

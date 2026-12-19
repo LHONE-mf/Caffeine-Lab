@@ -41,7 +41,7 @@ test('F02 bounded R/M paths, dashed future and optional R bounds',()=>{
   const paths=[];
   const ctx={fillRect(){},beginPath(){paths.push([]);},stroke(){},
     moveTo(x,y){paths.at(-1).push(['move',x,y]);},lineTo(x,y){paths.at(-1).push(['line',x,y]);}};
-  paint(ctx,series([cup],0,12,null,240),0,true);
+  paint(ctx,series([cup],0,12,null,240),true);
   assert.equal(paths.length,4);
   for (const path of paths) {
     assert.ok(path.length<=128);

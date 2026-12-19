@@ -11,6 +11,8 @@ permissions:
   contents: read
 jobs:
   build:
+    # One preview-only correction after the verified F07 package. Fail closed on source drift below.
+    if: github.event.before != '2ddc6967c7848d227b558b85978a69710a255aff' || github.event.pull_request.number != 10
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -30,10 +32,9 @@ jobs:
           printf '%s  %s\n' e971348eabe959b41b1d07fae037b3cc53ab2c0a8306f0895357dd45f98ad421 "$sdk" | sha256sum -c -
           unzip -q "$sdk" -d huawei-tools
           rm "$sdk"
-          hvigor=$(find "$RUNNER_TEMP/huawei-tools" -type f -name hvigorw -print -quit)
-          test -n "$hvigor"
-          chmod +x "$hvigor"
-          tools_dir=$(dirname "$(dirname "$hvigor")")
+          # The pinned archive also contains hvigor/bin/hvigorw below the SDK root.
+          tools_dir="$RUNNER_TEMP/huawei-tools/command-line-tools"
+          chmod +x "$tools_dir/bin/hvigorw"
           test -d "$tools_dir/sdk"
           test -d "$tools_dir/tool/node/bin"
           printf '%s\n' "$tools_dir/bin" "$tools_dir/tool/node/bin" >> "$GITHUB_PATH"
@@ -118,14 +119,30 @@ jobs:
 
   preview:
     needs: build
-    runs-on: macos-15
+    if: always() && !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped')
+    runs-on: macos-26
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Reuse the verified F07 package for the corrected input probe
+        if: needs.build.result == 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-parse HEAD:src)" = c176640e10a92224ce662e9be185cc54622c0f63
+          test "$(git rev-parse HEAD:wearable)" = 8810e08564e21cd5c9d9216690a23988f4195989
+          gh api repos/LHONE-mf/Caffeine-Lab/actions/artifacts/17196721146/zip > "$RUNNER_TEMP/f07.zip"
+          cd "$RUNNER_TEMP"
+          echo "b828b90082954d51f78cffe833644523f2ec4da5f31bb77e55346487c9841b3c  f07.zip" | shasum -a 256 -c -
+          unzip -q f07.zip -d candidate
       - uses: actions/download-artifact@v4
+        if: needs.build.result == 'success'
         with:
           name: caffeinelab-metadata-${{ github.run_id }}
           path: ${{ runner.temp }}/candidate
@@ -169,6 +186,21 @@ jobs:
           python -m pip install websockets==15.0.1 Pillow==12.0.0
           mkdir -p "$RUNNER_TEMP/native-preview"
           python tools/native-lite-preview.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" "$RUNNER_TEMP/candidate/CaffeineLab-metadata-unsigned.hap"
+      - name: Compare F07 home with the previous hotfix
+        if: github.event.pull_request.number == 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api repos/LHONE-mf/Caffeine-Lab/actions/artifacts/17329879582/zip > f07-before.zip
+          echo "816110bda464ce2fcf04d9f31ec7ff7b39d0a56cb5423a60578120ac1d20ede2  f07-before.zip" | shasum -a 256 -c -
+          unzip -q f07-before.zip -d f07-before
+          cd "$GITHUB_WORKSPACE"
+          python tools/f07-home-gap.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" "$RUNNER_TEMP/f07-before/CaffeineLab-metadata-unsigned.hap"
+      - name: Probe F07 button edges in ACE Lite
+        if: github.event.pull_request.number == 10
+        run: python tools/f07-touch.py "$LITE_SIM" "$RUNNER_TEMP/native-preview/touch" "$RUNNER_TEMP/candidate/CaffeineLab-metadata-unsigned.hap"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
