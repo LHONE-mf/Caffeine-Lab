@@ -186,6 +186,18 @@ jobs:
           python -m pip install websockets==15.0.1 Pillow==12.0.0
           mkdir -p "$RUNNER_TEMP/native-preview"
           python tools/native-lite-preview.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" "$RUNNER_TEMP/candidate/CaffeineLab-metadata-unsigned.hap"
+      - name: Compare F07 home with the previous hotfix
+        if: github.event.pull_request.number == 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api repos/LHONE-mf/Caffeine-Lab/actions/artifacts/17329879582/zip > f07-before.zip
+          echo "816110bda464ce2fcf04d9f31ec7ff7b39d0a56cb5423a60578120ac1d20ede2  f07-before.zip" | shasum -a 256 -c -
+          unzip -q f07-before.zip -d f07-before
+          cd "$GITHUB_WORKSPACE"
+          python tools/f07-home-gap.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" "$RUNNER_TEMP/f07-before/CaffeineLab-metadata-unsigned.hap"
       - name: Probe F07 button edges in ACE Lite
         if: github.event.pull_request.number == 10
         run: python tools/f07-touch.py "$LITE_SIM" "$RUNNER_TEMP/native-preview/touch" "$RUNNER_TEMP/candidate/CaffeineLab-metadata-unsigned.hap"

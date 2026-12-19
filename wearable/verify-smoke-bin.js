@@ -52,8 +52,8 @@ const { bundle, files } = readBin(process.argv[2]);
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 18);
-assert.equal(config.app.version.name, '0.1.17');
+assert.equal(config.app.version.code, 19);
+assert.equal(config.app.version.name, '0.1.18');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
@@ -188,8 +188,8 @@ function click(button) {
 function press(k) {
   if (page.face==='466px') {
     const home=face();
-    const button={0:home[5].children[0],1:home[5].children[1],7:home[6].children[1],
-      10:home[4],12:home[6].children[0]}[k];
+    const button={0:home[6].children[0],1:home[6].children[1],7:home[7].children[1],
+      10:home[5],12:home[7].children[0]}[k];
     if (button) return click(button);
     press(12);
     assert.equal(page.route,'more');
@@ -224,9 +224,13 @@ assert.equal(writes,0);
 assert.equal(page.value,'Setup');
 tap(6);
 check(0,0);
-const { daily, rail } = page.styleSheet.classSelectors;
+const { daily, rail, railGap } = page.styleSheet.classSelectors;
 assert.equal(daily.height, 50);
-assert.equal(daily.marginBottom, 8);
+assert.equal(railGap.height, 14);
+assert.equal(face()[3].tag,'div');
+assert.equal(face()[4].children.length,1);
+assert.equal(page.progress,'0px');
+assert.equal(page.rail,page.bg);
 assert.equal(rail.height, 12);
 tap(12);
 const dose=page.styleSheet.classSelectors.dose;
@@ -306,6 +310,9 @@ stored.clear();
 launch();
 at(Date.UTC(2025,11,10,12));
 tap(2,2,0,0,11,3,2,5,11,4,1,7,0,0,11,7);
+assert.equal(page.intake,'Intake today 0 / 200 mg');
+assert.equal(page.progress,'0px');
+assert.equal(page.rail,'#363e49');
 tap(5);
 const beforeGraph=new Map(stored);
 let strokes=0,focused=false;
@@ -321,12 +328,12 @@ function renderFrame(n) {
 }
 assert.equal(textAt(face()[0]),'Est. remaining');
 assert.equal(page.progress,'144px');
-assert.equal(textAt(face()[6].children[0]),'More');
+assert.equal(textAt(face()[7].children[0]),'More');
 tap(12);
 assert.equal(page.b11,'Reload');
 tap(11);
 assert.equal(page.summary,'≈ Sleep 52 · Budget 0 mg');
-assert.equal(textAt(face()[4]),page.summary);
+assert.equal(textAt(face()[5]),page.summary);
 assert.ok(!frame);
 tap(10);
 assert.equal(page.value,'0 mg');

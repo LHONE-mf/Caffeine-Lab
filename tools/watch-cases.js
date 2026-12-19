@@ -6,7 +6,9 @@ export function cases() {
   const more=[...home,12],settings=[...more,3],add=[...home,0];
   const graph=[...more,9],plan=[...graph,12],model=[...plan,12];
   const manual=[...add,5,8,0,11],history=[...more,2],recipe=[...manual,5,0,9];
+  const blue=[12,3,2,1,1,1,4,12,11];
   const paths={
+    goalZero:[2,2,0,0,11,3,2,0,0,11,4,2,3,0,0,11,7,...blue],goalHalf:[...home,...blue],goalOff:[6,12,3,2,1,1,1,4],
     setup:[],loading:['hold'],empty:[6],emptyHistory:[6,12,2],error:['fail',6],
     home,more,settings,profile:[...settings,0],goals:[...settings,1],schedule:[...settings,1,4],
     sunday:[...settings,1,4,'next'],display:[...settings,2],mass:[...settings,0,0,7,0,11,8,12,3,2],alerts:[...settings,3],data:[...settings,4],

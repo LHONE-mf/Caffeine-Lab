@@ -9,7 +9,8 @@
 .stack { width: 466px; display: flex; flex-direction: column; justify-content: center; align-items: center; overflow: hidden; }
 .caption { width: 260px; height: 38px; font-size: 25px; color: #d3dae4; text-align: center; }
 .readout { width: 360px; height: 82px; color: #ffffff; text-align: center; }
-.daily { width: 366px; height: 50px; margin-bottom: 8px; border-radius: 22px; background-color: #1b1e23; font-size: 27px; color: #ffffff; text-align: center; }
+.daily { width: 366px; height: 50px; border-radius: 22px; background-color: #1b1e23; font-size: 27px; color: #ffffff; text-align: center; }
+.railGap { width: 288px; height: 14px; }
 .rail { width: 288px; height: 12px; border-radius: 6px; overflow: hidden; }
 .fill { height: 12px; border-radius: 6px; }
 .hint { width: 396px; height: 48px; font-size: 22px; color: #d3dae4; text-align: center; }
