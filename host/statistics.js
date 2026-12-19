@@ -4,7 +4,7 @@ import { instant } from '../src/watch/time.js';
 const DAY_MS = 86400000;
 
 // UTC here indexes calendar labels. It does not convert an intake to UTC days.
-function ordinal(day) {
+export function ordinal(day) {
   return instant({day,hour:0,minute:0,offset:0}) / DAY_MS;
 }
 
@@ -41,14 +41,19 @@ function summarize(totals, start, end) {
 
 // Pass validated journal rows and the first-launch local YYYYMMDD (or the
 // observation boundary after a clear). Rows can extend observation backwards.
-export function completedDays(rows, {now,offset,since,period}) {
+export function observationWindow(rows, {now,offset,since,period}) {
   const today = ordinal(localDay(now,offset));
   const [previousStart,currentStart] = starts(today,period);
-  let observed = ordinal(since);
+  let firstDay = since;
+  for (const row of rows) firstDay = Math.min(firstDay,row.day);
+  return {today,previousStart,currentStart,observed:ordinal(firstDay)};
+}
+
+export function completedDays(rows, options) {
+  const {today,previousStart,currentStart,observed} = observationWindow(rows,options);
   const totals = new Map();
   for (const row of rows) {
     const day = ordinal(row.day);
-    observed = Math.min(observed,day);
     if (day >= previousStart && day < today) {
       totals.set(day,(totals.get(day) ?? 0)+row.mg);
     }
