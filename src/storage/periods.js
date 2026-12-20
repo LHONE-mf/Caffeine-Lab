@@ -42,10 +42,10 @@ function summarize(totals, start, end) {
   return {days,emptyDays,recordedMg,averageMg:days ? recordedMg/days : null};
 }
 
-export function periodBounds({now,offset,period}) {
-  const today = ordinal(localDay(now,offset));
-  const [previousStart,currentStart] = starts(today,period);
-  return {today,previousStart,currentStart};
+export function periodBounds(options) {
+  const today = ordinal(localDay(options.now,options.offset));
+  const bounds = starts(today,options.period);
+  return {today,previousStart:bounds[0],currentStart:bounds[1]};
 }
 
 // Pass validated journal rows and the first-launch local YYYYMMDD (or the
@@ -53,14 +53,16 @@ export function periodBounds({now,offset,period}) {
 export function observationWindow(rows, options) {
   const bounds = periodBounds(options);
   let firstDay = options.since;
-  for (const row of rows) firstDay = Math.min(firstDay,row.day);
-  return {...bounds,observed:ordinal(firstDay)};
+  for (let i=0;i<rows.length;i++) firstDay = Math.min(firstDay,rows[i].day);
+  bounds.observed = ordinal(firstDay);
+  return bounds;
 }
 
 export function completedDays(rows, options) {
   const {today,previousStart,currentStart,observed} = observationWindow(rows,options);
   const totals = new Map();
-  for (const row of rows) {
+  for (let i=0;i<rows.length;i++) {
+    const row = rows[i];
     const day = ordinal(row.day);
     if (day >= previousStart && day < today) {
       totals.set(day,(totals.get(day) ?? 0)+row.mg);
