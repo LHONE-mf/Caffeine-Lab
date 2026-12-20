@@ -2,6 +2,7 @@ import {fileQueue} from '../storage/file-queue.js';
 import {transaction} from '../storage/store.js';
 import {profileAt,saveProfile} from '../storage/settings.js';
 import {home} from '../storage/summary.js';
+import {readStatistics} from '../storage/statistics.js';
 
 export function session(file,later,clear,prefix) {
   const queue=fileQueue(file,later,clear,prefix);
@@ -47,6 +48,12 @@ export function session(file,later,clear,prefix) {
       });
     };
     u.read=(action,next)=>run(u,action,next,false);
+    u.statistics=({period,next,failed})=>{
+      const now=u.now();
+      u.background((db,done)=>readStatistics(db,{
+        period,now,offset:-new Date(now).getTimezoneOffset()
+      },done),next,failed);
+    };
     u.reload=()=>{
       u.seq=undefined;
       u.read((db,done,now,offset)=>home(db,now,offset,(summary,hasRecords,systemic,rows)=>done({summary,hasRecords,systemic,rows,root:db.root,now})),show);

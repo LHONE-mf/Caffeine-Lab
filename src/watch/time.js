@@ -1,19 +1,10 @@
-import {localDay} from '../storage/records.js';
+import {instant,localDay} from '../storage/records.js';
 
 export function clock(at,offset) {
   const d=new Date(at+offset*60000);
   return {day:localDay(at,offset),hour:d.getUTCHours(),minute:d.getUTCMinutes(),offset};
 }
-export function instant(c) {
-  const month=Math.floor(c.day/100)%100,day=c.day%100;
-  const d=new Date(0);
-  d.setUTCFullYear(Math.floor(c.day/10000),month-1,day);
-  d.setUTCHours(c.hour,c.minute,0,0);
-  const at=d.getTime()-c.offset*60000;
-  if (localDay(at,c.offset)!==c.day || d.getUTCHours()!==c.hour ||
-      d.getUTCMinutes()!==c.minute) throw Error('Date');
-  return at;
-}
+export {instant};
 export function stamp(c) {
   return String(c.day)+' '+('0'+c.hour).slice(-2)+':'+('0'+c.minute).slice(-2);
 }

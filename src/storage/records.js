@@ -56,6 +56,16 @@ export function localDay(at, offset) {
   return y * 10000 + (date.getUTCMonth()+1) * 100 + date.getUTCDate();
 }
 
+export function instant(c) {
+  const month=Math.floor(c.day/100)%100,day=c.day%100;
+  const d=new Date(0);
+  d.setUTCFullYear(Math.floor(c.day/10000),month-1,day);
+  d.setUTCHours(c.hour,c.minute,0,0);
+  const at=d.getTime()-c.offset*60000;
+  if (localDay(at,c.offset)!==c.day || d.getUTCHours()!==c.hour ||
+      d.getUTCMinutes()!==c.minute) throw Error('Date');
+  return at;
+}
 export function validateRecord(d) {
   check(natural(d.id) && d.id > 0 && d.day === localDay(d.at,d.offset));
   validateKinetics(d.absorptionHalfLifeMinutes,d.eliminationHalfLifeHours);
