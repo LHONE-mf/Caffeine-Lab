@@ -22,7 +22,7 @@ export function readStatistics(db, options, done) {
       // The legacy journal has a known earliest record or clear date, but
       // does not always contain the local date of first launch.
       const since = db.root.since ?? end;
-      const stats = completedDays(rows,{...options,since});
+      const stats = completedDays(rows,{now:options.now,offset:options.offset,period:options.period,since});
       done({stats,awarded:db.root.awards,regularity,
         regularityAtLeast:regularity===STREAK_DAYS});
       return;
@@ -31,7 +31,8 @@ export function readStatistics(db, options, done) {
     db.info(page,meta=>{
       if (meta[0]<firstMonth || meta[0]>lastMonth) { scan();return; }
       db.read(page,rows=>{
-        for (const row of rows) {
+        for (let i=0;i<rows.length;i++) {
+          const row = rows[i];
           if (row.day<start || row.day>=end) continue;
           const total = days[row.day] || (days[row.day]={day:row.day,mg:0});
           total.mg += row.mg;

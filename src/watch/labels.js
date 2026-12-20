@@ -52,6 +52,10 @@ export const words={
   number:['Число','Number','数字'], focus:['Головка','Crown','表冠'], out:['Отпустить','Release','释放'],
   volume:['Объём','Volume','体积'], cancel:['Отмена','Cancel','取消'], last:['Последняя','Last','最后'],
   custom:['Свои','My drinks','我的饮品'],portionUnit:['Порций','Servings','份数'], dose100:['мг/100 мл','mg/100 ml','毫克/100毫升'],
+  stats:['Статистика','Statistics','统计'], week:['Неделя','Week','周'], month:['Месяц','Month','月'], year:['Год','Year','年'],
+  avg:['Среднее за день','Daily average','日均值'], mgDay:['мг/д','mg/day','毫克/天'], period:['Период','Period','周期'],
+  change:['К пред. периоду','Vs previous','较上期'], streak:['Серия записей','Log streak','连续记录'],
+  atLeast:['не менее','at least','至少'], dayShort:['дн.','d','天'], awards:['Награды','Awards','成就'],
   warning:['Только для взрослых','Adults only','仅限成人'], model:['Оценка, не диагноз','Estimate only','仅供估算']
 };
 export function label(lang,k) {

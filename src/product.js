@@ -1,3 +1,4 @@
+import {statisticsView} from './watch/planning/statistics-view.js';
 import {planning} from './watch/planning/planning.js';
 import {surface} from './watch/surface.js';
 import {drinks} from './watch/drinks.js';
@@ -18,6 +19,7 @@ export function product(io,device,now) {
     current=u;
     u.now=now;
     io.attach(u);
+    statisticsView(u);
     drinks(u);
     planning(u);
     u.draw('loading','Caffeine Lab','',u.t('wait'),[]);

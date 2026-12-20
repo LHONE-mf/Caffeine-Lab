@@ -8,7 +8,7 @@ const layouts={
   calc:'0 1 23 45|67 89', detail:'0:1 2:3 4 5',
   graph:'01 23', graphTools:'1 2 3 4', metrics:'01 23 4:5 6:7', plan:'0:1 2:3 4:5 67|8 9',
   help:'0:1 2:3 4:5 6:7|8:9', pick:'01 2', simulation:'01 23 4 5|6:7 8:9',
-  confirm:'0 1', error:'0'
+  statistics:'0 1 2', awards:'0 1 2', confirm:'0 1', error:'0'
 };
 const foot={number:[10,11,null],setup:[6,5,7],settings:[10,null,4],display:[10,null,4],alerts:[10,null,2],
   profile:[10,null,8],goals:[10,null,5],schedule:[10,null,9],time:[10,null,6]};

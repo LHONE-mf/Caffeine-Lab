@@ -68,7 +68,8 @@ export function historyScreen(u) {
       },()=>show(result))]);
       if (rows.length) buttons.push([t('deleteDay'),()=>u.confirm(String(day),
         ()=>u.write((db,done)=>removeDay(db,day,true,done)),()=>show(result))]);
-      draw('history',t('history'),day,rows.length?'mg':t('empty'),buttons,u.reload,
+      u.historyStats=()=>u.openStats(()=>show(result));
+      draw('history',t('history'),t('stats')+' ›',day+(rows.length?'':' · '+t('empty')),buttons,u.reload,
         [null,result.newer?['↑',()=>open(rows[0],-1)]:u.hasRecords?[t('undo'),u.undo]:null,
           result.older?['↓',()=>open(rows[rows.length-1],1)]:null]);
     }
