@@ -1,11 +1,11 @@
 // Inject only into a disposable simulator copy. No network or personal files.
 function watchProbe(create,lang,steps,touch) {
-  var ready=false,files={},timer,page,fail=false,now=new Date(2026,11,15,12).getTime();
+  var ready=false,files={},timer,page,fail=false,readFail=false,now=new Date(2026,11,15,12).getTime();
   Date.now=function(){return now;};
   function api(name) {
     if(name==='system.device') return {getInfo:function(o){o.success({language:lang});}};
     return {
-      readText:function(o){if(files[o.uri]) o.success({text:files[o.uri]});else o.fail('missing',301);},
+      readText:function(o){if(readFail) o.fail("blocked",302);else if(files[o.uri]) o.success({text:files[o.uri]});else o.fail('missing',301);},
       writeText:function(o){if(ready) console.warn('TOUCH write');if(fail) o.fail('full',302);else {files[o.uri]=o.text;o.success();}}
     };
   }
@@ -22,7 +22,18 @@ function watchProbe(create,lang,steps,touch) {
       fn();
     }
   }
+  function seedAwards() {
+    Object.keys(files).forEach(function(key){
+      if (key.slice(-8)!=='6_a.json' && key.slice(-8)!=='6_b.json') return;
+      var row=JSON.parse(files[key])[0];
+      row[3].awards=[{type:'regularity',level:7,day:20261214}];
+      var body=JSON.stringify(row), hash=5381;
+      for(var i=0;i<body.length;i++) hash=((hash*33)^body.charCodeAt(i))>>>0;
+      files[key]='['+body+','+hash+']';
+    });
+  }
   function tap(k) {
+    if(k===16 && page.route==='history'){page.k16();return;}
     if(page.route==='home'||page.route==='number'||(page.route==='more'&&k>=4&&k<=6)) {
       page['k'+k]();return;
     }
@@ -52,6 +63,12 @@ function watchProbe(create,lang,steps,touch) {
     for(var i=0;i<steps.length;i++){
       var k=steps[i];
       if(k==='5h') now+=18000000;
+      else if(k==='dayLater') now+=86400000;
+      else if(k==='weekEarlier') now-=691200000;
+      else if(k==='weekLater') now+=691200000;
+      else if(k==='awardsSeed') seedAwards();
+      else if(k==='readFail') readFail=true;
+      else if(k==='markStats') console.warn('P6 '+page.route+' '+page.value+' '+page.note);
       else if(k==='minute') now+=60000;
       else if(k==='pending') pending=true;
       else if(k==='fail') fail=true;

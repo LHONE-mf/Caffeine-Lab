@@ -236,18 +236,26 @@ def main():
         gallery = ['<meta charset="utf-8"><style>body{background:#24252a;color:white;font:16px sans-serif}'
                    'figure{display:inline-grid;margin:6px}img{border-radius:50%}input:checked~figure img{width:37mm}'
                    '</style><input type=checkbox id=size><label for=size>37 mm (approx.) / 466 px</label><hr>']
+        invalid_stats = []
         for case, steps in paths.items():
             for lang in ("ru", "en", "zh"):
                 name = case + "-" + lang
                 args = json.dumps(lang) + "," + json.dumps(steps)
                 result = probe_copy(sim, sys.argv[3], root / name, args)
                 results[name] = result
+                if case.startswith("stats"):
+                    route = "awards" if case == "statsAwards" else "statistics"
+                    log = (root / name / "simulator.log").read_text(errors="replace")
+                    if not result["expected_screen"] or f"P6 {route} " not in log:
+                        invalid_stats.append(name)
                 print(name, result["expected_screen"], flush=True)
                 if result["frames"]:
                     frame = len(result["frames"]) - 1
                     gallery.append(f'<figure>{name}<img src="{name}/frame-{frame}.jpg"></figure>')
             (root / "index.html").write_text("\n".join(gallery))
             (root / "results.json").write_text(json.dumps(results, indent=2))
+        if invalid_stats:
+            sys.exit(f"Missing native statistics states: {invalid_stats}")
     (root / "results.json").write_text(json.dumps(results, indent=2))
     if names == ("current",):
         if not results["current"]["expected_screen"]:

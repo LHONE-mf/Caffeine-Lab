@@ -20,7 +20,7 @@
   <div class="stack" style="height: {{ panel }};">
     <div class="stack" style="height: {{ heading }};">
       <text class="title" style="font-size: {{ titleSize }}; color: {{ accent }};">{{ title }}</text>
-      <text class="value" style="font-size: {{ valueSize }};" onclick="k16">{{ value }}</text>
+      <text class="value" style="font-size: {{ valueSize }}; background-color: {{ valueBg }};" onclick="k16">{{ value }}</text>
     </div>
     <text class="note" onclick="k15">{{ note }}</text>
     <stack class="frame" style="height: {{ chart }};">

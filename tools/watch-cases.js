@@ -7,7 +7,12 @@ export function cases() {
   const graph=[...more,9],plan=[...graph,12],model=[...plan,12];
   const manual=[...add,5,8,0,11],history=[...more,2],recipe=[...manual,5,0,9];
   const blue=[12,3,2,1,1,1,4,12,11];
+  const stats=['weekEarlier',...start,12,4,'weekLater',12,5,'dayLater',12,2,'awardsSeed',16];
   const paths={
+    stats:[...stats,'markStats'],statsAwards:[...stats,2,'markStats'],
+    statsEmpty:[6,12,2,16,'markStats'],
+    statsLoading:[6,12,2,'pending',16,'markStats'],
+    statsError:[6,12,2,'readFail',16,'markStats'],
     goalZero:[2,2,0,0,11,3,2,0,0,11,4,2,3,0,0,11,7,...blue],goalHalf:[...home,...blue],goalOff:[6,12,3,2,1,1,1,4],
     setup:[],loading:['hold'],empty:[6],emptyHistory:[6,12,2],error:['fail',6],
     home,more,settings,profile:[...settings,0],goals:[...settings,1],schedule:[...settings,1,4],

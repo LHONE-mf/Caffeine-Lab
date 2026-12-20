@@ -62,6 +62,7 @@ export default {
     turnHeight: '0px',
     titleSize: '22px',
     valueSize: '30px',
+    valueBg: '#080a0d',
     line0: '',
     line1: '',
     line2: '',

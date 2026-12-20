@@ -479,3 +479,53 @@ test('P6 paged statistics follow a visible history edit across months and reopen
     else process.env.TZ=tz;
   }
 });
+
+test('P6 History statistics renders localized results, awards, loading, read error and safe Back',()=>{
+  const texts = {
+    ru:['Статистика','Неделя','Награды','Загрузка','Ошибка'],
+    en:['Statistics','Week','Awards','Loading','Error'],
+    zh:['统计','周','成就','加载','错误']
+  };
+  for (const [language,[title,week,awards,loading,error]] of Object.entries(texts)) {
+    const f=fakeFile(),clock={now:Date.UTC(2026,0,14,12),language};
+    let p=screen(f,clock);
+    tap(f,p,6,12,2);
+    assert.equal(p.value,title+' ›');
+    let mark=f.calls.length;
+    p.k16();
+    assert.match(p.note,new RegExp(loading));
+    p.s8();f.drain();
+    assert.equal(p.route,'history');
+    p.k16();f.drain('full',0);
+    assert.equal(p.note,error);
+    tap(f,p,0); // Retry read, never a record write.
+    assert.equal(p.route,'statistics');
+    assert.equal(p.value,'—');
+    assert.match(p.note,new RegExp(week));
+    assert.equal(p.line4,awards+' · —');
+    p.swipe({direction:'right'});f.drain();
+    assert.equal(p.route,'history');
+    assert.ok(f.calls.slice(mark).every(call=>!call.write));
+
+    p.onDestroy();
+    let seq=run(f.files,null,(db,done)=>done()).seq;
+    for (const [at,mg] of [[Date.UTC(2026,0,5,12),40],[Date.UTC(2026,0,12,12),100]]) {
+      run(f.files,++seq,(db,done)=>add(db,{...sample(seq,at),mg,lo:mg,hi:mg},at,0,clock.now,done));
+    }
+    run(f.files,++seq,(db,done)=>{db.root.awards=[{type:'regularity',level:7}];done();});
+    p=screen(f,clock);
+    tap(f,p,12,2);
+    mark=f.calls.length;
+    tap(f,p,16);
+    assert.match(p.value,/^50 /);
+    assert.match(p.line0,/\+30 /);
+    assert.equal(p.line4,awards+' ›');
+    tap(f,p,2);
+    assert.equal(p.route,'awards');
+    assert.match(p.line0,/7$/);
+    tap(f,p,10,11,10);
+    assert.equal(p.route,'history');
+    assert.ok(f.calls.slice(mark).every(call=>!call.write));
+    p.onDestroy();
+  }
+});

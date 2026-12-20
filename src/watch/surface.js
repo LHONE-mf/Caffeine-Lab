@@ -28,6 +28,7 @@ export function surface(page,system) {
     page.first=menu?'0px':'43px';
     page.title=title;
     page.value=String(value);
+    page.valueBg=screen==='history'?'#22262c':page.bg;
     page.note=note;
     page.minus='';
     page.plus='';
@@ -48,9 +49,10 @@ export function surface(page,system) {
     if (u.arrange) u.arrange();
   }
   function press(id) {
-    if (!u.live || page.busy || !actions[id]) return;
+    const action=id===16 && u.screen==='history'?u.historyStats:actions[id];
+    if (!u.live || page.busy || !action) return;
     if (u.stopScan) u.stopScan();
-    try { actions[id](); } catch(e) { page.note=t('invalid'); }
+    try { action(); } catch(e) { page.note=t('invalid'); }
   }
   function swipe(direction) {
     if (!u.live || page.busy) return;
