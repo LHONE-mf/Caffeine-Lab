@@ -22,13 +22,22 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { product } from '../../src/product.js';
 import { fakeFile } from '../../tools/fake-file.js';
+import { add } from '../../src/storage/journal.js';
+import { daily } from '../../src/storage/summary.js';
+import { all, run, sample } from '../../tools/journal-host.js';
+import { streaksOnOpen } from '../../host/streaks.js';
 
 function screen(f, clock) {
   const source = readFileSync('wearable/entry/src/main/js/MainAbility/pages/index/index.js','utf8');
   const imports = "import file from '@system.file';\nimport device from '@system.device';\nimport { product } from '../../common/product';";
   assert.ok(source.startsWith(imports));
+  const makeProduct=(...args)=>{
+    const controller=product(...args);
+    if (clock.capture) clock.capture(controller);
+    return controller;
+  };
   const page = runInNewContext(source.replace(imports,'').replace('export default','var page =')+'\npage',
-    {product,$app:{journal:runtime},device:{getInfo:o=>o.success({language:clock.language || "en"})},file:f.file,Date:{now:()=>clock.now},setTimeout:f.later,clearTimeout:f.clear});
+    {product:makeProduct,$app:{journal:runtime},device:{getInfo:o=>o.success({language:clock.language || "en"})},file:f.file,Date:{now:()=>clock.now},setTimeout:f.later,clearTimeout:f.clear});
   Object.assign(page,page.data);
   page.onInit();
   page.onShow();
@@ -395,5 +404,78 @@ test('More ignores swipe releases and accepts one quick dose at the 300 ms bound
     const before=new Map(f.files);
     tap(f,p,i+4,1);
     assert.deepEqual(f.files,before);
+  }
+});
+
+test('P6 paged statistics follow a visible history edit across months and reopen without duplicating awards',()=>{
+  const tz = process.env.TZ;
+  try {
+    process.env.TZ = 'Etc/GMT-2';
+    const f = fakeFile();
+    const old = Date.UTC(2024,9,15,12);
+    run(f.files,1,(db,done)=>add(db,sample(1,old),old,0,old,done));
+    for (let i=0;i<6;i++) {
+      const day = Date.UTC(2026,0,25+i,10);
+      run(f.files,i+2,(db,done)=>add(db,{...sample(db.seq,day),mg:0,lo:0,hi:0},day,120,day,done));
+    }
+    const awarded = [{type:'regularity',level:7,day:20251116}];
+    run(f.files,8,(db,done)=>{ db.root.awards=awarded;done(); });
+    let controller;
+    const clock = {now:Date.UTC(2026,0,31,21,55),capture:app=>{controller=app;}};
+    let p = screen(f,clock);
+    tap(f,p,12,4); // More → +60 at Jan 31 23:55 with saved +120.
+    const dose = all(f.files).value.find(row=>row.mg===60);
+    assert.deepEqual([dose.day,dose.offset],[20260131,120]);
+    p.onDestroy();
+
+    process.env.TZ = 'Etc/GMT+5';
+    clock.now = Date.UTC(2026,1,1,12);
+    p = screen(f,clock);
+    const statistics = period=>{
+      const mark = f.calls.length;
+      let output;
+      controller.event(p,'statistics',{period,next:result=>{output=result;},failed:()=>assert.fail('statistics read failed')});
+      f.drain();
+      assert.ok(output);
+      assert.ok(f.calls.slice(mark).every(call=>!call.write && !/^d0[ab]$/.test(call.key)));
+      return output;
+    };
+    assert.deepEqual(all(f.files).value.find(row=>row.id===dose.id),dose);
+    let result=statistics('month');
+    assert.equal(result.regularity,7);
+    assert.deepEqual(result.awarded,awarded);
+    assert.equal(statistics('year').stats.current.recordedMg,60);
+    assert.equal(result.stats.current.recordedMg,0);
+
+    clock.now = Date.UTC(2026,1,2,12);
+    p.onShow();f.drain();
+    tap(f,p,12,2,0,0,2,4,1,0); // History → Jan 31 → Details → Edit → Time → Date.
+    assert.equal(p.route,'number');
+    tap(f,p,2,0,2,6,0,2,0,1,11,6,0); // Feb 1 → OK → OK → Save.
+    const moved = all(f.files).value.filter(row=>row.id===dose.id);
+    assert.deepEqual(moved.map(row=>[row.day,row.offset,row.mg]),[[20260201,120,60]]);
+    const total = day=>run(f.files,null,(db,done)=>daily(db,day,done)).value;
+    assert.deepEqual(total(20260131),{mg:0,count:0});
+    assert.deepEqual(total(20260201),{mg:60,count:1});
+    const afterEdit=new Map(f.files);
+    for(let i=0;i<2;i++) {
+      p.onDestroy();
+      p=screen(f,clock);
+      result=statistics('month');
+      assert.deepEqual(result.awarded,awarded);
+      assert.equal(result.regularity,1);
+      const full = all(f.files).value;
+      const days = [...new Set(full.map(row=>row.day))].map(day=>({day,entries:1}));
+      assert.equal(result.regularity,streaksOnOpen(days,{
+        now:clock.now,offset:-300,awarded
+      }).active.regularity);
+      assert.equal(result.stats.current.recordedMg,60);
+      assert.equal(statistics('year').stats.current.recordedMg,60);
+      assert.deepEqual(f.files,afterEdit);
+    }
+    p.onDestroy();
+  } finally {
+    if (tz===undefined) delete process.env.TZ;
+    else process.env.TZ=tz;
   }
 });
