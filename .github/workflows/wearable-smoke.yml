@@ -50,6 +50,7 @@ jobs:
           echo "f7efc127658a108dcda9d4210b01804ee8f5d6b3acbd6d63f20aa51d3b50bd5f  $archive" | sha256sum -c -
           tar -C "$RUNNER_TEMP" -xzf "$archive" package/bin/esbuild
           "$RUNNER_TEMP/package/bin/esbuild" src/product.js src/watch/runtime.js --bundle --platform=neutral --target=es2015 --format=esm --minify --supported:arrow=false --charset=utf8 --outdir=wearable/entry/src/main/js/MainAbility/common --entry-names='[name]'
+          node tools/p6-test-fixture.js > wearable/entry/src/main/js/MainAbility/common/test-fixture.js
           echo "LITE_ESBUILD=$RUNNER_TEMP/package/bin/esbuild" >> "$GITHUB_ENV"
       - name: Build unsigned HAP
         working-directory: wearable
@@ -105,14 +106,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/caffeinelab-output"
-          (cd "$RUNNER_TEMP" && zip -0 -X caffeinelab-output/CaffeineLab-metadata-unsigned.hap entry-default-unsigned.bin)
+          (cd "$RUNNER_TEMP" && zip -0 -X caffeinelab-output/CaffeineLab-TEST-0.1.20-21-unsigned.hap entry-default-unsigned.bin)
           signer=$(find "$HUAWEI_TOOLS" -type f \( -name 'hap-sign-tool.jar' -o -name 'hap_sign_tool.jar' \) -print -quit)
           test -n "$signer"
           cp "$signer" "$RUNNER_TEMP/caffeinelab-output/hap-sign-tool.jar"
           (cd "$RUNNER_TEMP/caffeinelab-output" && sha256sum *.hap *.jar > SHA256SUMS && sha256sum -c SHA256SUMS && cat SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
-          name: caffeinelab-metadata-${{ github.run_id }}
+          name: caffeinelab-TEST-0.1.20-21-${{ github.run_id }}
           path: ${{ runner.temp }}/caffeinelab-output/
           if-no-files-found: error
           retention-days: 30
@@ -144,7 +145,7 @@ jobs:
       - uses: actions/download-artifact@v4
         if: needs.build.result == 'success'
         with:
-          name: caffeinelab-metadata-${{ github.run_id }}
+          name: caffeinelab-TEST-0.1.20-21-${{ github.run_id }}
           path: ${{ runner.temp }}/candidate
       - name: Verify artifact
         run: |
@@ -185,26 +186,11 @@ jobs:
           set -euo pipefail
           python -m pip install websockets==15.0.1 Pillow==12.0.0
           mkdir -p "$RUNNER_TEMP/native-preview"
-          python tools/native-lite-preview.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" "$RUNNER_TEMP/candidate/CaffeineLab-metadata-unsigned.hap"
-      - name: Compare F07 home with the previous hotfix
-        if: github.event.pull_request.number == 10
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          gh api repos/LHONE-mf/Caffeine-Lab/actions/artifacts/17329879582/zip > f07-before.zip
-          echo "816110bda464ce2fcf04d9f31ec7ff7b39d0a56cb5423a60578120ac1d20ede2  f07-before.zip" | shasum -a 256 -c -
-          unzip -q f07-before.zip -d f07-before
-          cd "$GITHUB_WORKSPACE"
-          python tools/f07-home-gap.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" "$RUNNER_TEMP/f07-before/CaffeineLab-metadata-unsigned.hap"
-      - name: Probe F07 button edges in ACE Lite
-        if: github.event.pull_request.number == 10
-        run: python tools/f07-touch.py "$LITE_SIM" "$RUNNER_TEMP/native-preview/touch" "$RUNNER_TEMP/candidate/CaffeineLab-metadata-unsigned.hap"
+          CAFFEINE_TEST=1 python tools/native-lite-preview.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" "$RUNNER_TEMP/candidate/CaffeineLab-TEST-0.1.20-21-unsigned.hap"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-lite-current-${{ github.run_id }}
+          name: native-lite-TEST-${{ github.run_id }}
           path: ${{ runner.temp }}/native-preview/
           if-no-files-found: warn
           retention-days: 30

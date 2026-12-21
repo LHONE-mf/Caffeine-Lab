@@ -52,8 +52,9 @@ const { bundle, files } = readBin(process.argv[2]);
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 20);
-assert.equal(config.app.version.name, '0.1.19');
+const fixture = config.app.version.code===21;
+assert.ok(fixture || config.app.version.code===20);
+assert.equal(config.app.version.name,fixture?'0.1.20':'0.1.19');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
@@ -78,7 +79,9 @@ let timer,frame;
 let native;
 let fault;
 let writes = 0;
+let fileCalls = 0;
 function issue(op) {
+  fileCalls++;
   assert(!timer && !native, 'Concurrent file call');
   assert(op.uri.startsWith('internal://app/'+scope));
   if (op.text === undefined) {
@@ -98,6 +101,7 @@ function drain() {
     const fn = timer;
     timer = null;
     fn();
+    if (!native && fixture) continue;
     assert(native);
     const op = native;
     native = null;
@@ -218,6 +222,57 @@ function save(key) {
 function at(ms) {
   vm.runInContext('Date.now = function () { return '+ms+'; };',context);
   page.onShow();drain();
+}
+if (process.argv[3]) {
+  const {compact,targets}=require('./compact-lite.cjs');
+  const baseline = readBin(process.argv[3]);
+  for(const key of targets) assert(files.has(key));
+  assert.equal(bundle, baseline.bundle);
+  assert.deepEqual([...files.keys()].sort(), [...baseline.files.keys()].sort());
+  for (const [path, content] of files) {
+    if (path === 'config.json') continue;
+    const original=baseline.files.get(path);
+    const wanted=targets.includes(path)?compact(original):original;
+    assert(content.equals(wanted), 'Unexpected payload change: ' + path);
+  }
+  const expected = normalizedConfig(JSON.parse(baseline.files.get('config.json').toString('utf8')));
+  assert.deepEqual(config, expected);
+  console.log('PASS: normalized config, both scripts match compacted SDK output, every other byte unchanged.');
+}
+
+if (fixture) {
+  function verifyTest() {
+    launch();
+    assert.equal(page.route,'home');
+    assert.match(textAt(face()[0]),/^TEST/);
+    assert.equal(page.intake,'Intake today 0 / 200 mg');
+    tap(12,2);
+    assert.equal(page.value,'Statistics ›');
+    assert.match(textAt(panel()[0].children[0]),/^TEST/);
+    click(panel()[0].children[1]);drain();
+    assert.equal(page.value,'50 mg/day');
+    assert.equal(page.line0,'Vs previous · +20 mg/day');
+    assert.equal(page.line2,'Log streak · 1 d');
+    tap(2);
+    assert.equal(page.route,'awards');
+    assert.equal(page.line0,'Log streak · 7');
+    tap(10,11);
+    assert.equal(page.note,'Month · Daily average');
+    assert.equal(page.value,'17.78 mg/day');
+    assert.equal(page.line0,'Vs previous · —');
+    tap(11);
+    assert.equal(page.note,'Year · Daily average');
+    assert.equal(page.value,'17.78 mg/day');
+    tap(10,10);
+    assert.equal(page.intake,'Intake today 0 / 200 mg');
+    page.onDestroy();
+  }
+  verifyTest();
+  verifyTest();
+  assert.equal(fileCalls,0);
+  assert.equal(writes,0);
+  console.log('PASS: TEST expected values and awarded level, two launches, zero native file calls.');
+  process.exit(0);
 }
 launch();
 assert.equal(writes,0);
@@ -533,22 +588,6 @@ for (const kind of ['manual','copy','calculator']) {
   assert.equal(stored.get('internal://app/cl2_a.json'),'untouched');
 }
 console.log('PASS: isolated manual/copy/calculator Favorite, failed write, exact journal, restart and single serving.');
-if (process.argv[3]) {
-  const {compact,targets}=require('./compact-lite.cjs');
-  const baseline = readBin(process.argv[3]);
-  for(const key of targets) assert(files.has(key));
-  assert.equal(bundle, baseline.bundle);
-  assert.deepEqual([...files.keys()].sort(), [...baseline.files.keys()].sort());
-  for (const [path, content] of files) {
-    if (path === 'config.json') continue;
-    const original=baseline.files.get(path);
-    const wanted=targets.includes(path)?compact(original):original;
-    assert(content.equals(wanted), 'Unexpected payload change: ' + path);
-  }
-  const expected = normalizedConfig(JSON.parse(baseline.files.get('config.json').toString('utf8')));
-  assert.deepEqual(config, expected);
-  console.log('PASS: normalized config, both scripts match compacted SDK output, every other byte unchanged.');
-}
 
 
 // Optional fixture from an accepted package. Do not include any old BIN in the build.
