@@ -1,6 +1,6 @@
 <div class="container" style="background-color: {{ bg }};" onswipe="swipe">
   <div class="stack" style="height: {{ face }};">
-    <text class="caption">{{ caption }}</text>
+    <text class="caption">{{ 'TEST · ' + caption }}</text>
     <text class="readout" style="font-size: {{ readout }};">{{ estimate }}</text>
     <text class="daily" style="font-size: {{ daySize }};">{{ intake }}</text>
     <div class="railGap"></div>
@@ -19,7 +19,7 @@
   </div>
   <div class="stack" style="height: {{ panel }};">
     <div class="stack" style="height: {{ heading }};">
-      <text class="title" style="font-size: {{ titleSize }}; color: {{ accent }};">{{ title }}</text>
+      <text class="title" style="font-size: {{ titleSize }}; color: {{ accent }};">{{ 'TEST · ' + title }}</text>
       <text class="value" style="font-size: {{ valueSize }}; background-color: {{ valueBg }};" onclick="k16">{{ value }}</text>
     </div>
     <text class="note" onclick="k15">{{ note }}</text>

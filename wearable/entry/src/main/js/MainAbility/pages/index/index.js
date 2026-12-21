@@ -4,7 +4,7 @@ import { product } from '../../common/product';
 
 var watch = product($app.journal(file, function (fn, delay) {
   return setTimeout(fn, delay);
-}, function (id) { clearTimeout(id); }), device, function () { return Date.now(); });
+}, function (id) { clearTimeout(id); }), device, function () { return $app.testNow ? $app.testNow() : Date.now(); });
 
 export default {
   data: {

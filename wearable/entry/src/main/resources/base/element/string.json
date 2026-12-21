@@ -2,11 +2,11 @@
   "string": [
     {
       "name": "MainAbility_desc",
-      "value": "Caffeine Lab P2"
+      "value": "Caffeine Lab TEST fixture"
     },
     {
       "name": "MainAbility_label",
-      "value": "Caffeine Lab"
+      "value": "Caffeine Lab TEST"
     }
   ]
 }

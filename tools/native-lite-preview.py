@@ -5,6 +5,7 @@ This drives ACE Lite, not a mock. It doesn't test the on-watch installer or firm
 """
 import io
 import json
+import os
 import pathlib
 import socket
 import tempfile
@@ -219,7 +220,9 @@ def main():
     sim = pathlib.Path(sys.argv[1]).resolve(strict=True)
     root = pathlib.Path(sys.argv[2]).resolve()
     results = {}
-    names = ("current",) if len(sys.argv) == 4 else ("old", "cjs", "meta")
+    fixture = os.getenv("CAFFEINE_TEST") == "1"
+    current = "test-current" if fixture else "current"
+    names = (current,) if len(sys.argv) == 4 else ("old", "cjs", "meta")
     for name, hap in zip(names, sys.argv[3:], strict=True):
         out = root / name
         out.mkdir(parents=True, exist_ok=True)
@@ -229,10 +232,20 @@ def main():
         except Exception as err:
             results[name] = {"expected_screen": False, "error": repr(err)}
         print(name, json.dumps(results[name]), flush=True)
-    if names == ("current",) and results["current"]["expected_screen"]:
-        results["recipe"] = probe_copy(sim, sys.argv[3], root / "recipe", None)
-        code = "import {cases} from './tools/watch-cases.js'; console.log(JSON.stringify(cases()))"
-        paths = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", code]))
+    if names == (current,) and results[current]["expected_screen"]:
+        if fixture:
+            route = [12, 2, 16]
+            paths = {
+                "history": [12, 2],
+                "stats": route + ["markStats"],
+                "statsMonth": route + [11, "markStats"],
+                "statsYear": route + [11, 11, "markStats"],
+                "statsAwards": route + [2, "markStats"],
+            }
+        else:
+            results["recipe"] = probe_copy(sim, sys.argv[3], root / "recipe", None)
+            code = "import {cases} from './tools/watch-cases.js'; console.log(JSON.stringify(cases()))"
+            paths = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", code]))
         gallery = ['<meta charset="utf-8"><style>body{background:#24252a;color:white;font:16px sans-serif}'
                    'figure{display:inline-grid;margin:6px}img{border-radius:50%}input:checked~figure img{width:37mm}'
                    '</style><input type=checkbox id=size><label for=size>37 mm (approx.) / 466 px</label><hr>']
@@ -257,8 +270,8 @@ def main():
         if invalid_stats:
             sys.exit(f"Missing native statistics states: {invalid_stats}")
     (root / "results.json").write_text(json.dumps(results, indent=2))
-    if names == ("current",):
-        if not results["current"]["expected_screen"]:
+    if names == (current,):
+        if not results[current]["expected_screen"]:
             sys.exit("Current app did not render the expected screen")
     elif results["old"]["expected_screen"] or not all(results[n]["expected_screen"] for n in ("cjs", "meta")):
         sys.exit("Native preview did not reproduce the expected negative/positive controls")
