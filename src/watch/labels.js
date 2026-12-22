@@ -59,7 +59,7 @@ export const words={
   atLeast:['не менее','at least','至少'], dayShort:['дн.','d','天'], awards:['Награды','Awards','成就'],
   drinks:['Категории и топ','Categories & top','分类与排行'], category:['Категории','Categories','类别'],
   topMg:['Топ по кофеину','Top by caffeine','咖啡因排行'], topEntries:['Топ по записям','Top by entries','记录数排行'],
-  tied:['Равенство на 5-м месте','Tie for fifth','第五名并列'], entryCount:['зап.','entries','条'],
+  byTime:['По часам','By time','按时段'], tied:['Равенство на 5-м месте','Tie for fifth','第五名并列'], entryCount:['зап.','entries','条'],
   coffee:['Кофе','Coffee','咖啡'], tea:['Чай','Tea','茶'], energy:['Энергетик','Energy drink','能量饮料'],
   cola:['Кола','Cola','可乐'], sport:['Спорт','Sports','运动补给'], other:['Другое','Other','其他'],
   warning:['Только для взрослых','Adults only','仅限成人'], model:['Оценка, не диагноз','Estimate only','仅供估算']

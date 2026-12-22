@@ -544,13 +544,13 @@ test('P6 categories and both tops follow History without writing or merging unid
     assert.equal(p0.value,category);
     p0.onDestroy();
     let seq=run(f.files,null,(db,done)=>done()).seq;
-    for (const [id,mg,portion,saved] of [
-      ['espresso',40,0.5,at],['espresso',40,0.5,at],['filter',90,1,at],
+    for (const [id,mg,portion,saved,offset=0] of [
+      ['espresso',40,0.5,at,240],['espresso',40,0.5,at],['filter',90,1,at],
       ['manual',60,1,at],['black-tea',300,1,Date.UTC(2026,0,4,12)]
     ]) {
       run(f.files,++seq,(db,done)=>add(db,{
         ...sample(db.seq,saved),name:id,drinkId:id,mg,lo:mg,hi:mg,portion
-      },saved,0,clock.now,done));
+      },saved,offset,clock.now,done));
     }
     const p=screen(f,clock);
     const before=new Map(f.files);
@@ -568,6 +568,13 @@ test('P6 categories and both tops follow History without writing or merging unid
     assert.match(p.line0,/· 2 /);
     assert.match(p.line2,/· 1 /);
     if(language==='en') assert.match(p.line2,/· 1 entry$/);
+    assert.notEqual(p.nav1,category+' ›');
+    tap(f,p,11);
+    assert.match(p.line0,/00–04 · 0 mg$/);
+    assert.match(p.line6,/12–16 · 190 mg$/);
+    p.s11();
+    assert.match(p.line0,/16–20 · 40 mg$/);
+    assert.match(p.line2,/20–24 · 0 mg$/);
     assert.equal(p.nav1,category+' ›');
     tap(f,p,10,11,3);
     assert.equal(p.value,category);

@@ -108,6 +108,6 @@ test('G03 distinguishes no observation, no entries and a zero-mg serving',()=>{
 
 test('P6 bounded drink summary keeps category totals even when exact rankings are unavailable',()=>{
   const summary=breakdown('en');
-  for(let i=0;i<65;i++) summary.include({drinkId:'user-'+i,name:'Synthetic',mg:1,source:'manual'});
-  assert.deepEqual(summary.finish(),{categories:[{name:'unknown',recordedMg:65,entries:65}]});
+  for(let i=0;i<65;i++) summary.include({...row('2026-03-01T04:00Z',1,'user-'+i),name:'Synthetic',source:'manual'});
+  assert.deepEqual(summary.finish(),{categories:[{name:'unknown',recordedMg:65,entries:65}],intervals:[0,65,0,0,0,0]});
 });

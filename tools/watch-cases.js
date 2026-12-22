@@ -15,6 +15,8 @@ export function cases() {
     breakdown:[...drinks,'markStats'],
     breakdownMg:[...drinks,11,'markStats'],
     breakdownEntries:[...drinks,11,11,'markStats'],
+    breakdownTime:[...drinks,11,11,11,'markStats'],
+    breakdownTimeTail:[...drinks,11,11,11,'next','markStats'],
     breakdownEmpty:[6,12,2,16,3,'markStats'],
     stats:[...stats,'markStats'],statsAwards:[...stats,2,'markStats'],
     statsEmpty:[6,12,2,16,'markStats'],

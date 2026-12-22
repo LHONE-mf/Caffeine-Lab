@@ -24,11 +24,13 @@ export function statisticsView(u) {
         function view() {
           const rank=mode===1?data.byMg:data.byEntries;
           const rows=mode ? rank && rank.leaders : data.categories;
-          const modes=['category','topMg','topEntries'];
-          const next=(mode+1)%3;
-          const lines=rows && rows.map(row=>[(mode?row.name:t(row.name))+' · '+
+          const modes=['category','topMg','topEntries','byTime'];
+          const next=(mode+1)%4;
+          const lines=mode===3?data.categories.length?data.intervals.map((mg,i)=>[
+            ('0'+i*4).slice(-2)+'–'+('0'+(i*4+4)).slice(-2)+' · '+rounded(mg)+' mg'
+          ]):[]:rows && rows.map(row=>[(mode?row.name:t(row.name))+' · '+
             (mode===2?row.entries+' '+(row.entries===1 && u.lang==='en'?'entry':t('entryCount')):row.recordedMg+' mg')]) || [[t('unknown')]];
-          if (mode && rank && rank.cutoffTie) lines.push([t('tied')]);
+          if (mode && mode<3 && rank && rank.cutoffTie) lines.push([t('tied')]);
           draw('breakdown',title,t(modes[mode]),note,
             lines.length?lines:[[t('empty')]],back,
             [null,[t(modes[next])+' ›',()=>{mode=next;view();}]]);

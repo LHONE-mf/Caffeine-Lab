@@ -1,5 +1,4 @@
-import { rankedDrink, topFive } from '../src/statistics/drinks.js';
-import { clock } from '../src/watch/time.js';
+import { intervalOf, rankedDrink, topFive } from '../src/statistics/drinks.js';
 import { calendarDay, observationWindow, ordinal } from './statistics.js';
 
 function counts() {
@@ -51,7 +50,7 @@ export function distributions(rows, options) {
     const index = ordinal(row.day);
     if (index<first || index>=end) continue;
     add(points.get(keyOf(row.day)),row);
-    add(intervals[Math.floor(clock(row.at,row.offset).hour/4)],row);
+    add(intervals[intervalOf(row)],row);
     add(total,row);
     const id = row.drinkId;
     if (rankedDrink(id)) {
