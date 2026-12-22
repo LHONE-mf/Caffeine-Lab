@@ -1,6 +1,8 @@
 import { items } from '../catalog/items.js';
 import { methods } from '../catalog/coffee.js';
 
+export const intervalOf = row=>Math.floor(new Date(row.at+row.offset*60000).getUTCHours()/4);
+
 const itemFor = id=>items.find(item=>item.id===id);
 export function rankedDrink(id) {
   if (itemFor(id)) return true;
@@ -34,6 +36,7 @@ export function topFive(rows, metric) {
 // and rankings are unavailable. Never display a top based on a partial set.
 export function breakdown(lang) {
   let drinks=Object.create(null), count=0;
+  const intervals=[0,0,0,0,0,0];
   const groups=Object.create(null);
   function add(map,key,name,mg) {
     const row=map[key] || (map[key]={name,recordedMg:0,entries:0});
@@ -42,6 +45,7 @@ export function breakdown(lang) {
   }
   return {
     include(row) {
+      intervals[intervalOf(row)]+=row.mg;
       const group=drinkCategory(row) || 'unknown';
       add(groups,group,group,row.mg);
       if (!drinks || !rankedDrink(row.drinkId)) return;
@@ -51,9 +55,9 @@ export function breakdown(lang) {
     },
     finish() {
       const categories=Object.keys(groups).map(key=>groups[key]);
-      if (!drinks) return {categories};
+      if (!drinks) return {categories,intervals};
       const rows=Object.keys(drinks).map(key=>drinks[key]);
-      return {categories,byMg:topFive(rows,'recordedMg'),byEntries:topFive(rows,'entries')};
+      return {categories,intervals,byMg:topFive(rows,'recordedMg'),byEntries:topFive(rows,'entries')};
     }
   };
 }

@@ -42,7 +42,7 @@ export function graphScreen(u,later,clear) {
     const status=page.hint;
     function summary(text) {
       page.summary=text;
-      if (!status) page.hint=text;
+      if (!status) page.hint=text+' ›';
     }
     summary(t('wait'));
     const canvas=menu && page.$refs && page.$refs.plot;
@@ -83,7 +83,6 @@ export function graphScreen(u,later,clear) {
   function bind(s,index,select,expand) {
     const pts=s.points;
     page.chart='128px';
-    page.lower='0px';
     u.stopPlot=()=>{frame.cancel();page.cursorX='256px';u.plot=null;u.stopPlot=null;};
     u.plot=event=>{
       const x=event && event.globalX;
@@ -158,7 +157,7 @@ export function graphScreen(u,later,clear) {
         }
         function chart() {
           draw('graph',t('graph'),'','',[
-            [day?'12/24/48':hours+' h',scale],null,null,null,[t('menu'),tools]
+            [day?'12/24/48':hours+' h',scale],null,null,null,[t('tools'),tools]
           ],u.reload,[null,null,u.plan?[t('plan'),()=>u.plan(data,view)]:null]);
           bind(s,index,i=>{index=i;show();},detail?null:()=>{detail=true;view();});
           page.track='54px';

@@ -5,7 +5,14 @@ export function settingsScreen(u,form) {
   const {draw,t,number}=u;
   u.settings=()=>{
     const p=JSON.parse(JSON.stringify(u.profile));
-    const prefs=u.prefs;
+    const original=u.prefs;
+    const prefs=Object.assign({},original);
+    u.prefs=prefs;
+    function cancel() {
+      u.prefs=original;
+      u.apply();
+      u.settings();
+    }
     function save() { u.savePrefs(null); }
     function saveValues() { validateProfile(p);u.savePrefs(p); }
     function menu() {
@@ -65,7 +72,7 @@ export function settingsScreen(u,form) {
         [prefs.oz?'US fl oz':'ml',()=>{prefs.oz=!prefs.oz;display();}],
         p.massKg?[prefs.unit || 'mg',()=>form.cycle('unit',['mg','mg/kg','mg/L'],display)]:null,
         [t('done'),save]
-      ],u.reload);
+      ],cancel);
     }
     function alerts() {
       function toggle(name,key) {
@@ -73,7 +80,7 @@ export function settingsScreen(u,form) {
       }
       draw('alerts',t('alert'),t('visual'),t('vibrate'),[
         toggle('visual','silent'),toggle('vibrate','noHaptics'),[t('done'),save]
-      ],u.reload);
+      ],cancel);
     }
     function data() {
       function erase(mode) {
