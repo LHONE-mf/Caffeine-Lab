@@ -52,8 +52,8 @@ const { bundle, files } = readBin(process.argv[2]);
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 23);
-assert.equal(config.app.version.name, '0.1.22');
+assert.equal(config.app.version.code, 24);
+assert.equal(config.app.version.name, '0.1.23');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
@@ -188,8 +188,8 @@ function click(button) {
 function press(k) {
   if (page.face==='466px') {
     const home=face();
-    const button={0:home[6].children[0],1:home[6].children[1],7:home[7].children[1],
-      10:home[5],12:home[7].children[0]}[k];
+    const button={0:home[7].children[0],1:home[7].children[1],7:home[8].children[1],
+      10:home[6],12:home[8].children[0]}[k];
     if (button) return click(button);
     press(12);
     assert.equal(page.route,'more');
@@ -229,6 +229,8 @@ assert.equal(daily.height, 50);
 assert.equal(railGap.height, 14);
 assert.equal(face()[3].tag,'div');
 assert.equal(face()[4].children.length,1);
+assert.equal(face()[5].tag,'div');
+assert.equal(page.styleSheet.classSelectors.hint.height,48);
 assert.equal(page.progress,'0px');
 const beforeDaily=writes;
 click(face()[2]);drain();
@@ -348,12 +350,12 @@ function renderFrame(n) {
 }
 assert.equal(textAt(face()[0]),'Est. remaining');
 assert.equal(page.progress,'144px');
-assert.equal(textAt(face()[7].children[0]),'Menu');
+assert.equal(textAt(face()[8].children[0]),'Menu');
 tap(12);
 assert.equal(page.b11,'Reload');
 tap(11);
 assert.equal(page.summary,'≈ Bedtime 52 · Budget 0 mg');
-assert.equal(textAt(face()[5]),page.summary+' ›');
+assert.equal(textAt(face()[6]),page.summary+' ›');
 assert.ok(!frame);
 tap(10);
 assert.equal(page.value,'0 mg');
