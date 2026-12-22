@@ -243,8 +243,9 @@ def main():
                 args = json.dumps(lang) + "," + json.dumps(steps)
                 result = probe_copy(sim, sys.argv[3], root / name, args)
                 results[name] = result
-                if case.startswith("stats"):
-                    route = "awards" if case == "statsAwards" else "statistics"
+                if case.startswith(("stats", "breakdown")):
+                    route = ("breakdown" if case.startswith("breakdown") else
+                             "awards" if case == "statsAwards" else "statistics")
                     log = (root / name / "simulator.log").read_text(errors="replace")
                     if not result["expected_screen"] or f"P6 {route} " not in log:
                         invalid_stats.append(name)

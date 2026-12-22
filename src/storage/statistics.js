@@ -5,8 +5,9 @@ const STREAK_DAYS = 365;
 // One read transaction, one page in memory. Journal pages may be appended
 // out of date order, so only the saved month can be used to skip a page.
 export function readStatistics(db, options, done) {
-  const {today,previousStart} = periodBounds(options);
+  const {today,previousStart,currentStart} = periodBounds(options);
   const end = calendarDay(today);
+  const current = calendarDay(currentStart);
   const streakFrom = calendarDay(today-STREAK_DAYS);
   const start = Math.min(calendarDay(previousStart),streakFrom);
   const firstMonth = Math.floor(start/100);
@@ -36,6 +37,7 @@ export function readStatistics(db, options, done) {
           if (row.day<start || row.day>=end) continue;
           const total = days[row.day] || (days[row.day]={day:row.day,mg:0});
           total.mg += row.mg;
+          if (options.include && row.day>=current) options.include(row);
         }
         scan();
       });

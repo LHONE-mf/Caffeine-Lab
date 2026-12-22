@@ -1,8 +1,6 @@
-import { items } from '../src/catalog/items.js';
+import { rankedDrink, topFive } from '../src/statistics/drinks.js';
 import { clock } from '../src/watch/time.js';
 import { calendarDay, observationWindow, ordinal } from './statistics.js';
-
-const catalogIds = new Set(items.map(item=>item.id));
 
 function counts() {
   return {recordedMg:0,entries:0};
@@ -11,19 +9,6 @@ function counts() {
 function add(bin, row) {
   bin.recordedMg += row.mg;
   bin.entries++;
-}
-
-function topFive(drinks, metric) {
-  const ranked = Array.from(drinks.values()).sort((a,b)=>b[metric]-a[metric]);
-  if (ranked.length<=5 || ranked[4][metric]!==ranked[5][metric]) {
-    return {leaders:ranked.slice(0,5),cutoffTie:null};
-  }
-  const value = ranked[4][metric];
-  const leaders = ranked.filter(row=>row[metric]>value);
-  return {leaders,cutoffTie:{
-    slots:5-leaders.length,
-    candidates:ranked.filter(row=>row[metric]===value)
-  }};
 }
 
 function chartBounds(currentStart, today, period, month) {
@@ -69,7 +54,7 @@ export function distributions(rows, options) {
     add(intervals[Math.floor(clock(row.at,row.offset).hour/4)],row);
     add(total,row);
     const id = row.drinkId;
-    if (catalogIds.has(id) || /^user-[0-9]+$/.test(id)) {
+    if (rankedDrink(id)) {
       if (!drinks.has(id)) drinks.set(id,{drinkId:id,...counts()});
       add(drinks.get(id),row);
     } else add(unidentified,row);
@@ -77,6 +62,6 @@ export function distributions(rows, options) {
   return {
     observedDays:Math.max(0,end-first),total,intervals,
     series:{unit:monthly?'month':'day',points:Array.from(points.values())},
-    byMg:topFive(drinks,'recordedMg'),byEntries:topFive(drinks,'entries'),unidentified
+    byMg:topFive(Array.from(drinks.values()),'recordedMg'),byEntries:topFive(Array.from(drinks.values()),'entries'),unidentified
   };
 }

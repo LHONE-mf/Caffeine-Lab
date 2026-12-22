@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { distributions } from './distributions.js';
+import { breakdown } from '../src/statistics/drinks.js';
 import { completedDays } from './statistics.js';
 import { localDay } from '../src/storage/records.js';
 
@@ -103,4 +104,10 @@ test('G03 distinguishes no observation, no entries and a zero-mg serving',()=>{
   assert.equal(empty.total.entries,0);
   assert.deepEqual(zero.total,{recordedMg:0,entries:1});
   assert.equal(zero.byEntries.leaders[0].drinkId,'user-1');
+});
+
+test('P6 bounded drink summary keeps category totals even when exact rankings are unavailable',()=>{
+  const summary=breakdown('en');
+  for(let i=0;i<65;i++) summary.include({drinkId:'user-'+i,name:'Synthetic',mg:1,source:'manual'});
+  assert.deepEqual(summary.finish(),{categories:[{name:'unknown',recordedMg:65,entries:65}]});
 });

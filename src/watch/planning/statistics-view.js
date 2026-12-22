@@ -13,6 +13,28 @@ export function statisticsView(u) {
         draw('statistics',t('stats'),'—',t('error'),[[t('refresh'),load]],back);
       }});
     }
+    function drinks(back) {
+      const title=t('drinks'), note=t(periods[period]);
+      draw('breakdown',title,'—',t('wait'),[],back);
+      u.statistics({period:periods[period],drinks:true,failed:()=>{
+        draw('breakdown',title,'—',t('error'),[[t('refresh'),()=>drinks(back)]],back);
+      },next:result=>{
+        const data=result.drinks;
+        let mode=0;
+        function view() {
+          const rank=mode===1?data.byMg:data.byEntries;
+          const rows=mode ? rank && rank.leaders : data.categories;
+          const label=mode===2?' '+t('entryCount'):' mg';
+          const lines=rows && rows.map(row=>[(mode?row.name:t(row.name))+' · '+
+            (mode===2?row.entries:row.recordedMg)+label]) || [[t('unknown')]];
+          if (mode && rank && rank.cutoffTie) lines.push([t('tied')]);
+          draw('breakdown',title,t(['category','topMg','topEntries'][mode]),note,
+            lines.length?lines:[[t('empty')]],back,
+            [null,[t('more'),()=>{mode=(mode+1)%3;view();}]]);
+        }
+        view();
+      }});
+    }
     function show(result) {
       const current=result.stats.current;
       const comparison=result.stats.comparison;
@@ -28,7 +50,8 @@ export function statisticsView(u) {
           [t('change')+' · '+difference],
           [t('streak')+' · '+regularity],
           awards.length?[t('awards')+' ›',()=>draw('awards',t('awards'),'','',awards,()=>show(result))]
-            :[t('awards')+' · —']
+            :[t('awards')+' · —'],
+          [t('drinks')+' ›',()=>drinks(()=>show(result))]
         ],back,[null,[t('period'),()=>{period=(period+1)%periods.length;load();}]]);
     }
     load();
