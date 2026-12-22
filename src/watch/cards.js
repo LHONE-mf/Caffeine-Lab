@@ -95,7 +95,6 @@ export function cards(u) {
     p.keypad=number?'216px':'0px';
     p.quick=menu?'66px':'0px';
     p.footer=s==='loading'?'0px':'52px';
-    p.first='0px';
     p.titleSize=String(p.title).length>18 || s==='graph'?'18px':'22px';
     p.valueSize=String(p.value).length>16?'22px':'30px';
     if(menu) p.note=p.b8;

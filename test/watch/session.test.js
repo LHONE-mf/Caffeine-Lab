@@ -295,7 +295,6 @@ test('F07 round home separates intake from residual and preserves one-tap repeat
     assert.deepEqual(f.files,empty);
     tap(f,p,12);
     assert.equal(p.face,'0px');
-    assert.equal(p.first,'0px');
     assert.equal(p.b5,'+100');
     tap(f,p,5);
     assert.equal(p.progress,'144px');
