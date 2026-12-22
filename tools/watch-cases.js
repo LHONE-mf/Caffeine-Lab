@@ -23,7 +23,7 @@ export function cases() {
     setup:[],loading:['hold'],empty:[6],emptyHistory:[6,12,2],error:['fail',6],
     home,more,settings,profile:[...settings,0],goals:[...settings,1],schedule:[...settings,1,4],
     sunday:[...settings,1,4,'next'],display:[...settings,2],mass:[...settings,0,0,7,0,11,8,12,3,2],alerts:[...settings,3],data:[...settings,4],
-    reset:[...settings,4,2],add,other:[...add,'next'],catalog:[...add,4],portion:[...add,4,3],
+    reset:[...settings,4,2],add,other:[...add,'next'],favoriteCycle:[6,0,4,4,0,4,1,4,0,8],dailyHistory:[...home,2],sleepShortcut:[...home,10],catalog:[...add,4],portion:[...add,4,3],
     custom:recipe,copy:[...add,4,6],serving:[...add,4,5],recipeEdit:[...recipe,6],removeRecipe:[...recipe,7],favorite:[...recipe,4,0],frequent:[...add,4,2,0,0],
     input:[...add,5,8,0],invalid:[...add,5,11],strength:[...add,7],volume:[...add,7,3,2,11],
     entry:manual,time:[...manual,1],range:[...manual,6],bounds:[...manual,6,2,5,11],

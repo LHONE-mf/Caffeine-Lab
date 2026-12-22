@@ -2,7 +2,7 @@
   <div class="stack" style="height: {{ face }};">
     <text class="caption">{{ caption }}</text>
     <text class="readout" style="font-size: {{ readout }};">{{ estimate }}</text>
-    <text class="daily" style="font-size: {{ daySize }};">{{ intake }}</text>
+    <text class="daily" onclick="k2" style="font-size: {{ daySize }};">{{ intake }}</text>
     <div class="railGap"></div>
     <div class="rail" style="background-color: {{ rail }};">
       <div class="fill" style="width: {{ progress }}; background-color: {{ accent }};"></div>

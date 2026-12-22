@@ -4,7 +4,7 @@
 .frame { width: 256px; overflow: hidden; }
 .cursor { top: 5px; width: 2px; height: 117px; background-color: #71f6af; }
 .plot { width: 256px; height: 128px; }
-.summary { width: 324px; height: 42px; font-size: 20px; text-align: center; color: #ffffff; }
+.summary { border-radius: 21px; background-color: #171d25; width: 362px; height: 42px; font-size: 20px; text-align: center; color: #ffffff; }
 
 .stack { width: 466px; display: flex; flex-direction: column; justify-content: center; align-items: center; overflow: hidden; }
 .caption { width: 260px; height: 38px; font-size: 25px; color: #d3dae4; text-align: center; }
@@ -13,10 +13,10 @@
 .railGap { width: 288px; height: 14px; }
 .rail { width: 288px; height: 12px; border-radius: 6px; overflow: hidden; }
 .fill { height: 12px; border-radius: 6px; }
-.hint { width: 396px; height: 48px; font-size: 22px; color: #d3dae4; text-align: center; }
+.hint { border-radius: 22px; background-color: #171d25; width: 388px; height: 48px; font-size: 22px; color: #d3dae4; text-align: center; }
 .major { display: flex; flex-direction: row; justify-content: center; align-items: center; width: 376px; height: 76px; }
-.primary { width: 172px; height: 68px; margin-left: 5px; margin-right: 5px; border-radius: 33px; text-align: center; font-size: 26px; color: #0c0e12; }
-.repeat { width: 172px; height: 68px; margin-left: 5px; margin-right: 5px; border-radius: 33px; text-align: center; font-size: 26px; color: #ffffff; background-color: #25292e; }
+.primary { width: 172px; height: 68px; margin-left: 5px; margin-right: 5px; border-radius: 33px; text-align: center; font-size: 24px; color: #0c0e12; }
+.repeat { width: 172px; height: 68px; margin-left: 5px; margin-right: 5px; border-radius: 33px; text-align: center; font-size: 24px; color: #ffffff; background-color: #25292e; }
 .minor { display: flex; flex-direction: row; justify-content: center; align-items: center; width: 278px; height: 62px; }
 .option { background-color: #22262c; border-radius: 26px; width: 124px; height: 54px; margin-left: 5px; margin-right: 5px; text-align: center; font-size: 23px; color: #ffffff; }
 .title { width: 272px; height: 32px; text-align: center; }

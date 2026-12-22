@@ -20,7 +20,7 @@ export function planning(u) {
   }
   u.overview=(rows,now)=>{
     const {range,result}=projection(rows,now,u.profile,null,false,true);
-    const sleep=t('sleep')+' '+(range?mg(range.mg):'—');
+    const sleep=t('plan')+' '+(range?mg(range.mg):'—');
     const total=result.total;
     const budget=total.reason==='disabled'?'— '+t('off'):amount(total);
     return '≈ '+sleep+' · '+t('budget')+' '+budget;
@@ -33,7 +33,7 @@ export function planning(u) {
       const {day,evening,total}=result;
       let forecast='— '+t('sleep')+'?';
       if (range) {
-        forecast=localStamp(sleepAt)+' · R '+mg(range.mg)+' mg';
+        forecast=localStamp(sleepAt)+' · '+t('plan')+' '+mg(range.mg)+' mg';
         if (upper) forecast+=' / '+(range.unknownUpper?'?':Math.ceil(range.hi)+(range.limited?'*':''));
       }
       const when=time.reason?reason(time.reason):localStamp(now+time.minutes*60000).slice(-5)+' +'+time.minutes+'m'+(time.limited?'*':'');

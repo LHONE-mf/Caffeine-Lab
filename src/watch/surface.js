@@ -11,6 +11,19 @@ export function surface(page,system) {
     page.accent=themes[u.prefs.theme || 0];
     page.bg='#080a0d';
   }
+  u.readout=(unit,total,limit,status)=>{
+    page.caption=t(unit==='mg/L'?'concentration':'estimate');
+    page.estimate='≈ '+page.value;
+    page.readout=page.value.length>10?'32px':page.value.length>7?'41px':'58px';
+    page.intake=t('intake')+total+' ›';
+    page.daySize=page.intake.length>24?'22px':'25px';
+    page.repeatLabel=t('repeat');
+    page.undoLabel=t('undo');
+    page.ink=u.hasRecords?'#ffffff':'#99a1ad';
+    page.rail=limit?'#363e49':page.bg;
+    page.progress=(limit?Math.round(288*Math.min(1,u.summary.today/limit)):0)+'px';
+    page.hint=status?status+' · '+t('plan')+' ›':'';
+  };
   function release() {
     if (u.stopPlot) u.stopPlot();
     knob.release();
@@ -20,12 +33,10 @@ export function surface(page,system) {
   function draw(screen,title,value,note,buttons,exit,footer) {
     release();
     u.screen=screen;
-    const home=screen==='home',menu=screen==='more';
+    const home=screen==='home';
     page.accent=themes[u.prefs.theme || 0];
     page.face=home?'466px':'0px';
     page.panel=home?'0px':'466px';
-    page.heading=menu?'0px':'76px';
-    page.first=menu?'0px':'43px';
     page.title=title;
     page.value=String(value);
     page.valueBg=screen==='history'?'#22262c':page.bg;
@@ -36,8 +47,6 @@ export function surface(page,system) {
     page.chart='0px';
     page.summary='';
     page.strip='0px';
-    page.footer='43px';
-    page.lower=menu?'49px':'43px';
     back=exit;
     actions=[];
     for (let i=0;i<13;i++) {

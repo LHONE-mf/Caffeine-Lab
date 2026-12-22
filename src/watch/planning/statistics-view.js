@@ -24,13 +24,14 @@ export function statisticsView(u) {
         function view() {
           const rank=mode===1?data.byMg:data.byEntries;
           const rows=mode ? rank && rank.leaders : data.categories;
-          const label=mode===2?' '+t('entryCount'):' mg';
+          const modes=['category','topMg','topEntries'];
+          const next=(mode+1)%3;
           const lines=rows && rows.map(row=>[(mode?row.name:t(row.name))+' · '+
-            (mode===2?row.entries:row.recordedMg)+label]) || [[t('unknown')]];
+            (mode===2?row.entries+' '+(row.entries===1 && u.lang==='en'?'entry':t('entryCount')):row.recordedMg+' mg')]) || [[t('unknown')]];
           if (mode && rank && rank.cutoffTie) lines.push([t('tied')]);
-          draw('breakdown',title,t(['category','topMg','topEntries'][mode]),note,
+          draw('breakdown',title,t(modes[mode]),note,
             lines.length?lines:[[t('empty')]],back,
-            [null,[t('more'),()=>{mode=(mode+1)%3;view();}]]);
+            [null,[t(modes[next])+' ›',()=>{mode=next;view();}]]);
         }
         view();
       }});

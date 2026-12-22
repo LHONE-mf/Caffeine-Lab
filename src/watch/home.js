@@ -24,24 +24,13 @@ export function homeScreen(u) {
     const note=(message || (menu?t('menu'):null) || (unit==='mg/L'?'M / V':t('left')))+(over?(u.prefs.silent?' !':' · '+t('above')):'');
     const duration=s.minutes===null?'>48h':Math.floor(s.minutes/60)+':'+('0'+s.minutes%60).slice(-2);
     draw(menu?'more':'home',t('today')+total,amount+' '+unit,note,[
-      [t('add'),u.add],has?[t('repeat'),()=>u.write((db,done,now,offset)=>repeat(db,now,offset,done))]:[t('empty')],
-      [t('history'),u.history],[t('settings'),u.settings],
+      [t('add')+' ›',u.add],has?[t('repeat'),()=>u.write((db,done,now,offset)=>repeat(db,now,offset,done))]:[t('empty')],
+      [t('history')+' · '+t('stats'),u.history],[t('settings'),u.settings],
       quick(60),quick(100),quick(150),has?[t('undo'),u.undo]:null,
       ['25 mg · '+duration,u.reload],[t('graph'),u.forecast]
     ],menu?u.reload:null,[[t('plan'),u.openPlan],[t('reload'),u.reload],
       menu?[t('back'),u.reload]:[t('menu'),()=>u.home(null,true)]]);
-    const page=u.page;
-    page.caption=t(unit==='mg/L'?'concentration':'estimate');
-    page.estimate='≈ '+page.value;
-    page.readout=page.value.length>10?'32px':page.value.length>7?'41px':'58px';
-    page.intake=t('intake')+total;
-    page.daySize=page.intake.length>24?'22px':'25px';
-    page.repeatLabel=t('repeat');
-    page.undoLabel=t('undo');
-    page.ink=has?'#ffffff':'#99a1ad';
-    page.rail=limit?'#363e49':page.bg;
-    page.progress=(limit?Math.round(288*Math.min(1,s.today/limit)):0)+'px';
-    page.hint=(message || over)?note:'';
+    u.readout(unit,total,limit,(message || over)?note:'');
     if (u.dashboard) u.dashboard(limit,menu);
   };
   u.main=key=>key==='home'?u.reload():u[key]();

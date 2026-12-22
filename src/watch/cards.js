@@ -10,9 +10,8 @@ const layouts={
   help:'0:1 2:3 4:5 6:7|8:9', pick:'01 2', simulation:'01 23 4 5|6:7 8:9',
   statistics:'0 1 2 3', breakdown:'0 1 2 3|4 5 6', awards:'0 1 2', confirm:'0 1', error:'0'
 };
-const foot={number:[10,11,null],setup:[6,5,7],settings:[10,null,4],display:[10,null,4],alerts:[10,null,2],
+const foot={add:[10,8,null],number:[10,11,null],setup:[6,5,7],settings:[10,null,4],display:[10,null,4],alerts:[10,null,2],
   profile:[10,null,8],goals:[10,null,5],schedule:[10,null,9],time:[10,null,6]};
-const icons=['○','◎','◐','◇','≡'];
 export function cards(u) {
   const p=u.page;
   let index=0,sections=[],keys=[];
@@ -23,14 +22,15 @@ export function cards(u) {
     function cell(id,pos,paired,caption) {
       let label=caption || p['b'+id] || '';
       const live=id!==null && u.enabled(id);
-      if (live && screen==='settings') label=icons[id]+'    '+label+'     ›';
-      if (live && screen==='add' && (id===0 || id===2)) label='+ '+label;
+      if (live && !paired && (screen==='settings' || screen==='more' || screen==='add')) label+='  ›';
+      const shortcut=screen==='add' && (id===0 || id===2);
+      if (live && shortcut) label='+ '+label;
       if (screen==='entry' && id===6) label+=' '+p.b7;
       const n=label.length;
       const size=paired?(n>12?16:n>9?19:22):(n>24?18:n>18?20:24);
       p['line'+pos]=label;
       p['size'+pos]=size+'px';
-      p['tone'+pos]=!live?p.bg:(screen==='entry' && id===0 || screen==='confirm' && id===1)?'#65312c':'#22262c';
+      p['tone'+pos]=!live?p.bg:(shortcut || screen==='entry' && id===0 || screen==='confirm' && id===1)?'#65312c':'#22262c';
       keys[pos]=live?id:null;
     }
     for(let i=0;i<4;i++) {
@@ -49,11 +49,13 @@ export function cards(u) {
     for(let i=0;i<3;i++) {
       const id=nav[i];
       p['nav'+i]=id===null?'':p['b'+id] || '';
-      const width=i===1?'104px':screen==='graph'?'112px':'80px';
+      const width=i===1?(screen==='breakdown'?'200px':screen==='plan'?'54px':'104px'):
+        screen==='graph' || screen==='plan' && i===2?'112px':'80px';
       p['navWidth'+i]=p['nav'+i]?width:'0px';
       keys[i+8]=id;
     }
     p.pager=sections.length>1?(index?'↑  2 / 2':'↓  1 / 2'):'';
+    if (p.pager && !index && screen==='add') p.pager='↓  '+p.b7;
     p.turnHeight=p.pager?'40px':'0px';
     p.route=screen;
     p.idList=keys.join(',');
@@ -74,8 +76,8 @@ export function cards(u) {
     }
     if (s==='add') {
       const fav=u.enabled(0),hot=u.enabled(2);
-      spec=(fav?'01 ':'')+(hot?'23 ':'')+(fav||hot?'45 69|7 8':'4 5 6 9|7');
-      if(!fav) p.value=hot?u.t('often'):u.t('catalog');
+      spec=fav||hot?(fav?'01 ':'')+(hot?'23 ':'')+'45 69|7':'4 5 6 9|7';
+      if(!fav) p.value=hot?u.t('often'):u.t('drink');
       p.note=fav && hot?u.t('often')+' ↓':'';
     }
     sections=spec.split('|').map(group=>group.split(' ').filter(row=>{

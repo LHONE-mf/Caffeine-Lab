@@ -224,13 +224,13 @@ test('F07 home, detailed curve and Plan share Python M01, refresh and return wit
   const p=screen(f,clock);
   tap(f,p,2,2,0,0,11,3,2,5,11,4,1,7,0,0,11,7,5);
   const five=Math.round(reference.samples.find(s=>s.at===5*HOUR).R);
-  assert.equal(p.summary,'≈ Sleep '+five+' · Budget 0 mg');
+  assert.equal(p.summary,'≈ Bedtime '+five+' · Budget 0 mg');
   const before=new Map(f.files);
   const n=f.calls.length;
   tap(f,p,11);
   assert.equal(f.calls.length-n,4);
   tap(f,p,10);
-  assert.ok(p.note.endsWith('17:00 · R '+five+' mg'));
+  assert.ok(p.note.endsWith('17:00 · Bedtime '+five+' mg'));
   assert.equal(p.value,'0 mg');
   assert.equal(p.b1,'100 mg');
   clock.now+=600000;
@@ -239,7 +239,7 @@ test('F07 home, detailed curve and Plan share Python M01, refresh and return wit
   clock.now+=5*HOUR-600000;
   tap(f,p,11);
   assert.equal(p.value,five+' mg');
-  assert.equal(p.summary,'≈ Sleep 2 · Budget 100 mg');
+  assert.equal(p.summary,'≈ Bedtime 2 · Budget 100 mg');
   tap(f,p,9);
   assert.equal(p.value,'R '+five+'   M '+five+' mg');
   tap(f,p,4,3);
@@ -249,7 +249,7 @@ test('F07 home, detailed curve and Plan share Python M01, refresh and return wit
   tap(f,p,11);
   assert.equal(p.title,'Today 0 / 200 mg');
   assert.equal(p.value,'20 mg');
-  assert.equal(p.summary,'≈ Sleep 2 · Budget 200 mg');
+  assert.equal(p.summary,'≈ Bedtime 2 · Budget 200 mg');
   assert.deepEqual(f.files,before);
 });
 
@@ -257,7 +257,7 @@ test('F07 disabled goals, no schedule, interrupt a second month read for immedia
   const f=fakeFile(),clock={now:new Date(2026,0,31,23).getTime()};
   const p=screen(f,clock);
   tap(f,p,6,5);
-  assert.equal(p.summary,'≈ Sleep — · Budget — Off');
+  assert.equal(p.summary,'≈ Bedtime — · Budget — Off');
   clock.now+=2*HOUR;
   tap(f,p,4);
   assert.equal(p.title,'Today 60 mg');
@@ -268,20 +268,20 @@ test('F07 disabled goals, no schedule, interrupt a second month read for immedia
   assert.equal(p.note,'Saving...');
   f.reply();f.drain();
   assert.equal(p.title,'Today 160 mg');
-  assert.equal(p.summary,'≈ Sleep — · Budget — Off');
+  assert.equal(p.summary,'≈ Bedtime — · Budget — Off');
   p.onHide();p.onShow();f.drain();
   assert.equal(p.title,'Today 160 mg');
   assert.equal(p.value,'238 mg');
   const other=fakeFile(),q=screen(other,clock);
   tap(other,q,3,2,5,11,7);
-  assert.equal(q.summary,'≈ Sleep — · Budget — Sleep?');
+  assert.equal(q.summary,'≈ Bedtime — · Budget — Sleep?');
 });
 
 test('F07 round home separates intake from residual and preserves one-tap repeat and undo',()=>{
   for (const [language,caption,intake,menu,repeat,undo] of [
-    ['en','Est. remaining','Intake today','More','Repeat','Undo'],
-    ['ru','Остаток сейчас','Выпито сегодня','Ещё','Повторить','Отмена'],
-    ['zh','当前估算剩余','今日摄入','更多','重复','撤销']
+    ['en','Est. remaining','Intake today','Menu','Repeat','Undo'],
+    ['ru','Остаток сейчас','Выпито сегодня','Меню','Повторить','Отмена'],
+    ['zh','当前估算剩余','今日摄入','菜单','重复','撤销']
   ]) {
     const f=fakeFile(),clock={now:new Date(2026,11,15,12).getTime(),language};
     const p=screen(f,clock);
@@ -302,7 +302,7 @@ test('F07 round home separates intake from residual and preserves one-tap repeat
     clock.now+=5*HOUR;
     tap(f,p,12,11);
     assert.equal(p.caption,caption);
-    assert.equal(p.intake,intake+' 100 / 200 mg');
+    assert.equal(p.intake,intake+' 100 / 200 mg ›');
     assert.equal(p.estimate,'≈ 52 mg');
     assert.equal(p.repeatLabel,repeat);
     assert.equal(p.undoLabel,undo);
@@ -335,7 +335,7 @@ test('F07 visible cards, adjacent release, single repeat, undo and persisted dis
   const slot=i=>{p['s'+i]();f.drain();};
   const writes=()=>f.calls.filter(c=>c.write).length;
   tap(f,p,6,12,4);
-  assert.equal(p.intake,'Intake today 60 mg');
+  assert.equal(p.intake,'Intake today 60 mg ›');
   const before=writes();
   tap(f,p,0);
   p.swipe({direction:'right'});f.drain();
@@ -344,9 +344,9 @@ test('F07 visible cards, adjacent release, single repeat, undo and persisted dis
   assert.equal(writes(),before);
   clock.now+=301;
   p.k1();p.k1();f.drain();
-  assert.equal(p.intake,'Intake today 120 mg');
+  assert.equal(p.intake,'Intake today 120 mg ›');
   tap(f,p,7);
-  assert.equal(p.intake,'Intake today 60 mg');
+  assert.equal(p.intake,'Intake today 60 mg ›');
   tap(f,p,12);
   slot(4);
   assert.equal(p.route,'settings');
@@ -361,7 +361,7 @@ test('F07 visible cards, adjacent release, single repeat, undo and persisted dis
   p.onDestroy();
   p=screen(f,clock);
   assert.equal(p.accent,accent);
-  assert.equal(p.intake,'Выпито сегодня 60 mg');
+  assert.equal(p.intake,'Выпито сегодня 60 mg ›');
   const mark=writes();
   tap(f,p,12);
   slot(2);
@@ -375,7 +375,7 @@ test('F07 visible cards, adjacent release, single repeat, undo and persisted dis
   p.swipe({direction:'up'});
   assert.match(p.pager,/2 \/ 2/);
   p.swipe({direction:'down'});
-  assert.match(p.pager,/1 \/ 2/);
+  assert.equal(p.pager,'↓  мг/100 мл');
   assert.equal(writes(),mark);
 });
 
@@ -395,9 +395,9 @@ test('More ignores swipe releases and accepts one quick dose at the 300 ms bound
     p['k'+(i+4)]();
     p['k'+(4+(i+1)%3)]();
     f.drain();
-    assert.equal(p.intake,'Intake today '+mg+' mg');
+    assert.equal(p.intake,'Intake today '+mg+' mg ›');
     tap(f,p,7);
-    assert.equal(p.intake,'Intake today 0 mg');
+    assert.equal(p.intake,'Intake today 0 mg ›');
     tap(f,p,12);
     p.swipe({direction:'right'});f.drain();
     assert.equal(p.route,'home');
@@ -560,12 +560,15 @@ test('P6 categories and both tops follow History without writing or merging unid
     assert.match(p.line2,/60 mg$/);
     tap(f,p,11);
     assert.equal(p.value,topMg);
+    assert.equal(p.nav1,topEntries+' ›');
     assert.match(p.line0,/90 mg$/);
     assert.match(p.line2,/80 mg$/);
     tap(f,p,11);
     assert.equal(p.value,topEntries);
     assert.match(p.line0,/· 2 /);
     assert.match(p.line2,/· 1 /);
+    if(language==='en') assert.match(p.line2,/· 1 entry$/);
+    assert.equal(p.nav1,category+' ›');
     tap(f,p,10,11,3);
     assert.equal(p.value,category);
     assert.match(p.line0,/170 mg$/);
@@ -573,6 +576,43 @@ test('P6 categories and both tops follow History without writing or merging unid
     tap(f,p,10,10);
     assert.equal(p.route,'history');
     assert.deepEqual(f.files,before);
+    p.onDestroy();
+  }
+});
+
+test('Task shortcuts, settings cancellation and favorite cycling are read-only until explicit +',()=>{
+  for (const language of ['ru','en','zh']) {
+    const f=fakeFile(),clock={now:Date.UTC(2026,0,14,12),language};
+    const p=screen(f,clock);
+    const slot=i=>{p['s'+i]();f.drain();};
+    tap(f,p,6,0,4,4,0,4,1,4);
+    const before=new Map(f.files);
+    const color=p.accent;
+    assert.ok(p.intake.endsWith('›'));
+    tap(f,p,2,16);
+    slot(6);
+    assert.equal(p.route,'breakdown');
+    assert.equal(p.navWidth1,'200px');
+    const target=p.nav1;
+    slot(9);
+    assert.equal(p.value+' ›',target);
+    slot(8);slot(8);slot(8);
+    assert.equal(p.route,'home');
+    tap(f,p,12,3,2,1,0,10);
+    assert.equal(p.route,'settings');
+    assert.equal(p.accent,color);
+    slot(8);
+    tap(f,p,0);
+    const first=p.line0;
+    assert.ok(first.startsWith('+ '));
+    assert.notEqual(p.tone0,p.tone1);
+    slot(9);
+    assert.notEqual(p.line0,first);
+    assert.deepEqual(f.files,before);
+    slot(0);
+    assert.equal(p.value,'90 mg');
+    tap(f,p,7);
+    assert.equal(p.value,'0 mg');
     p.onDestroy();
   }
 });

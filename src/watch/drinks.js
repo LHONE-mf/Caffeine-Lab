@@ -55,11 +55,12 @@ export function drinks(u) {
     const fav=favs[i], often=hot[j];
     function direct(item) { return item?[name(item),()=>u.register(serving(item,1,u.lang))]:['—']; }
     function adjust(item) { return item?[t('portion'),()=>catalog(list(u.root).indexOf(item),u.prepare,u.add)]:null; }
+    const cycle=favs.length>1 || hot.length>1;
     draw('add',t('add'),t('fav'),t('often')+' ↓',[
       direct(fav),adjust(fav),direct(often),adjust(often),
       [t('catalog'),()=>u.catalog(u.prepare,u.add)],[t('manual'),manualInput],
       [t('calc'),()=>calculator(u)],[t('dose100'),concentration],
-      [t('more'),()=>shortcuts(favs,hot,pos+1)],[t('custom'),()=>catalog(Math.max(0,list(u.root).findIndex(x=>x.name)),u.prepare,u.add)]
+      cycle?[t('cycle')+' ›',()=>shortcuts(favs,hot,pos+1)]:null,u.root.recipes.length?[t('custom'),()=>catalog(list(u.root).findIndex(x=>x.name),u.prepare,u.add)]:null
     ],u.reload);
   }
   u.add=()=>{
