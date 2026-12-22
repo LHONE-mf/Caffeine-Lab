@@ -62,7 +62,8 @@ function watchProbe(create,lang,steps,touch) {
     var pending=false;
     for(var i=0;i<steps.length;i++){
       var k=steps[i];
-      if(k==='5h') now+=18000000;
+      if(Array.isArray(k)) now=new Date(2026,11,k[0],k[1],k[2]).getTime();
+      else if(k==='5h') now+=18000000;
       else if(k==='dayLater') now+=86400000;
       else if(k==='weekEarlier') now-=691200000;
       else if(k==='weekLater') now+=691200000;

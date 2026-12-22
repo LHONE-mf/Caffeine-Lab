@@ -49,11 +49,11 @@ export function session(file,later,clear,prefix) {
       });
     };
     u.read=(action,next)=>run(u,action,next,false);
-    u.statistics=({period,next,failed,drinks})=>{
+    u.statistics=({period,next,failed,drinks,include})=>{
       const now=u.now();
       const result=drinks && breakdown(u.lang);
       u.background((db,done)=>readStatistics(db,{
-        period,now,offset:-new Date(now).getTimezoneOffset(),include:result && result.include
+        period,now,offset:-new Date(now).getTimezoneOffset(),include:result?result.include:include
       },data=>{
         if (result) data.drinks=result.finish();
         done(data);

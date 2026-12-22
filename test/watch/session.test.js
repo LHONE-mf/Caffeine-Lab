@@ -623,3 +623,22 @@ test('Task shortcuts, settings cancellation and favorite cycling are read-only u
     p.onDestroy();
   }
 });
+
+test('G04 watch stats shows rounded midnight and hides a cancelled circular mean without writes',()=>{
+  for (const [first,second,expected] of [[1430,10,'00:00'],[0,720,'—']]) {
+    const f=fakeFile(),clock={now:new Date(2026,11,14,0,first).getTime()};
+    const p=screen(f,clock);
+    tap(f,p,6,12,4);
+    clock.now=new Date(2026,11,15,0,second).getTime();
+    tap(f,p,12,4);
+    clock.now=new Date(2026,11,16,12).getTime();
+    const before=new Map(f.files);
+    tap(f,p,2,16);
+    assert.equal(p.pager,'Avg. last drink ›');
+    p.s11();
+    assert.equal(p.line0,'Avg. last drink · '+expected);
+    tap(f,p,10,10);
+    assert.deepEqual(f.files,before);
+    p.onDestroy();
+  }
+});

@@ -54,6 +54,7 @@ export const words={
   volume:['Объём','Volume','体积'], cancel:['Отмена','Cancel','取消'], last:['Последняя','Last','最后'],
   custom:['Мои рецепты','My recipes','我的配方'],portionUnit:['Порций','Servings','份数'], dose100:['мг/100 мл','mg/100 ml','毫克/100毫升'],
   stats:['Статистика','Statistics','统计'], week:['Неделя','Week','周'], month:['Месяц','Month','月'], year:['Год','Year','年'],
+  avgLast:['Ср. время напитка','Avg. last drink','末次饮用平均时间'],
   avg:['Среднее за день','Daily average','日均值'], mgDay:['мг/д','mg/day','毫克/天'], period:['Период','Period','周期'],
   change:['К пред. периоду','Vs previous','较上期'], streak:['Серия записей','Log streak','连续记录'],
   atLeast:['не менее','at least','至少'], dayShort:['дн.','d','天'], awards:['Награды','Awards','成就'],
