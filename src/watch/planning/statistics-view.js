@@ -13,8 +13,7 @@ export function statisticsView(u) {
       draw('statistics',t('stats'),'—',t('wait'),[],back);
       const last=lastDrinkDays();
       u.statistics({period:periods[period],include:last.include,next:result=>{
-        const {minute}=last.finish();
-        result.lastMinute=minute;
+        result.lastMinute=last.finish().minute;
         show(result);
       },failed:()=>{
         draw('statistics',t('stats'),'—',t('error'),[[t('refresh'),load]],back);
