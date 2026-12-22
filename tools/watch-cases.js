@@ -8,7 +8,13 @@ export function cases() {
   const manual=[...add,5,8,0,11],history=[...more,2],recipe=[...manual,5,0,9];
   const blue=[12,3,2,1,1,1,4,12,11];
   const stats=['weekEarlier',...start,12,4,'weekLater',12,5,'dayLater',12,2,'awardsSeed',16];
+  const half=[0,4,3,0,15,5,11,0], filtered=[0,4,1,2,0];
+  const drinks=[6,...half,...half,...filtered,12,4,'dayLater',12,2,16,3];
   const paths={
+    breakdown:[...drinks,'markStats'],
+    breakdownMg:[...drinks,11,'markStats'],
+    breakdownEntries:[...drinks,11,11,'markStats'],
+    breakdownEmpty:[6,12,2,16,3,'markStats'],
     stats:[...stats,'markStats'],statsAwards:[...stats,2,'markStats'],
     statsEmpty:[6,12,2,16,'markStats'],
     statsLoading:[6,12,2,'pending',16,'markStats'],

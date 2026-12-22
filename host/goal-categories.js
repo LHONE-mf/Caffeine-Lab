@@ -1,10 +1,6 @@
 import { goalLimit } from '../src/budget.js';
-import { methods } from '../src/catalog/coffee.js';
-import { items } from '../src/catalog/items.js';
+import { drinkCategory } from '../src/statistics/drinks.js';
 import { ordinal, observationWindow } from './statistics.js';
-
-const catalogGroups = new Map(items.map(item=>[item.id,item.group]));
-for (const method of [...methods,'instant']) catalogGroups.set('raw-'+method,'coffee');
 
 // goalAtDayEnd(YYYYMMDD) supplies the historical target before the next
 // local day. null means disabled, undefined means history is unavailable.
@@ -17,7 +13,7 @@ export function goalAndCategories(rows, options, {massKg,goalAtDayEnd}) {
     const day = ordinal(row.day);
     if (day < start || day >= today) continue;
     totals.set(row.day,(totals.get(row.day) ?? 0)+row.mg);
-    const category = catalogGroups.get(row.drinkId) ?? (row.source==='raw' ? 'coffee' : null);
+    const category = drinkCategory(row);
     if (!categories.has(category)) categories.set(category,{category,recordedMg:0,entries:0});
     const group = categories.get(category);
     group.recordedMg += row.mg;

@@ -529,3 +529,50 @@ test('P6 History statistics renders localized results, awards, loading, read err
     p.onDestroy();
   }
 });
+
+test('P6 categories and both tops follow History without writing or merging unidentified drinks',()=>{
+  const titles={
+    ru:['Категории','Топ по кофеину','Топ по записям'],
+    en:['Categories','Top by caffeine','Top by entries'],
+    zh:['类别','咖啡因排行','记录数排行']
+  };
+  const at=Date.UTC(2026,0,12,12);
+  for (const [language,[category,topMg,topEntries]] of Object.entries(titles)) {
+    const f=fakeFile(),clock={now:Date.UTC(2026,0,14,12),language};
+    const p0=screen(f,clock);
+    tap(f,p0,6,12,2,16,3);
+    assert.equal(p0.value,category);
+    p0.onDestroy();
+    let seq=run(f.files,null,(db,done)=>done()).seq;
+    for (const [id,mg,portion,saved] of [
+      ['espresso',40,0.5,at],['espresso',40,0.5,at],['filter',90,1,at],
+      ['manual',60,1,at],['black-tea',300,1,Date.UTC(2026,0,4,12)]
+    ]) {
+      run(f.files,++seq,(db,done)=>add(db,{
+        ...sample(db.seq,saved),name:id,drinkId:id,mg,lo:mg,hi:mg,portion
+      },saved,0,clock.now,done));
+    }
+    const p=screen(f,clock);
+    const before=new Map(f.files);
+    tap(f,p,12,2,16,3);
+    assert.equal(p.value,category);
+    assert.match(p.line0,/170 mg$/);
+    assert.match(p.line2,/60 mg$/);
+    tap(f,p,11);
+    assert.equal(p.value,topMg);
+    assert.match(p.line0,/90 mg$/);
+    assert.match(p.line2,/80 mg$/);
+    tap(f,p,11);
+    assert.equal(p.value,topEntries);
+    assert.match(p.line0,/· 2 /);
+    assert.match(p.line2,/· 1 /);
+    tap(f,p,10,11,3);
+    assert.equal(p.value,category);
+    assert.match(p.line0,/170 mg$/);
+    assert.match(p.line4,/300 mg$/);
+    tap(f,p,10,10);
+    assert.equal(p.route,'history');
+    assert.deepEqual(f.files,before);
+    p.onDestroy();
+  }
+});
