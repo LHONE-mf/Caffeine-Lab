@@ -29,7 +29,7 @@ def run(sim, hap, out, args, points):
         try:
             frames(0.8, "before")
             rows = result["points"] = []
-            for x, y, expected in points:
+            for x, y, expected in (points(folder / "before.jpg") if callable(points) else points):
                 start = len(events())
                 for command in ("MousePress", "MouseRelease"):
                     msg = dict(version="1.0.1", type="action", command=command, args=dict(x=x, y=y))

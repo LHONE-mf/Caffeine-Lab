@@ -674,3 +674,26 @@ test('G03 charts open from history, preserve local midnight and drill from year 
   assert.match(p.intake,/150 mg/);
   p.onDestroy();
 });
+
+test('Budget and year statistics preserve their actions with separate pager and footer rows',()=>{
+  const f=fakeFile(),clock={now:new Date(2026,11,15,12).getTime()};
+  const p=screen(f,clock);
+  tap(f,p,6,12,10);
+  p.s11();
+  assert.equal(p.route,'plan');
+  assert.equal(p.row0,'68px');
+  assert.equal(p.turnHeight,'60px');
+  const before=new Map(f.files);
+  p.s11();
+  p.s9();
+  assert.equal(p.route,'help');
+  p.s8();
+  tap(f,p,10,2,16,11,11);
+  assert.equal(p.route,'statistics');
+  assert.equal(p.row3,'54px');
+  assert.equal(p.turnHeight,'60px');
+  p.s11();
+  assert.match(p.line0,/Avg. last drink · —/);
+  assert.deepEqual(f.files,before);
+  p.onDestroy();
+});

@@ -201,6 +201,16 @@ jobs:
       - name: Probe F07 button edges in ACE Lite
         if: github.event.pull_request.number == 10
         run: python tools/f07-touch.py "$LITE_SIM" "$RUNNER_TEMP/native-preview/touch" "$RUNNER_TEMP/candidate/CaffeineLab-metadata-unsigned.hap"
+      - name: Measure pagination and probe touch gaps in ACE Lite
+        if: github.event.pull_request.number == 23
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          previous="$RUNNER_TEMP/pagination-before.zip"
+          gh api repos/LHONE-mf/Caffeine-Lab/actions/artifacts/17739656273/zip > "$previous"
+          echo "3e46cb2362e8cae2dae136ff752f22f7b236899bc5615dead4d239b4c401abe8  $previous" | shasum -a 256 -c -
+          python tools/native-pagination-gap.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" "$RUNNER_TEMP/candidate/CaffeineLab-metadata-unsigned.hap" "$previous"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -27,7 +27,7 @@ export function cases() {
     statsMidnight:[[14,23,50],6,12,4,[15,0,10],12,4,[16,12,0],2,16,'next','markStats'],
     statsOpposite:[[14,0,0],6,12,4,[15,12,0],12,4,[16,12,0],2,16,'next','markStats'],
     statsLastEmpty:[6,2,16,'next','markStats'],
-    stats:[...stats,'markStats'],statsAwards:[...stats,2,'markStats'],
+    statsYear:[...stats,11,11,'markStats'],statsYearEmpty:[6,2,16,11,11,'markStats'],stats:[...stats,'markStats'],statsAwards:[...stats,2,'markStats'],
     statsEmpty:[6,12,2,16,'markStats'],
     statsLoading:[6,12,2,'pending',16,'markStats'],
     statsError:[6,12,2,'readFail',16,'markStats'],
@@ -49,6 +49,13 @@ export function cases() {
     taken:[...model,0,8,0,11,12],saved:[...home,1],over:[...home,1,1],busy:[...home,'pending',1],
     dense:[...start,...Array.from({length:65},()=>[12,5,'minute']).flat(),12,9]
   };
-  for(let n=1;n<5;n++) paths['theme'+n]=[...settings,2,...Array(n).fill(1),4];
+  for(let n=1;n<5;n++) {
+    const theme=[12,3,2,...Array(n).fill(1),4];
+    paths['theme'+n]=[...settings,2,...Array(n).fill(1),4];
+    paths['statsYearTheme'+n]=[...stats.slice(0,-4),...theme,12,2,16,11,11,'markStats'];
+    paths['planMoreTheme'+n]=[...home,...theme,12,9,12,'next'];
+  }
+  paths.planMoreUpper=[...plan,6,'next'];
+  paths.planMoreEmpty=[6,12,10,'next'];
   return paths;
 }

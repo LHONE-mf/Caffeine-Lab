@@ -39,7 +39,9 @@ export function cards(u) {
       const a=row?Number(row[0]):null;
       const b=pair?Number(row[1]):null;
       const caption=row.length===3?p['b'+a]+'  ·  '+p['b'+row[2]]:'';
-      p['row'+i]=row?(screen==='graph'?'48px':sections.length>1?'50px':screen==='more'?'52px':'55px'):'0px';
+      const spaced=screen==='plan' && index?'68px':
+        screen==='statistics' && !index?(i<2 && !u.enabled(a)?'44px':'54px'):null;
+      p['row'+i]=row?(spaced || (screen==='graph'?'48px':sections.length>1?'50px':screen==='more'?'52px':'55px')):'0px';
       p['wide'+i]=pair?'164px':'334px';
       p['side'+i]=pair?'164px':'0px';
       cell(a,i*2,pair,caption);
@@ -57,7 +59,7 @@ export function cards(u) {
     p.pager=sections.length>1?(index?'↑  2 / 2':'↓  1 / 2'):'';
     if (p.pager && !index && screen==='add') p.pager='↓  '+p.b7;
     if (p.pager && !index && screen==='statistics') p.pager=u.t('avgLast')+' ›';
-    p.turnHeight=p.pager?'40px':'0px';
+    p.turnHeight=p.pager?(screen==='plan' || screen==='statistics'?'60px':'40px'):'0px';
     p.route=screen;
     p.idList=keys.join(',');
   }
