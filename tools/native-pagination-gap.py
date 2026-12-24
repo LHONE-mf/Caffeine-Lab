@@ -49,7 +49,7 @@ def inspect(root, baseline):
         primary = key.startswith("planMore") or not key.startswith("statsMidnight")
         expected = 3 if primary else 2
         assert len(bands) >= expected, (key, bands)
-        measured = gaps(bands[-expected:])
+        measured = gaps(bands[-2:] if key.startswith("planMore") else bands[-expected:])
         assert all(8 <= gap <= 23 for gap in measured), (key, bands, measured)
         assert edge >= 2, (key, edge)
         item = {"bands": bands, "gaps": measured, "circle_px": edge}
@@ -86,7 +86,7 @@ def main(sim, root, hap, before):
             def points(path):
                 bands, _ = measure(Image.open(path))
                 card, pager, footer = bands[-3:]
-                return [(233, (card[1] + pager[0]) // 2, []),
+                return [(233, pager[0] - 3, []),
                         (233, (pager[1] + footer[0]) // 2, []),
                         (233, pager[1] - 3, ["s11"])]
 

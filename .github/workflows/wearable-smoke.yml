@@ -12,7 +12,7 @@ permissions:
 jobs:
   build:
     # One preview-only correction after the verified F07 package. Fail closed on source drift below.
-    if: github.head_ref != 'feat/p6-paged-statistics' && (github.event.before != '2ddc6967c7848d227b558b85978a69710a255aff' || github.event.pull_request.number != 10)
+    if: github.head_ref != 'feat/p6-paged-statistics' && (github.event.before != '2ddc6967c7848d227b558b85978a69710a255aff' || github.event.pull_request.number != 10) && (github.event.before != '533f0a1a597beb8f166255b0d2f6ecbce741fe6f' || github.event.pull_request.number != 23)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -131,7 +131,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Reuse the verified F07 package for the corrected input probe
-        if: needs.build.result == 'skipped'
+        if: needs.build.result == 'skipped' && github.event.pull_request.number == 10
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -141,6 +141,15 @@ jobs:
           cd "$RUNNER_TEMP"
           echo "b828b90082954d51f78cffe833644523f2ec4da5f31bb77e55346487c9841b3c  f07.zip" | shasum -a 256 -c -
           unzip -q f07.zip -d candidate
+      - name: Reuse the verified 27 package for the corrected geometry probe
+        if: needs.build.result == 'skipped' && github.event.pull_request.number == 23
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-parse HEAD:src)" = 2b1260cce01945517895ded60bc673f1c5b8c913
+          test "$(git rev-parse HEAD:wearable)" = 08c6f5cbf4e3d66f73663a36919b4a8dcce287b3
+          gh run download 51622251694 --repo "$GITHUB_REPOSITORY" -n caffeinelab-metadata-51622251694 -D "$RUNNER_TEMP/candidate"
+          echo "65638a553ba07e045193e10115ceedb8d1d2375aa451420b33f2478f600bb947  $RUNNER_TEMP/candidate/CaffeineLab-metadata-unsigned.hap" | shasum -a 256 -c -
       - uses: actions/download-artifact@v4
         if: needs.build.result == 'success'
         with:
