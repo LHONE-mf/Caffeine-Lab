@@ -1,3 +1,4 @@
+import { paintStatistics } from './statistics-plot.js';
 import { lastDrinkDays } from '../../statistics/last-drink-time.js';
 
 const periods = ['week','month','year'];
@@ -44,6 +45,29 @@ export function statisticsView(u) {
         view();
       }});
     }
+    function chart(back) {
+      draw('statsPlot',t('graph'),'—',t('wait'),[],back);
+      u.statistics({period:periods[period],chart:true,next:result=>{
+        let bars=true;
+        function view(month,selected,exit) {
+          const data=result.chart;
+          const {points,unit}=u.chartSeries(data.rows,data.bounds,periods[period],month);
+          function render() {
+            const point=points[selected];
+            const observed=point && point.observedDays;
+            draw('statsPlot',t(bars?'bars':'line'),observed?rounded(point.recordedMg)+' mg':'—',
+              point?String(point.key):t('empty'),[
+                selected>0?[t('prev'),()=>{selected--;render();}]:null,
+                selected+1<points.length?[t('more'),()=>{selected++;render();}]:null
+              ],exit,[null,[t(bars?'line':'bars'),()=>{bars=!bars;render();}],
+                unit==='month' && observed?[t('month')+' ›',()=>view(point.key%100,0,render)]:null]);
+            u.paintPlot(ctx=>paintStatistics(ctx,points,selected,bars,u.page.accent));
+          }
+          render();
+        }
+        view(undefined,0,back);
+      },failed:()=>draw('statsPlot',t('graph'),'—',t('error'),[[t('refresh'),()=>chart(back)]],back)});
+    }
     function show(result) {
       const current=result.stats.current;
       const comparison=result.stats.comparison;
@@ -64,7 +88,8 @@ export function statisticsView(u) {
             :[t('awards')+' · —'],
           [t('drinks')+' ›',()=>drinks(()=>show(result))],
           [t('avgLast')+' · '+time]
-        ],back,[null,[t('period'),()=>{period=(period+1)%periods.length;load();}]]);
+        ],back,[null,[t('period'),()=>{period=(period+1)%periods.length;load();}],
+          [t('graph'),()=>chart(()=>show(result))]]);
     }
     load();
   };

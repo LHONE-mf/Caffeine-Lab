@@ -11,6 +11,8 @@ export function cases() {
   const stats=['weekEarlier',...start,12,4,'weekLater',12,5,'dayLater',12,2,'awardsSeed',16];
   const half=[0,4,3,0,15,5,11,0], filtered=[0,4,1,2,0];
   const drinks=[6,...half,...half,...filtered,12,4,'dayLater',12,2,16,3];
+  const charts=[[14,23,50],6,12,4,[15,0,10],12,5,[16,12,0],2,16,11,11,12];
+  const december=[...charts,...Array(11).fill(1)];
   const paths={
     breakdown:[...drinks,'markStats'],
     breakdownMg:[...drinks,11,'markStats'],
@@ -18,6 +20,10 @@ export function cases() {
     breakdownTime:[...drinks,11,11,11,'markStats'],
     breakdownTimeTail:[...drinks,11,11,11,'next','markStats'],
     breakdownEmpty:[6,12,2,16,3,'markStats'],
+    statsPlotYear:[...december,'markStats'],
+    statsPlotMonth:[...december,12,'markStats'],
+    statsPlotLine:[...december,12,11,1,'markStats'],
+    statsPlotEmpty:[6,2,16,12,'markStats'],
     statsMidnight:[[14,23,50],6,12,4,[15,0,10],12,4,[16,12,0],2,16,'next','markStats'],
     statsOpposite:[[14,0,0],6,12,4,[15,12,0],12,4,[16,12,0],2,16,'next','markStats'],
     statsLastEmpty:[6,2,16,'next','markStats'],

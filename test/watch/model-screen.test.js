@@ -1,3 +1,4 @@
+import {localStamp,mg} from '../../src/watch/planning/graph.js';
 import {list} from '../../src/catalog/library.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,6 +13,7 @@ function setup(profile,rows=[]) {
   u.now=()=>now;
   u.root={recipes:[]};
   u.drinkBook={list};
+  Object.assign(u,{localStamp,mg});
   u.profile=profile;
   u.register=d=>records.push(d);
   planning(u);

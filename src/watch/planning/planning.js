@@ -1,10 +1,9 @@
 import {simulation} from './simulation.js';
 import {projection} from '../../forecast/plan.js';
 import {parseSleep} from '../../forecast/sleep.js';
-import {mg,localStamp} from './graph.js';
 
 export function planning(u) {
-  const {t}=u;
+  const {t,mg,localStamp}=u;
   function reason(key) {
     if (key==='no-time') return t('noTime');
     if (key==='unknown-upper') return t('noUpper');

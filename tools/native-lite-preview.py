@@ -245,7 +245,8 @@ def main():
                 results[name] = result
                 if case.startswith(("stats", "breakdown")):
                     route = ("breakdown" if case.startswith("breakdown") else
-                             "awards" if case == "statsAwards" else "statistics")
+                             "awards" if case == "statsAwards" else
+                             "statsPlot" if case.startswith("statsPlot") else "statistics")
                     log = (root / name / "simulator.log").read_text(errors="replace")
                     if not result["expected_screen"] or f"P6 {route} " not in log:
                         invalid_stats.append(name)

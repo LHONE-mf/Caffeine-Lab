@@ -32,6 +32,13 @@ export function readForecast(db,done,now) {
 export function graphScreen(u,later,clear) {
   const {t,page,draw}=u;
   const frame=frames(later,clear,u.now);
+  u.localStamp=localStamp;
+  u.mg=mg;
+  u.paintPlot=paint=>{
+    page.chart='128px';
+    u.stopPlot=frame.cancel;
+    if(page.$refs && page.$refs.plot) frame.request(()=>paint(page.$refs.plot.getContext('2d')));
+  };
   u.openPlan=()=>u.read(readForecast,data=>{
     if (data) u.plan(data,u.reload);
     else draw('dense',t('graph'),'—',t('dense'),[],u.reload);

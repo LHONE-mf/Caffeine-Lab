@@ -1,3 +1,4 @@
+import { chartSeries } from '../statistics/chart.js';
 import {list,favorite} from '../catalog/library.js';
 import {saveRecipe,removeRecipe} from '../catalog/recipes.js';
 import {coffee,methods} from '../catalog/coffee.js';
@@ -42,6 +43,7 @@ export function session(file,later,clear,prefix) {
   }
   function attach(u) {
     u.drinkBook=drinkBook;
+    u.chartSeries=chartSeries;
     // The home chart and legacy frequency scan yield immediately to input.
     u.background=(action,next,failed)=>{
       if (u.stopScan) u.stopScan();
@@ -55,11 +57,11 @@ export function session(file,later,clear,prefix) {
       });
     };
     u.read=(action,next)=>run(u,action,next,false);
-    u.statistics=({period,next,failed,drinks,include})=>{
+    u.statistics=({period,next,failed,drinks,include,chart})=>{
       const now=u.now();
       const result=drinks && breakdown(u.lang);
       u.background((db,done)=>readStatistics(db,{
-        period,now,offset:-new Date(now).getTimezoneOffset(),include:result?result.include:include
+        period,now,chart,offset:-new Date(now).getTimezoneOffset(),include:result?result.include:include
       },data=>{
         if (result) data.drinks=result.finish();
         done(data);

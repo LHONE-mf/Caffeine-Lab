@@ -24,7 +24,8 @@ export function readStatistics(db, options, done) {
       // does not always contain the local date of first launch.
       const since = db.root.since ?? end;
       const stats = completedDays(rows,{now:options.now,offset:options.offset,period:options.period,since});
-      done({stats,awarded:db.root.awards,regularity,
+      const chart=options.chart?{rows,bounds:{today,currentStart,observed:today-stats.current.days}}:null;
+      done({stats,chart,awarded:db.root.awards,regularity,
         regularityAtLeast:regularity===STREAK_DAYS});
       return;
     }

@@ -641,3 +641,32 @@ test('G04 watch stats shows rounded midnight and hides a cancelled circular mean
     p.onDestroy();
   }
 });
+
+test('G03 charts open from history, preserve local midnight and drill from year to selected month',()=>{
+  const f=fakeFile(),clock={now:new Date(2026,0,31,23,50).getTime()};
+  const p=screen(f,clock);
+  tap(f,p,6,12,4);
+  clock.now=new Date(2026,1,1,0,10).getTime();
+  tap(f,p,12,5);
+  clock.now=new Date(2026,1,2,12).getTime();
+  tap(f,p,12,6);
+  const before=new Map(f.files);
+  tap(f,p,2,16,11,11,12);
+  assert.equal(p.title,'Bars');
+  assert.equal(p.note,'202601');
+  assert.equal(p.value,'60 mg');
+  tap(f,p,11,1);
+  assert.equal(p.title,'Line');
+  assert.equal(p.note,'202602');
+  assert.equal(p.value,'100 mg');
+  tap(f,p,12);
+  assert.equal(p.note,'20260201');
+  assert.equal(p.value,'100 mg');
+  assert.equal(p.b1,'');
+  tap(f,p,10);
+  assert.equal(p.note,'202602');
+  tap(f,p,10,10,10);
+  assert.deepEqual(f.files,before);
+  assert.match(p.intake,/150 mg/);
+  p.onDestroy();
+});
