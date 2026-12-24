@@ -72,6 +72,7 @@ def drain(listener, filename, channel):
         pass
 
 
+STAT_PLOTS = ("statsPlotYear", "statsPlotMonth", "statsPlotLine", "statsPlotEmpty")
 CHARTS = ("graph", "cursor", "reloaded", "rangeOn", "historical", "more", "compare", "short", "long")
 
 
@@ -88,6 +89,12 @@ def score_frame(frame, dest):
     dest.write_bytes(payload)
     pixels = list(img.crop((83, 83, 383, 383)).getdata())
     case = dest.parent.name.split("-")[0]
+    if case in STAT_PLOTS:
+        canvas = list(img.crop((107, 168, 359, 285)).getdata())
+        accent = sum(1 for r, g, b in canvas if r > 165 and g > 80 and r > b + 65)
+        surface = sum(1 for r, g, b in canvas if 14 <= r <= 20 and 15 <= g <= 22 and 17 <= b <= 25)
+        return {"accent": accent, "canvas": surface,
+                "expected_screen": surface > 12000 and (case == "statsPlotEmpty" or accent > 25)}
     if case in CHARTS:
         orange = sum(1 for r, g, b in pixels if r > 165 and g > 95 and r > b + 75)
         blue = sum(1 for r, g, b in pixels if b > 150 and b > r + 50)
@@ -169,7 +176,7 @@ def capture(sim, app, bundle, route, out, replay=False, observer=None, screen_mo
                                     if replay:
                                         follow(ws, out, deadline, result, proc.pid)
                                         break
-                                    if out.name.split("-")[0] in CHARTS:
+                                    if out.name.split("-")[0] in CHARTS + STAT_PLOTS:
                                         # The simulator first emits the launch screen, then the paced Canvas.
                                         for i in range(12):
                                             frame = ws.recv(timeout=3)

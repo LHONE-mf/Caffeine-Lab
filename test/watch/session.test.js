@@ -644,6 +644,10 @@ test('G04 watch stats shows rounded midnight and hides a cancelled circular mean
 
 test('G03 charts open from history, preserve local midnight and drill from year to selected month',()=>{
   const f=fakeFile(),clock={now:new Date(2026,0,31,23,50).getTime()};
+  const later=f.later;
+  const clear=f.clear;
+  f.later=(fn,ms)=>ms===100?later(fn,ms):0;
+  f.clear=id=>{if(id) clear(id);};
   const p=screen(f,clock);
   tap(f,p,6,12,4);
   clock.now=new Date(2026,1,1,0,10).getTime();

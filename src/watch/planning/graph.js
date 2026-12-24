@@ -37,7 +37,7 @@ export function graphScreen(u,later,clear) {
   u.paintPlot=paint=>{
     page.chart='128px';
     u.stopPlot=frame.cancel;
-    if(page.$refs && page.$refs.plot) frame.request(()=>paint(page.$refs.plot.getContext('2d')));
+    frame.request(()=>{if(page.$refs && page.$refs.plot) paint(page.$refs.plot.getContext('2d'));});
   };
   u.openPlan=()=>u.read(readForecast,data=>{
     if (data) u.plan(data,u.reload);
