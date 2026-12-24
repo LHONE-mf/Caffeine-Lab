@@ -1,5 +1,4 @@
 import {cards} from './cards.js';
-import {profileControls} from './profile.js';
 import {settingsScreen} from './settings.js';
 import {graphScreen} from './planning/graph.js';
 import {session} from './session.js';
@@ -13,7 +12,7 @@ export function runtime(file,later,clear,prefix) {
   function attach(u) {
     io.attach(u);
     cards(u);
-    settingsScreen(u,profileControls(u));
+    settingsScreen(u,u.profileForm);
     graphScreen(u,later,clear);
     homeScreen(u);
     editor(u);

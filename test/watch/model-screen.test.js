@@ -1,3 +1,4 @@
+import {list} from '../../src/catalog/library.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {surface} from '../../src/watch/surface.js';
@@ -10,6 +11,7 @@ function setup(profile,rows=[]) {
   const records=[];
   u.now=()=>now;
   u.root={recipes:[]};
+  u.drinkBook={list};
   u.profile=profile;
   u.register=d=>records.push(d);
   planning(u);

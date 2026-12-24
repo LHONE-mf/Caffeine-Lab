@@ -1,10 +1,9 @@
-import {coffee,methods} from '../catalog/coffee.js';
 import {storedDose} from '../dose.js';
-import {saveRecipe} from '../catalog/recipes.js';
 
 function point(value) { return {value,lo:null,hi:null}; }
 export function calculator(u,existing) {
   const {draw,t,number}=u;
+  const {coffee,methods,saveRecipe}=u.drinkBook;
   const r=existing?JSON.parse(JSON.stringify(existing.formula)):{method:'espresso',kind:'arabica',fraction:1};
   const kinds=['arabica','robusta','blend','decaf','unknown'];
   const modes=methods.concat(['instant']);

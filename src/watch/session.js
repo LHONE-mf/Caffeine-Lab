@@ -1,9 +1,14 @@
+import {list,favorite} from '../catalog/library.js';
+import {saveRecipe,removeRecipe} from '../catalog/recipes.js';
+import {coffee,methods} from '../catalog/coffee.js';
 import {fileQueue} from '../storage/file-queue.js';
 import {transaction} from '../storage/store.js';
 import {profileAt,saveProfile} from '../storage/settings.js';
 import {home} from '../storage/summary.js';
 import {breakdown} from '../statistics/drinks.js';
 import {readStatistics} from '../storage/statistics.js';
+
+const drinkBook={list,favorite,saveRecipe,removeRecipe,coffee,methods};
 
 export function session(file,later,clear,prefix) {
   const queue=fileQueue(file,later,clear,prefix);
@@ -36,6 +41,7 @@ export function session(file,later,clear,prefix) {
     });
   }
   function attach(u) {
+    u.drinkBook=drinkBook;
     // The home chart and legacy frequency scan yield immediately to input.
     u.background=(action,next,failed)=>{
       if (u.stopScan) u.stopScan();

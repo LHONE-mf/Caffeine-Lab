@@ -1,11 +1,11 @@
-import {list,favorite,frequent,serving} from '../catalog/library.js';
-import {saveRecipe,removeRecipe} from '../catalog/recipes.js';
+import {frequentIn,serving} from '../catalog/servings.js';
 import {convertVolume} from '../profile.js';
 import {manual} from './home.js';
 import {calculator} from './calculator.js';
 
 export function drinks(u) {
   const {t,draw,number}=u;
+  const {list,favorite,saveRecipe,removeRecipe}=u.drinkBook;
   const name=item=>item.name || item.names[u.lang];
   function save(entry) {
     u.write((db,done)=>{saveRecipe(db,entry);done();});
@@ -75,7 +75,7 @@ export function drinks(u) {
     if (!u.hasRecords || u.hotSeq===u.seq) { shortcuts(favs,u.hasRecords?u.hot:[],0);return; }
     shortcuts(favs,[],0);
     u.page.note=u.t('wait');
-    u.background(frequent,rows=>{
+    u.background((db,done)=>frequentIn(list(db.root),db,done),rows=>{
       u.hotSeq=u.seq;
       u.hot=rows.map(row=>list(u.root).find(item=>item.id===row.id)).filter(Boolean);
       shortcuts(favs,u.hot,0);

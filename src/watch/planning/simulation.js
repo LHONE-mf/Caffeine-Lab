@@ -1,5 +1,5 @@
 import {simulate} from '../../forecast/simulation.js';
-import {list,serving} from '../../catalog/library.js';
+import {serving} from '../../catalog/servings.js';
 import {manual} from '../home.js';
 import {localStamp,mg} from './graph.js';
 
@@ -14,7 +14,7 @@ export function simulation(u,rows,upper,once,back,reason,amount) {
   const {t,draw,number}=u;
   let drink=null,when=null;
   function choose(index) {
-    const items=list(u.root);
+    const items=u.drinkBook.list(u.root);
     const i=(index+items.length)%items.length;
     const item=serving(items[i],1,u.lang);
     draw('pick',item.name,item.mg+' mg',t('model'),[
