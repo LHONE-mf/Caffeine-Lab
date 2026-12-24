@@ -40,7 +40,7 @@ export function cards(u) {
       const b=pair?Number(row[1]):null;
       const caption=row.length===3?p['b'+a]+'  ·  '+p['b'+row[2]]:'';
       const spaced=screen==='plan' && index?'68px':
-        screen==='statistics' && !index?(i<2 && !u.enabled(a)?'44px':'54px'):null;
+        screen==='statistics' && !index?(i<2 && !u.enabled(a)?'34px':'54px'):null;
       p['row'+i]=row?(spaced || (screen==='graph'?'48px':sections.length>1?'50px':screen==='more'?'52px':'55px')):'0px';
       p['wide'+i]=pair?'164px':'334px';
       p['side'+i]=pair?'164px':'0px';
