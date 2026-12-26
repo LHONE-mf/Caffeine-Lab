@@ -68,6 +68,12 @@ const route = moduleConfig.js.find(item => item.name === ability.name);
 assert(route && route.pages.length, 'Missing initial page');
 assert.deepEqual(route.pages, ['pages/index/index']);
 const root = '/assets/js/' + ability.srcPath + '/';
+if (input.endsWith('.app') || process.argv[3]) {
+  for (const name of require('./compact-lite.cjs').targets) {
+    const js = files.get(name);
+    console.log(name, js.length, require('node:crypto').createHash('sha256').update(js).digest('hex'));
+  }
+}
 
 function ViewModel(options) {
   assert(options && typeof options === 'object', 'Missing ViewModel options');
