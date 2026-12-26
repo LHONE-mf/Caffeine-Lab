@@ -1,4 +1,4 @@
-import { runtime } from '../../src/watch/runtime.js';
+import {screen,tap} from '../../tools/watch-host.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sessionSummary, quickDose } from '../../src/caffeine.js';
@@ -19,35 +19,12 @@ test('B12 product summary uses V1 across midnight, rejects future records and ke
 });
 
 import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
-import { product } from '../../src/product.js';
 import { fakeFile } from '../../tools/fake-file.js';
 import { add } from '../../src/storage/journal.js';
 import { daily } from '../../src/storage/summary.js';
 import { all, run, sample } from '../../tools/journal-host.js';
 import { streaksOnOpen } from '../../host/streaks.js';
 
-function screen(f, clock) {
-  const source = readFileSync('wearable/entry/src/main/js/MainAbility/pages/index/index.js','utf8');
-  const imports = "import file from '@system.file';\nimport device from '@system.device';\nimport { product } from '../../common/product';";
-  assert.ok(source.startsWith(imports));
-  const makeProduct=(...args)=>{
-    const controller=product(...args);
-    if (clock.capture) clock.capture(controller);
-    return controller;
-  };
-  const page = runInNewContext(source.replace(imports,'').replace('export default','var page =')+'\npage',
-    {product:makeProduct,$app:{journal:runtime},device:{getInfo:o=>o.success({language:clock.language || "en"})},file:f.file,Date:{now:()=>clock.now},setTimeout:f.later,clearTimeout:f.clear});
-  Object.assign(page,page.data);
-  page.onInit();
-  page.onShow();
-  f.drain();
-  return page;
-}
-
-function tap(f,p,...keys) {
-  for(const key of keys) {p['k'+key]();f.drain();}
-}
 test('C12 retains P1 handler vectors with persistence across restart and clock rollback',()=>{
   const f=fakeFile(),clock={now:Date.UTC(2026,0,1,12)};
   let p=screen(f,clock);
