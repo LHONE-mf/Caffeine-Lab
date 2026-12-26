@@ -1,4 +1,7 @@
 {
   "private": true,
-  "type": "commonjs"
+  "type": "commonjs",
+  "scripts": {
+    "release:unsigned": "hvigorw assembleApp --mode project -p product=default -p buildMode=release --no-daemon && node verify-smoke-bin.js build/outputs/default/wearable-default-unsigned.app"
+  }
 }

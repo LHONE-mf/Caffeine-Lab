@@ -15,8 +15,10 @@ function compact(input) {
   return output;
 }
 if (require.main===module) {
+  // The compiler emits js/ directly. Packaging adds the assets/ prefix.
+  const prefix=process.argv[3]==='--loader'?'/assets':'';
   for (const name of targets) {
-    const file=path.join(process.argv[2],name);
+    const file=path.join(process.argv[2],name.slice(prefix.length));
     const input=fs.readFileSync(file);
     const output=compact(input);
     console.log(name,input.length,'->',output.length);
