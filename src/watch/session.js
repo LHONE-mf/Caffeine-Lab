@@ -1,7 +1,9 @@
+import {manual} from './home.js';
+import {storedDose} from '../dose.js';
 import { localDay } from '../storage/records.js';
 import { ordinal } from '../storage/periods.js';
 import { chartSeries } from '../statistics/chart.js';
-import {list,favorite} from '../catalog/library.js';
+import {list,favorite,serving} from '../catalog/library.js';
 import {saveRecipe,removeRecipe} from '../catalog/recipes.js';
 import {coffee,methods} from '../catalog/coffee.js';
 import {fileQueue} from '../storage/file-queue.js';
@@ -11,7 +13,7 @@ import {home} from '../storage/summary.js';
 import {breakdown} from '../statistics/drinks.js';
 import {readStatistics} from '../storage/statistics.js';
 
-const drinkBook={list,favorite,saveRecipe,removeRecipe,coffee,methods};
+const drinkBook={list,favorite,serving,manual,storedDose,saveRecipe,removeRecipe,coffee,methods};
 
 export function session(file,later,clear,prefix) {
   const queue=fileQueue(file,later,clear,prefix);

@@ -1,10 +1,11 @@
+import {frames} from './planning/plot.js';
 import {crown,swipeTarget} from './navigation.js';
 import {language,themes,label} from './labels.js';
 
 export function surface(page,system) {
   const knob=crown();
   let actions=[], back, rotate, focused=false;
-  const u={page,system,prefs:{},lang:'en',live:true};
+  const u={frames,page,system,prefs:{},lang:'en',live:true};
   function t(key) { return label(u.lang,key); }
   function apply() {
     u.lang=language(u.prefs.lang,u.system);

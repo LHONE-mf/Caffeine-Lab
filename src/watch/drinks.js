@@ -1,11 +1,10 @@
-import {frequentIn,serving} from '../catalog/servings.js';
+import {frequentIn} from '../catalog/servings.js';
 import {convertVolume} from '../profile.js';
-import {manual} from './home.js';
 import {calculator} from './calculator.js';
 
 export function drinks(u) {
   const {t,draw,number}=u;
-  const {list,favorite,saveRecipe,removeRecipe}=u.drinkBook;
+  const {list,favorite,serving,manual,saveRecipe,removeRecipe}=u.drinkBook;
   const name=item=>item.name || item.names[u.lang];
   function save(entry) {
     u.write((db,done)=>{saveRecipe(db,entry);done();});
