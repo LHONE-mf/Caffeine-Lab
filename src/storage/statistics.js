@@ -29,7 +29,7 @@ export function readStatistics(db, options, done) {
       const chart=options.chart?{rows,bounds:{today,currentStart,observed:today-stats.current.days}}:null;
       const result={stats,chart,awarded:db.root.awards,regularity,
         regularityAtLeast:regularity===STREAK_DAYS};
-      if (options.goals) resolveGoals(db,rows,result,options.now,current,calendarDay(today-regularity),done);
+      if (options.goals) resolveGoals(db,rows,result,options.massAt ?? options.now,current,calendarDay(today-regularity),done);
       else done(result);
       return;
     }

@@ -77,7 +77,7 @@ export function session(file,later,clear,prefix) {
       const day=u.root.pendingDay, now=u.now();
       if (!day || day>=localDay(now,-new Date(now).getTimezoneOffset())) return;
       u.background((db,done)=>readStatistics(db,{
-        period:'week',now:(ordinal(day)+1)*86400000,offset:0,goals:true
+        period:'week',now:(ordinal(day)+1)*86400000,offset:0,goals:true,massAt:now
       },done),data=>{
         const earned=['regularity','daily'].map(type=>
           milestone(type,data[type],day,data.awarded)).filter(Boolean);
@@ -107,6 +107,9 @@ export function session(file,later,clear,prefix) {
       else u.home(recovered?'Recovered':message);
     }
     u.write=(action,after,fav)=>run(u,(db,done,now,offset,step)=>{
+      // Close an old check in the same commit as the next user mutation.
+      // This also covers single deletion, profile changes and interrupted scans.
+      if (db.root.pendingDay && db.root.pendingDay<localDay(now,offset)) delete db.root.pendingDay;
       action(db,()=>{
         step('SUM');
         home(db,now,offset,(summary,hasRecords,systemic,rows)=>{

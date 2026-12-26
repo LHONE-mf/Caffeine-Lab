@@ -799,3 +799,30 @@ test('P6 paged year uses archived relative limits, current mass and saved dates 
   assert.ok(f.calls.slice(mark).every(c=>!c.write));
   p.onDestroy();
 });
+
+test('P6 removing an excess dose after a processed day recalculates without first retroactive issue',()=>{
+  const f=fakeFile(),clock={now:new Date(2026,0,1,12).getTime()};
+  let p=screen(f,clock);
+  tap(f,p,2,1,0,0,11,7);
+  for(let day=3;day<=9;day++) {
+    clock.now=new Date(2026,0,day,12).getTime();
+    tap(f,p,12,4);
+  }
+  tap(f,p,1);
+  p.onDestroy();
+  const prior={type:'regularity',level:7,day:20250110};
+  run(f.files,all(f.files).seq+1,(db,done)=>{db.root.awards=[prior];done();});
+  clock.now=new Date(2026,0,10,12).getTime();
+  p=screen(f,clock);
+  tap(f,p,2,0,2,5,1);
+  assert.equal(all(f.files).value.length,7);
+  p.onDestroy();
+  for(let i=0;i<2;i++) {
+    p=screen(f,clock);
+    tap(f,p,2,16,11);
+    p.s11();p.s2();
+    assert.equal(p.note,'Month · 7 / 7');
+    assert.deepEqual(run(f.files,null,(db,done)=>done(db.root.awards)).value,[prior]);
+    p.onDestroy();
+  }
+});

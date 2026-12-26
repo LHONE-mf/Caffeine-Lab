@@ -70,7 +70,6 @@ export function repeat(db, now, offset, done) {
 
 export function undo(db, done) {
   last(db,false,function (page,rows,i) {
-    delete db.root.pendingDay;
     const removed = rows.splice(i,1)[0];
     db.root.undo = null;
     db.write(page,rows,function () { done(removed); });
@@ -87,7 +86,6 @@ export function edit(db, page, id, fields, now, done) {
     const old = rows[i];
     function replace(p) {
       const d = snapshot(id,fields,fields.at,fields.offset,now,p);
-      delete db.root.pendingDay;
       db.root.undo = null;
       if (db.root.since === null || d.day < db.root.since) db.root.since = d.day;
       rows[i] = d;
@@ -114,7 +112,6 @@ export function removeRecord(db, page, id, done) {
 
 export function removeDay(db, day, confirmed, done) {
   check(confirmed === true,'Confirm deletion');
-  delete db.root.pendingDay;
   db.root.undo = null;
   let id = 0;
   function step() {
