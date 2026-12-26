@@ -48,7 +48,8 @@ if (process.argv[2] === '--normalize-config') {
   process.exit(0);
 }
 
-const { bundle, files } = readBin(process.argv[2]);
+const input = process.argv[2];
+const { bundle, files } = input.endsWith('.app') ? require('./verify-release.js')(input) : readBin(input);
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
