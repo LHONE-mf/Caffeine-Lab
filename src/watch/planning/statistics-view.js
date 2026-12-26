@@ -1,9 +1,10 @@
+import { levels } from '../../storage/goals.js';
 import { paintStatistics } from './statistics-plot.js';
 import { lastDrinkDays } from '../../statistics/last-drink-time.js';
 
 const periods = ['week','month','year'];
 const awardTypes = ['daily','evening','regularity'];
-const levels = [7,30,90,365];
+
 const rounded = value=>String(Math.round(value*100)/100);
 
 export function statisticsView(u) {

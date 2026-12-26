@@ -52,8 +52,8 @@ const { bundle, files } = readBin(process.argv[2]);
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 28);
-assert.equal(config.app.version.name, '0.1.27');
+assert.equal(config.app.version.code, 29);
+assert.equal(config.app.version.name, '0.1.28');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
@@ -91,9 +91,10 @@ function issue(op) {
   }
   native = op;
 }
-function drain() {
+function drain(stopAtHome=false) {
   let n=0;
   while (timer) {
+    if (stopAtHome && page.route==='home' && !page.busy) break;
     assert(++n<100);
     const fn = timer;
     timer = null;
@@ -147,14 +148,14 @@ assert.equal(typeof app.journal,'function');
 assert.equal(typeof app.onCreate, 'function');
 assert.equal(typeof app.onDestroy, 'function');
 let page;
-function launch(path=root + route.pages[0] + '.js') {
+function launch(path=root + route.pages[0] + '.js',stopAtHome=false) {
   page = evaluate(path);
   assert.equal(typeof page.render, 'function');
   assert(page.styleSheet && page.data, 'Missing page styles or data');
   Object.assign(page, page.data);
   page.onInit();
   page.onShow();
-  drain();
+  drain(stopAtHome);
 }
 function face() {return page.render(page).children[0].children;}
 function panel() {return page.render(page).children[1].children;}
@@ -604,4 +605,58 @@ for (const version of [2,3]) {
   save(7);check(160,160,limit);
   save(7);check(60,60,limit);
   console.log('PASS: P'+version+' fixture, byte-identical initial files, limit, catalog and mixed undo.');
+}
+
+// Interrupt before the first background dispatch, without a clock delay.
+// Exercise the SDK's HML keys and the journal in the candidate BIN.
+function january(day) {
+  vm.runInContext('Date.now=function(){return new Date(2026,0,'+day+',12).getTime()}',context);
+}
+for (const mode of ['same','absorption','changed','repeat','control','excess','twice']) {
+  page.onDestroy();
+  stored.clear();
+  january(1);launch();tap(2,1,0,0,11,7);
+  const profile=['same','absorption','changed'].includes(mode);
+  for (let d=3;d<=9;d++) {
+    january(d);
+    if (profile && d===6) {
+      if (mode==='changed') tap(12,3,1,0,2,0,0,11,5);
+      else tap(12,3,0,...(mode==='same'?[]:[3]),8);
+    }
+    tap(12,profile && d===6?6:4);
+  }
+  page.onDestroy();
+  january(10);
+  if (!profile) {
+    launch(undefined,mode!=='control');
+    if (mode!=='control') assert(timer && !page.busy);
+    if (mode==='excess') tap(12,6);
+    else tap(1);
+    assert.equal(page.title,mode==='excess'?'Today 150 / 100 mg':'Today 60 / 100 mg');
+    page.onDestroy();january(11);
+    if (mode==='twice') {
+      launch(undefined,true);
+      assert(timer && !page.busy);
+      tap(1);page.onDestroy();january(12);
+    }
+  }
+  launch();
+  const mark=writes;
+  click(face()[2]);drain();
+  click(panel()[0].children[1]);drain();
+  tap(11,5);
+  assert.equal(page.route,'goalsReport');
+  const current=[page.value,page.note,page.line2];
+  const earned=JSON.parse(stored.get('internal://app/cf16_a.json'))[0][3].awards;
+  if (profile) {
+    assert.deepEqual(current,mode==='changed'
+      ? ['100%','Month · 5 / 5','Goal unavailable · 2']
+      : ['85.71%','Month · 6 / 7','Goal unavailable · 0']);
+  } else {
+    assert.equal(page.note,mode==='twice'?'Month · 9 / 9':mode==='excess'?'Month · 7 / 8':'Month · 8 / 8');
+    assert.deepEqual(earned,['regularity','daily'].map(type=>({type,level:7,day:20260109})));
+  }
+  page.onDestroy();launch();
+  assert.equal(writes,mark);
+  console.log('PASS packed P6',mode,current,earned);
 }

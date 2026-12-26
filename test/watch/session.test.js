@@ -826,3 +826,72 @@ test('P6 removing an excess dose after a processed day recalculates without firs
     p.onDestroy();
   }
 });
+
+test('P6 UTC ambiguity follows goal value and unit across archives, not profile generations',()=>{
+  const at=d=>Date.UTC(2026,0,d,12);
+  for (const change of ['same','mass','unit','value','off','revert']) {
+    const f=fakeFile(),clock={now:at(10)};
+    let seq=0;
+    function save(time,dayGoal,massKg=80) {
+      run(f.files,++seq,(db,done)=>{
+        saveProfile(db,time,{...defaults(),dayGoal,massKg});
+        done();
+      });
+    }
+    const original={value:100,unit:'mg'};
+    save(at(1),original);
+    for(let d=3;d<=9;d++) {
+      const mg=d===6?150:60;
+      run(f.files,++seq,(db,done)=>add(db,{...sample(seq),mg,lo:mg,hi:mg},at(d),0,at(d),done));
+    }
+    if(change==='revert') save(at(6)-1,{value:200,unit:'mg'});
+    for(let n=0;n<65;n++) {
+      const goal=change==='unit'?{value:100,unit:'mg/kg'}:
+        change==='value'?{value:200,unit:'mg'}:change==='off'?null:original;
+      save(at(6)+n,goal,change==='mass'?70:80);
+    }
+    const p=screen(f,clock);
+    const mark=f.calls.length;
+    tap(f,p,2,16,11);p.s11();p.s2();
+    const same=change==='same'||change==='mass';
+    assert.equal(p.value,same?'85.71%':'100%',change);
+    assert.equal(p.note,'Month · '+(same?'6 / 7':change==='off'?'2 / 2':'5 / 5'),change);
+    assert.equal(p.line2,'Goal unavailable · '+(same?0:change==='off'?5:2));
+    const calls=f.calls.slice(mark);
+    assert.ok(calls.every(c=>!c.write));
+    assert.ok(calls.filter(c=>/^p\d+$/.test(c.key)).length<10);
+    p.onDestroy();
+  }
+});
+
+test('P6 Repeat during a dispatched read preserves the prior day and replays once without blocking',()=>{
+  const f=fakeFile(),clock={now:new Date(2026,0,1,12).getTime()};
+  const p=screen(f,clock);
+  tap(f,p,2,1,0,0,11,7);
+  for (let d=3;d<=9;d++) {
+    clock.now=new Date(2026,0,d,12).getTime();
+    tap(f,p,12,4);
+  }
+  p.onDestroy();
+  clock.now=new Date(2026,0,10,12).getTime();
+  p.onShow();
+  while (p.busy) {f.dispatch();f.reply();}
+  assert.equal(p.route,'home');
+  f.dispatch();
+  p.k1();
+  assert.equal(p.note,'Saving...');
+  f.reply();f.drain();
+  assert.equal(p.title,'Today 60 / 100 mg');
+  assert.equal(all(f.files).value.length,8);
+  p.onDestroy();
+  const root=()=>run(f.files,null,(db,done)=>done(db.root)).value;
+  assert.deepEqual(root().awards,[]);
+  p.onShow();f.drain();
+  const earned=['regularity','daily'].map(type=>({type,level:7,day:20260109}));
+  assert.deepEqual(root().awards,earned);
+  assert.equal(root().pendingDay,20260110);
+  const mark=new Map(f.files);
+  p.onDestroy();p.onShow();f.drain();
+  assert.deepEqual(f.files,mark);
+  p.onDestroy();
+});

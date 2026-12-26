@@ -21,7 +21,7 @@ export function add(db, fields, at, offset, now, done) {
       // Only a live registration can schedule a first award. Never infer
       // eligibility for a previously closed day from a later edit.
       if (at===now && db.root.since && ordinal(d.day)-ordinal(db.root.since)>=6) db.root.pendingDay=d.day;
-      else delete db.root.pendingDay;
+      else {delete db.root.pendingDay;delete db.root.pendingFrom;}
       if (db.root.since === null || d.day < db.root.since) db.root.since = d.day;
       done(d);
     });
@@ -133,6 +133,7 @@ export function clearData(db, mode, confirmed, at, offset, done) {
   check(confirmed === true,'Confirm deletion');
   const root = db.root;
   check(mode === 'history' || mode === 'all','Reset mode');
+  delete root.pendingFrom;
   delete root.pendingDay;
   delete root.roll;
   root.purge = root.count;

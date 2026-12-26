@@ -21,7 +21,24 @@ export function dailyGoals(emptyDays,mass) {
   return {include,finish};
 }
 
+export const levels=[7,30,90,365];
+
 export function milestone(type,level,day,issued) {
-  if ([7,30,90,365].indexOf(level)>=0 &&
+  if (levels.indexOf(level)>=0 &&
       !issued.some(a=>a && a.type===type && a.level===level)) return {type,level,day};
+}
+
+export function awardScan(first,issued) {
+  let previous, daily=0, regularity=0;
+  return (row,day)=>{
+    if (day!==previous+1) daily=regularity=0;
+    previous=day;
+    regularity++;
+    daily=row.met?daily+1:0;
+    if (day<first) return;
+    const log=milestone('regularity',regularity,row.day,issued);
+    if (log) issued.push(log);
+    const goal=milestone('daily',daily,row.day,issued);
+    if (goal) issued.push(goal);
+  };
 }

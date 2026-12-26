@@ -24,12 +24,22 @@ function validate(p) {
   }
 }
 
+export function sameGoal(a,b) {
+  return a===b || (a && b && a.unit===b.unit && a.value===b.value);
+}
+
 export function profileAt(root, at, boundary) {
   const versions = root.profiles;
   for (let i=versions.length-1;i>=0;i--) {
     const a = versions[i];
     if (a[0] <= at) {
-      if (boundary) boundary(a[0]);
+      if (boundary) {
+        // Collapse adjacent equal goals inside this profile page. The caller
+        // checks the preceding page too if midnight may cross the boundary.
+        const goal=a[5];
+        while (i && sameGoal(goal,versions[i-1][5])) i--;
+        boundary(versions[i][0]);
+      }
       const p = {absorptionHalfLifeMinutes:a[1], eliminationHalfLifeHours:a[2], massKg:a[3],
         vdLitresPerKg:a[4], dayGoal:a[5], sleepGoal:a[6], sleep:a[7]};
       validate(p);

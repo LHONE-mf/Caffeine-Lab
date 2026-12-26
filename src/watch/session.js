@@ -1,6 +1,5 @@
 import { localDay } from '../storage/records.js';
 import { ordinal } from '../storage/periods.js';
-import { milestone } from '../storage/goals.js';
 import { chartSeries } from '../statistics/chart.js';
 import {list,favorite} from '../catalog/library.js';
 import {saveRecipe,removeRecipe} from '../catalog/recipes.js';
@@ -72,26 +71,44 @@ export function session(file,later,clear,prefix) {
     };
     // After the first home read. Like the dashboard this scan yields to
     // navigation. Only an earned, unissued key starts a write transaction.
+    let checked=false;
     u.checkAwards=()=>{
       u.checkAwards=null;
       const day=u.root.pendingDay, now=u.now();
-      if (!day || day>=localDay(now,-new Date(now).getTimezoneOffset())) return;
-      u.background((db,done)=>readStatistics(db,{
-        period:'week',now:(ordinal(day)+1)*86400000,offset:0,goals:true,massAt:now
-      },done),data=>{
-        const earned=['regularity','daily'].map(type=>
-          milestone(type,data[type],day,data.awarded)).filter(Boolean);
-        if (!earned.length) return;
+      const today=localDay(now,-new Date(now).getTimezoneOffset());
+      if (!day || (u.root.pendingFrom || day)>=today) return;
+      const until=Math.min(ordinal(day)+1,ordinal(today));
+      const issued=u.root.awards.slice();
+      let first=ordinal(u.root.pendingFrom || day);
+      u.background((db,done)=>{
+        // Each window includes up to 364 prior dates for the longest level.
+        function scan() {
+          if (first>=until) { done();return; }
+          const end=Math.min(first+365,until);
+          readStatistics(db,{period:'week',now:end*86400000,offset:0,massAt:now,first,visit:u.awardScan(first,issued)},
+            ()=>{first=end;scan();});
+        }
+        scan();
+      },()=>{
+        checked=day<today;
+        if (issued.length===u.root.awards.length) return;
         run(u,(db,done)=>{
-          db.root.awards=db.root.awards.concat(earned);
-          delete db.root.pendingDay;
+          db.root.awards=issued;
+          if (checked) delete db.root.pendingDay;
+          delete db.root.pendingFrom;
           done(db.root);
         },root=>{u.root=root;u.home(u.t('awards'));},true);
       },()=>{u.page.hint=u.t('error');});
     };
+    function loadHome(db,done,now,offset,stage) {
+      home(db,now,offset,(summary,hasRecords,systemic,rows)=>{
+        if (stage) stage('ROOT');
+        done({summary,hasRecords,systemic,rows,root:db.root,now});
+      });
+    }
     u.reload=()=>{
       u.seq=undefined;
-      u.read((db,done,now,offset)=>home(db,now,offset,(summary,hasRecords,systemic,rows)=>done({summary,hasRecords,systemic,rows,root:db.root,now})),show);
+      u.read((db,done,now,offset)=>loadHome(db,done,now,offset),show);
     };
     function show(data,recovered,message) {
       u.summary=data.summary;
@@ -107,15 +124,19 @@ export function session(file,later,clear,prefix) {
       else u.home(recovered?'Recovered':message);
     }
     u.write=(action,after,fav)=>run(u,(db,done,now,offset,step)=>{
-      // Close an old check in the same commit as the next user mutation.
-      // This also covers single deletion, profile changes and interrupted scans.
-      if (db.root.pendingDay && db.root.pendingDay<localDay(now,offset)) delete db.root.pendingDay;
+      // Only a new live registration sets pendingDay again. Carry its
+      // interrupted predecessor across the same commit, never across edits.
+      const root=db.root;
+      const first=root.pendingFrom || root.pendingDay;
+      if (first && first<localDay(now,offset)) {
+        delete root.pendingDay;
+        delete root.pendingFrom;
+      }
       action(db,()=>{
+        if (!checked && root.pendingDay && first<root.pendingDay) root.pendingFrom=first;
+        checked=false;
         step('SUM');
-        home(db,now,offset,(summary,hasRecords,systemic,rows)=>{
-          step('ROOT');
-          done({summary,hasRecords,systemic,rows,root:db.root,now});
-        });
+        loadHome(db,done,now,offset,step);
       },now,offset);
     },data=>{
       show(data,false,u.t('saved'));
