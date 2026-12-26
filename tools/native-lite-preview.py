@@ -252,6 +252,7 @@ def main():
                 results[name] = result
                 if case.startswith(("stats", "breakdown")):
                     route = ("breakdown" if case.startswith("breakdown") else
+                             "goalsReport" if case.startswith("statsGoal") and case != "statsGoalLink" else
                              "awards" if case == "statsAwards" else
                              "statsPlot" if case.startswith("statsPlot") else "statistics")
                     log = (root / name / "simulator.log").read_text(errors="replace")

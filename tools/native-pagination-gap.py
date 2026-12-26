@@ -73,19 +73,25 @@ def inspect(root, baseline):
     print("Pagination pixel checks", len(evidence), flush=True)
 
 
-def main(sim, root, hap, before):
-    with zipfile.ZipFile(before) as baseline:
-        inspect(root, baseline)
+def main(sim, root, hap, before=None):
+    if before:
+        with zipfile.ZipFile(before) as baseline:
+            inspect(root, baseline)
     at = root / "pagination-touch"
     at.mkdir(exist_ok=True)
     module = "import {cases} from './tools/watch-cases.js'; console.log(JSON.stringify(cases()))"
     paths = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", module]))
     evidence = {}
-    for case in ("planMore", "statsYear"):
+    for case in ("planMore", "statsYear", "statsGoalLink"):
         for lang in ("ru", "en", "zh"):
             def points(path):
-                bands, _ = measure(Image.open(path))
+                bands, edge = measure(Image.open(path))
                 card, pager, footer = bands[-3:]
+                if case == "statsGoalLink":
+                    assert edge >= 2 and min(gaps(bands[-3:])) >= 8, (bands, edge)
+                    return [(233, (card[1]+pager[0])//2, []),
+                            (233, (pager[1]+footer[0])//2, []),
+                            (233, card[0]+4, ["s2"])]
                 return [(233, pager[0] - 3, []),
                         (233, (pager[1] + footer[0]) // 2, []),
                         (233, pager[1] - 3, ["s11"])]

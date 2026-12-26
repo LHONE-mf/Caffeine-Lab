@@ -201,6 +201,9 @@ jobs:
           python -m pip install websockets==15.0.1 Pillow==12.0.0
           mkdir -p "$RUNNER_TEMP/native-preview"
           python tools/native-lite-preview.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" "$RUNNER_TEMP/candidate/CaffeineLab-metadata-unsigned.hap"
+      - name: Check P6 goal row spacing and coordinate taps
+        if: github.head_ref == 'feat/p6-goals-awards'
+        run: python tools/native-pagination-gap.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" "$RUNNER_TEMP/candidate/CaffeineLab-metadata-unsigned.hap"
       - name: Compare F07 home with the previous hotfix
         if: github.event.pull_request.number == 10
         env:
