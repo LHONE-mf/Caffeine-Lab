@@ -11,18 +11,30 @@ function snapshot(id, fields, at, offset, now, p) {
     portion:fields.portion,name:fields.name,source:fields.source,drinkId:fields.drinkId };
 }
 
+// Do not award a closed day for the first time after rewriting its facts.
+// A change confined to today cannot alter an earlier completed streak.
+function revise(db,day) {
+  db.root.undo=null;
+  if (day<db.today) {
+    delete db.root.pendingFrom;
+    if (db.root.pendingDay<db.today) delete db.root.pendingDay;
+  }
+}
+
 export function add(db, fields, at, offset, now, done) {
   db.lookup(at,function (p) {
     const d = snapshot(db.seq,fields,at,offset,now,p);
     const roll = cachedAfterAppend(db.root,d);
     db.append(d,function (page) {
       if (roll) db.root.roll = roll;
-      db.root.undo = page;
-      // Only a live registration can schedule a first award. Never infer
-      // eligibility for a previously closed day from a later edit.
-      if (at===now && db.root.since && ordinal(d.day)-ordinal(db.root.since)>=6) db.root.pendingDay=d.day;
-      else {delete db.root.pendingDay;delete db.root.pendingFrom;}
-      if (db.root.since === null || d.day < db.root.since) db.root.since = d.day;
+      const root=db.root;
+      if (at!==now) revise(db,d.day);
+      else if (root.since && ordinal(d.day)-ordinal(root.since)>=6) {
+        if (root.pendingDay<d.day && !root.pendingFrom) root.pendingFrom=root.pendingDay;
+        root.pendingDay=d.day;
+      }
+      root.undo=page;
+      if (root.since === null || d.day < root.since) root.since = d.day;
       done(d);
     });
   });
@@ -71,7 +83,7 @@ export function repeat(db, now, offset, done) {
 export function undo(db, done) {
   last(db,false,function (page,rows,i) {
     const removed = rows.splice(i,1)[0];
-    db.root.undo = null;
+    revise(db,removed.day);
     db.write(page,rows,function () { done(removed); });
   });
 }
@@ -86,7 +98,7 @@ export function edit(db, page, id, fields, now, done) {
     const old = rows[i];
     function replace(p) {
       const d = snapshot(id,fields,fields.at,fields.offset,now,p);
-      db.root.undo = null;
+      revise(db,Math.min(old.day,d.day));
       if (db.root.since === null || d.day < db.root.since) db.root.since = d.day;
       rows[i] = d;
       if (monthOf(old) === monthOf(d) && fits('d'+page,db.seq,rows)) {
@@ -103,9 +115,12 @@ export function edit(db, page, id, fields, now, done) {
 
 export function removeRecord(db, page, id, done) {
   db.read(page,function (rows) {
-    const kept = rows.filter(function (d) { return d.id !== id; });
+    const kept = rows.filter(d=>{
+      if (d.id!==id) return true;
+      revise(db,d.day);
+      return false;
+    });
     check(kept.length + 1 === rows.length,'Stale cursor');
-    db.root.undo = null;
     db.write(page,kept,done);
   });
 }
@@ -122,7 +137,7 @@ export function removeDay(db, day, confirmed, done) {
       db.read(page,function (rows) {
         const kept = rows.filter(function (d) { return d.day !== day; });
         if (kept.length === rows.length) step();
-        else db.write(page,kept,step);
+        else { revise(db,day);db.write(page,kept,step); }
       });
     });
   }

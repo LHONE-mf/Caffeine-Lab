@@ -52,8 +52,8 @@ const { bundle, files } = readBin(process.argv[2]);
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 29);
-assert.equal(config.app.version.name, '0.1.28');
+assert.equal(config.app.version.code, 30);
+assert.equal(config.app.version.name, '0.1.29');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
@@ -659,4 +659,75 @@ for (const mode of ['same','absorption','changed','repeat','control','excess','t
   page.onDestroy();launch();
   assert.equal(writes,mark);
   console.log('PASS packed P6',mode,current,earned);
+}
+
+// Interrupt a native read already in flight and deliver its stale callback.
+function ledger(){
+  return JSON.parse(stored.get('internal://app/cf16_a.json'))[0][3];
+}
+function interruptRepeat(){
+  launch(undefined,true);
+  assert(timer && !page.busy);
+  const fn=timer;
+  timer=null;fn();
+  const op=native;
+  assert(op && op.text===undefined);
+  press(1);
+  assert.equal(page.note,'Saving...');
+  native=null;
+  op.success({text:stored.get(op.uri)});
+  op.fail('duplicate',300);
+  drain();
+  assert.equal(page.title,'Today 60 / 100 mg');
+}
+const pendingCases={
+  control:[],theme:[12,3,2,1,4],language:[12,3,2,0,4],volume:[12,3,2,2,4],
+  alerts:[12,3,3,0,2],absorption:[12,3,0,3,8],recipe:[0,5,8,0,11,5],favorite:[0,4,4],
+  failed:[12,3,2,1,4],awardFail:[],twice:[12,3,2,1,4]
+};
+for(const [mode,steps] of Object.entries(pendingCases)){
+  page.onDestroy();
+  stored.clear();
+  january(1);launch();tap(2,1,0,0,11,7);
+  for(let d=3;d<=9;d++){january(d);tap(12,4);}
+  page.onDestroy();january(10);
+  interruptRepeat();
+  const before=ledger();
+  assert.deepEqual([before.pendingFrom,before.pendingDay],[20260109,20260110]);
+  assert.deepEqual(before.awards,[]);
+  if(mode==='failed') fault=true;
+  tap(...steps);
+  const after=ledger();
+  assert.deepEqual([after.pendingFrom,after.pendingDay],[20260109,20260110],mode);
+  if(mode==='theme') assert.equal(after.ui.theme,1);
+  if(mode==='language') assert.equal(after.ui.lang,'ru');
+  if(mode==='volume') assert.equal(after.ui.oz,true);
+  if(mode==='alerts') assert.equal(after.ui.silent,true);
+  if(mode==='absorption') assert.equal(after.profiles.at(-1)[1],20);
+  if(mode==='recipe') assert.equal(after.recipes.length,1);
+  if(mode==='favorite') assert.equal(after.favorites.length,1);
+  if(mode==='failed') {
+    assert.equal(page.route,'error');
+    assert.deepEqual(after,before);
+  }
+  page.onDestroy();
+  if(mode==='twice'){
+    january(11);interruptRepeat();tap(12,3,2,2,4);page.onDestroy();
+  }
+  if(mode==='awardFail'){
+    fault=true;launch();
+    assert.equal(page.route,'error');
+    assert.deepEqual(ledger(),before);
+    page.onDestroy();
+  }
+  launch();
+  const earned=ledger().awards;
+  const mark=writes;
+  page.onDestroy();january(mode==='twice'?12:11);launch();
+  click(face()[2]);drain();click(panel()[0].children[1]);drain();tap(11,5);
+  assert.match(page.note,mode==='twice'?/9 \/ 9$/:/8 \/ 8$/);
+  assert.deepEqual(earned,['regularity','daily'].map(type=>({type,level:7,day:20260109})));
+  assert.deepEqual(ledger().awards,earned);
+  assert.equal(writes,mark);
+  console.log('PASS pending Repeat',mode,page.note,earned);
 }

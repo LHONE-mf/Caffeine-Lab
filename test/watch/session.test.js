@@ -895,3 +895,43 @@ test('P6 Repeat during a dispatched read preserves the prior day and replays onc
   assert.deepEqual(f.files,mark);
   p.onDestroy();
 });
+
+test('P6 interrupted day survives preference saves and today-only Undo, but not a history clear or full reset',()=>{
+  for (const mode of ['theme','language','alert','undo','history','all']) {
+    const f=fakeFile(),clock={now:new Date(2026,0,1,12).getTime()};
+    const p=screen(f,clock);
+    const root=()=>run(f.files,null,(db,done)=>done(db.root)).value;
+    tap(f,p,2,1,0,0,11,7);
+    for(let d=3;d<=9;d++) {
+      clock.now=new Date(2026,0,d,12).getTime();
+      tap(f,p,12,4);
+    }
+    const prior={type:'evening',level:7,day:20250101};
+    p.onDestroy();
+    run(f.files,all(f.files).seq+1,(db,done)=>{db.root.awards=[prior];done();});
+    clock.now=new Date(2026,0,10,12).getTime();
+    p.onShow();
+    while(p.busy) { f.dispatch();f.reply(); }
+    f.dispatch();p.k1();f.reply();f.drain();
+    const before=root();
+    assert.deepEqual([before.pendingFrom,before.pendingDay],[20260109,20260110]);
+    const actions={
+      theme:[12,3,2,1,4],language:[12,3,2,0,4],alert:[12,3,3,1,2],undo:[7],
+      history:[12,3,4,1,1],all:[12,3,4,2,1]
+    };
+    tap(f,p,...actions[mode]);
+    const cleared=mode==='history'||mode==='all';
+    const after=root();
+    assert.deepEqual([after.pendingFrom,after.pendingDay],cleared?[undefined,undefined]:[20260109,20260110],mode);
+    assert.deepEqual(after.awards,mode==='all'?[]:[prior]);
+    assert.equal(all(f.files).value.length,cleared?0:mode==='undo'?7:8);
+    const expected=cleared?after.awards:[prior,...['regularity','daily'].map(type=>({type,level:7,day:20260109}))];
+    for(let d=10;d<=11;d++) {
+      p.onDestroy();
+      clock.now=new Date(2026,0,d,12).getTime();
+      p.onShow();f.drain();
+      assert.deepEqual(root().awards,expected,mode);
+    }
+    p.onDestroy();
+  }
+});

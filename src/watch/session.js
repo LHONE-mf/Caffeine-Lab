@@ -90,11 +90,13 @@ export function session(file,later,clear,prefix) {
         }
         scan();
       },()=>{
-        checked=day<today;
-        if (issued.length===u.root.awards.length) return;
+        if (issued.length===u.root.awards.length) {
+          checked=day<today;
+          return;
+        }
         run(u,(db,done)=>{
           db.root.awards=issued;
-          if (checked) delete db.root.pendingDay;
+          if (day<today) delete db.root.pendingDay;
           delete db.root.pendingFrom;
           done(db.root);
         },root=>{u.root=root;u.home(u.t('awards'));},true);
@@ -124,21 +126,19 @@ export function session(file,later,clear,prefix) {
       else u.home(recovered?'Recovered':message);
     }
     u.write=(action,after,fav)=>run(u,(db,done,now,offset,step)=>{
-      // Only a new live registration sets pendingDay again. Carry its
-      // interrupted predecessor across the same commit, never across edits.
-      const root=db.root;
-      const first=root.pendingFrom || root.pendingDay;
-      if (first && first<localDay(now,offset)) {
-        delete root.pendingDay;
-        delete root.pendingFrom;
+      // Only retire a completed scan here. An interrupted scan still
+      // belongs to the journal, even if a preference or recipe is saved.
+      if (checked) {
+        delete db.root.pendingDay;
+        delete db.root.pendingFrom;
       }
+      db.today=localDay(now,offset);
       action(db,()=>{
-        if (!checked && root.pendingDay && first<root.pendingDay) root.pendingFrom=first;
-        checked=false;
         step('SUM');
         loadHome(db,done,now,offset,step);
       },now,offset);
     },data=>{
+      checked=false;
       show(data,false,u.t('saved'));
       if (after) after();
     },true,fav);
