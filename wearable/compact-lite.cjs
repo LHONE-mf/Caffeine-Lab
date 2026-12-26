@@ -5,8 +5,12 @@ const fs=require('node:fs');
 const path=require('node:path');
 const targets=['/assets/js/MainAbility/app.js','/assets/js/MainAbility/pages/index/index.js'];
 function compact(input) {
-  const output=execFileSync(process.env.LITE_ESBUILD,
+  const es5=execFileSync(process.env.LITE_ESBUILD,
     ['--target=es5','--charset=utf8','--minify-whitespace','--minify-identifiers','--minify-syntax'],{input});
+  // Compress repeated expressions and inline single-use helpers. The SDK
+  // evaluates the final expression to obtain the ViewModel on ACE Lite.
+  const output=execFileSync(process.execPath,[process.env.LITE_UGLIFY,'--no-module',
+    '-c','passes=3,expression=true,arrows=false','-m'],{input:es5});
   if (!output.length || output.length>48*1024) throw Error('Lite JS size: '+output.length);
   return output;
 }

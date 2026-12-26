@@ -56,6 +56,7 @@ export function graphScreen(u,later,clear) {
     if (canvas) page.chart='52px';
     function failed() {page.chart='0px';summary('— '+t('error'));}
     function display(data) {
+      if (!menu && u.checkAwards) u.checkAwards();
       if (!data) {page.chart='0px';summary('— '+t('dense'));return;}
       try {
         summary(u.overview(data.rows,now));

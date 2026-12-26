@@ -633,7 +633,7 @@ test('G04 watch stats shows rounded midnight and hides a cancelled circular mean
     clock.now=new Date(2026,11,16,12).getTime();
     const before=new Map(f.files);
     tap(f,p,2,16);
-    assert.equal(p.pager,'Avg. last drink ›');
+    assert.equal(p.pager,'Time & goal ›');
     p.s11();
     assert.equal(p.line0,'Avg. last drink · '+expected);
     tap(f,p,10,10);
@@ -696,4 +696,285 @@ test('Budget and year statistics preserve their actions with separate pager and 
   assert.match(p.line0,/Avg. last drink · —/);
   assert.deepEqual(f.files,before);
   p.onDestroy();
+});
+
+import {defaults,saveProfile} from '../../src/storage/settings.js';
+import {clearData,edit} from '../../src/storage/journal.js';
+
+test('P6 real slots show 3/4, two empty dates, one unknown midnight, never write on browse',()=>{
+  const f=fakeFile(),clock={now:Date.UTC(2026,0,8,12)};
+  let seq=0;
+  run(f.files,++seq,(db,done)=>{
+    saveProfile(db,Date.UTC(2026,0,1,18),{...defaults(),dayGoal:{unit:'mg',value:100}});
+    done();
+  });
+  for (const [day,mg] of [[1,60],[3,100],[4,101],[5,0],[7,50],[8,60]]) {
+    const at=Date.UTC(2026,0,day,12);
+    run(f.files,++seq,(db,done)=>add(db,{...sample(seq,at),mg,lo:mg,hi:mg},at,0,clock.now,done));
+  }
+  const p=screen(f,clock);
+  const before=new Map(f.files);
+  tap(f,p,2,16,11);
+  p.s11();
+  assert.equal(p.line2,'Within goal ›');
+  p.s2();
+  assert.equal(p.route,'goalsReport');
+  assert.equal(p.value,'75%');
+  assert.equal(p.note,'Month · 3 / 4');
+  assert.equal(p.line0,'No records · 2');
+  assert.equal(p.line2,'Goal unavailable · 1');
+  p.s8();
+  assert.equal(p.line2,'Within goal ›');
+  assert.deepEqual(f.files,before);
+  p.onDestroy();
+});
+
+test('P6 live registrations earn once after midnight, edit recomputes, clear and reset persist',()=>{
+  const f=fakeFile(),clock={now:new Date(2026,0,1,12).getTime()};
+  let p=screen(f,clock);
+  tap(f,p,2,1,0,0,11,7);
+  for(let day=3;day<=9;day++) {
+    clock.now=new Date(2026,0,day,12).getTime();
+    tap(f,p,12,4);
+  }
+  const root=()=>run(f.files,null,(db,done)=>done(db.root)).value;
+  p.onDestroy();
+  p=screen(f,clock);
+  assert.deepEqual(root().awards,[]);
+  p.onDestroy();
+  clock.now=new Date(2026,0,10,0).getTime();
+  p=screen(f,clock);
+  const earned=['regularity','daily'].map(type=>({type,level:7,day:20260109}));
+  assert.deepEqual(root().awards,earned);
+  const before=new Map(f.files);
+  tap(f,p,2,16,2);
+  assert.equal(p.route,'awards');
+  assert.equal(p.line0,'Daily · 7');
+  assert.equal(p.line2,'Log streak · 7');
+  p.onDestroy();
+  p=screen(f,clock);
+  p.onDestroy();
+  assert.deepEqual(f.files,before);
+  const row=all(f.files).value[6];
+  run(f.files,all(f.files).seq+1,(db,done)=>edit(db,0,row.id,{...row,mg:200,lo:200,hi:200},clock.now,done));
+  p=screen(f,clock);
+  tap(f,p,2,16,11);
+  p.s11();p.s2();
+  assert.equal(p.note,'Month · 6 / 7');
+  assert.equal(p.line4,'Goal streak · —');
+  p.onDestroy();
+  assert.deepEqual(root().awards,earned);
+  for (const mode of ['history','all']) {
+    run(f.files,all(f.files).seq+1,(db,done)=>clearData(db,mode,true,clock.now,0,done));
+    p=screen(f,clock);
+    assert.deepEqual(root().awards,mode==='all'?[]:earned);
+    assert.equal(all(f.files).value.length,0);
+    p.onDestroy();
+  }
+});
+
+test('P6 paged year uses archived relative limits, current mass and saved dates without writing',()=>{
+  const f=fakeFile(), day=86400000, start=Date.UTC(2025,0,1,6);
+  let seq=0;
+  const profile=(at,massKg,value,unit)=>run(f.files,++seq,(db,done)=>{
+    saveProfile(db,at,{...defaults(),massKg,dayGoal:{value,unit}});
+    done();
+  });
+  profile(start-2*day,55,1,'mg/kg');
+  for(let i=0;i<365;i++) {
+    const at=start+i*day;
+    run(f.files,++seq,(db,done)=>add(db,sample(seq,at),at,120,at,done));
+  }
+  for(let n=0;n<65;n++) profile(start+362*day+n,80,79,'mg');
+  const clock={now:start+364*day,language:'en'};
+  const p=screen(f,clock);
+  const mark=f.calls.length;
+  tap(f,p,2,16,11,11);
+  p.s11();p.s2();
+  // Dec 28 midnight may precede the change. The new absolute cap applies
+  // on Dec 29 and 30. The prior 361 recorded days now meet 1 mg/kg.
+  assert.equal(p.note,'Year · 361 / 363');
+  assert.equal(p.line2,'Goal unavailable · 1');
+  assert.ok(f.calls.slice(mark).some(c=>c.key==='p0'));
+  assert.ok(f.calls.slice(mark).every(c=>!c.write));
+  p.onDestroy();
+});
+
+test('P6 removing an excess dose after a processed day recalculates without first retroactive issue',()=>{
+  const f=fakeFile(),clock={now:new Date(2026,0,1,12).getTime()};
+  let p=screen(f,clock);
+  tap(f,p,2,1,0,0,11,7);
+  for(let day=3;day<=9;day++) {
+    clock.now=new Date(2026,0,day,12).getTime();
+    tap(f,p,12,4);
+  }
+  tap(f,p,1);
+  p.onDestroy();
+  const prior={type:'regularity',level:7,day:20250110};
+  run(f.files,all(f.files).seq+1,(db,done)=>{db.root.awards=[prior];done();});
+  clock.now=new Date(2026,0,10,12).getTime();
+  p=screen(f,clock);
+  tap(f,p,2,0,2,5,1);
+  assert.equal(all(f.files).value.length,7);
+  p.onDestroy();
+  for(let i=0;i<2;i++) {
+    p=screen(f,clock);
+    tap(f,p,2,16,11);
+    p.s11();p.s2();
+    assert.equal(p.note,'Month · 7 / 7');
+    assert.deepEqual(run(f.files,null,(db,done)=>done(db.root.awards)).value,[prior]);
+    p.onDestroy();
+  }
+});
+
+test('P6 UTC ambiguity follows goal value and unit across archives, not profile generations',()=>{
+  const at=d=>Date.UTC(2026,0,d,12);
+  for (const change of ['same','mass','unit','value','off','revert']) {
+    const f=fakeFile(),clock={now:at(10)};
+    let seq=0;
+    function save(time,dayGoal,massKg=80) {
+      run(f.files,++seq,(db,done)=>{
+        saveProfile(db,time,{...defaults(),dayGoal,massKg});
+        done();
+      });
+    }
+    const original={value:100,unit:'mg'};
+    save(at(1),original);
+    for(let d=3;d<=9;d++) {
+      const mg=d===6?150:60;
+      run(f.files,++seq,(db,done)=>add(db,{...sample(seq),mg,lo:mg,hi:mg},at(d),0,at(d),done));
+    }
+    if(change==='revert') save(at(6)-1,{value:200,unit:'mg'});
+    for(let n=0;n<65;n++) {
+      const goal=change==='unit'?{value:100,unit:'mg/kg'}:
+        change==='value'?{value:200,unit:'mg'}:change==='off'?null:original;
+      save(at(6)+n,goal,change==='mass'?70:80);
+    }
+    const p=screen(f,clock);
+    const mark=f.calls.length;
+    tap(f,p,2,16,11);p.s11();p.s2();
+    const same=change==='same'||change==='mass';
+    assert.equal(p.value,same?'85.71%':'100%',change);
+    assert.equal(p.note,'Month · '+(same?'6 / 7':change==='off'?'2 / 2':'5 / 5'),change);
+    assert.equal(p.line2,'Goal unavailable · '+(same?0:change==='off'?5:2));
+    const calls=f.calls.slice(mark);
+    assert.ok(calls.every(c=>!c.write));
+    assert.ok(calls.filter(c=>/^p\d+$/.test(c.key)).length<10);
+    p.onDestroy();
+  }
+});
+
+test('P6 Repeat during a dispatched read preserves the prior day and replays once without blocking',()=>{
+  const f=fakeFile(),clock={now:new Date(2026,0,1,12).getTime()};
+  const p=screen(f,clock);
+  tap(f,p,2,1,0,0,11,7);
+  for (let d=3;d<=9;d++) {
+    clock.now=new Date(2026,0,d,12).getTime();
+    tap(f,p,12,4);
+  }
+  p.onDestroy();
+  clock.now=new Date(2026,0,10,12).getTime();
+  p.onShow();
+  while (p.busy) {f.dispatch();f.reply();}
+  assert.equal(p.route,'home');
+  f.dispatch();
+  p.k1();
+  assert.equal(p.note,'Saving...');
+  f.reply();f.drain();
+  assert.equal(p.title,'Today 60 / 100 mg');
+  assert.equal(all(f.files).value.length,8);
+  p.onDestroy();
+  const root=()=>run(f.files,null,(db,done)=>done(db.root)).value;
+  assert.deepEqual(root().awards,[]);
+  p.onShow();f.drain();
+  const earned=['regularity','daily'].map(type=>({type,level:7,day:20260109}));
+  assert.deepEqual(root().awards,earned);
+  assert.equal(root().pendingDay,20260110);
+  const mark=new Map(f.files);
+  p.onDestroy();p.onShow();f.drain();
+  assert.deepEqual(f.files,mark);
+  p.onDestroy();
+});
+
+test('P6 interrupted day survives preference saves and today-only Undo, but not a history clear or full reset',()=>{
+  for (const mode of ['theme','language','alert','undo','history','all']) {
+    const f=fakeFile(),clock={now:new Date(2026,0,1,12).getTime()};
+    const p=screen(f,clock);
+    const root=()=>run(f.files,null,(db,done)=>done(db.root)).value;
+    tap(f,p,2,1,0,0,11,7);
+    for(let d=3;d<=9;d++) {
+      clock.now=new Date(2026,0,d,12).getTime();
+      tap(f,p,12,4);
+    }
+    const prior={type:'evening',level:7,day:20250101};
+    p.onDestroy();
+    run(f.files,all(f.files).seq+1,(db,done)=>{db.root.awards=[prior];done();});
+    clock.now=new Date(2026,0,10,12).getTime();
+    p.onShow();
+    while(p.busy) { f.dispatch();f.reply(); }
+    f.dispatch();p.k1();f.reply();f.drain();
+    const before=root();
+    assert.deepEqual([before.pendingFrom,before.pendingDay],[20260109,20260110]);
+    const actions={
+      theme:[12,3,2,1,4],language:[12,3,2,0,4],alert:[12,3,3,1,2],undo:[7],
+      history:[12,3,4,1,1],all:[12,3,4,2,1]
+    };
+    tap(f,p,...actions[mode]);
+    const cleared=mode==='history'||mode==='all';
+    const after=root();
+    assert.deepEqual([after.pendingFrom,after.pendingDay],cleared?[undefined,undefined]:[20260109,20260110],mode);
+    assert.deepEqual(after.awards,mode==='all'?[]:[prior]);
+    assert.equal(all(f.files).value.length,cleared?0:mode==='undo'?7:8);
+    const expected=cleared?after.awards:[prior,...['regularity','daily'].map(type=>({type,level:7,day:20260109}))];
+    for(let d=10;d<=11;d++) {
+      p.onDestroy();
+      clock.now=new Date(2026,0,d,12).getTime();
+      p.onShow();f.drain();
+      assert.deepEqual(root().awards,expected,mode);
+    }
+    p.onDestroy();
+  }
+});
+
+test('P6 Reload can retire a scanned day only on the exact journal that was scanned',()=>{
+  for (const slot of ['a','b']) for (const fault of ['full','torn']) {
+    const f=fakeFile(),clock={now:new Date(2026,0,1,12).getTime()};
+    const p=screen(f,clock);
+    const root=()=>run(f.files,null,(db,done)=>done(db.root)).value;
+    tap(f,p,2,1,0,0,11,7,12,4);
+    for(let d=3;d<=8;d++) {
+      clock.now=new Date(2026,0,d,12).getTime();
+      tap(f,p,12,4);
+    }
+    p.onDestroy();
+    clock.now=new Date(2026,0,9,12).getTime();
+    p.onShow();f.drain();
+    assert.equal(root().pendingDay,20260108);
+    assert.deepEqual(root().awards,[]);
+    p.k1();
+    while(p.busy) {
+      f.dispatch();
+      const call=f.calls.at(-1);
+      if(call.write && call.key===slot) { f.reply(fault);break; }
+      f.reply();
+    }
+    f.drain();
+    assert.equal(p.value,(fault==='full'?'W':'V')+slot.toUpperCase()+(fault==='full'?'-302':'-DIFF'));
+    const committed=slot==='b';
+    const mark=new Map(f.files);
+    tap(f,p,0);
+    assert.deepEqual(f.files,mark);
+    assert.equal(root().pendingDay,committed?20260109:20260108);
+    tap(f,p,12,3,2,1,4,12,3,2,2,4);
+    assert.equal(root().ui.theme,1);
+    assert.equal(root().ui.oz,true);
+    assert.equal(root().pendingDay,committed?20260109:undefined);
+    assert.equal(all(f.files).value.length,committed?8:7);
+    p.onDestroy();
+    clock.now=new Date(2026,0,10,12).getTime();
+    p.onShow();f.drain();
+    const earned=['regularity','daily'].map(type=>({type,level:7,day:20260109}));
+    assert.deepEqual(root().awards,committed?earned:[]);
+    p.onDestroy();
+  }
 });

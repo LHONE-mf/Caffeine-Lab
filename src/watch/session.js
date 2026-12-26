@@ -1,3 +1,5 @@
+import { localDay } from '../storage/records.js';
+import { ordinal } from '../storage/periods.js';
 import { chartSeries } from '../statistics/chart.js';
 import {list,favorite} from '../catalog/library.js';
 import {saveRecipe,removeRecipe} from '../catalog/recipes.js';
@@ -61,15 +63,54 @@ export function session(file,later,clear,prefix) {
       const now=u.now();
       const result=drinks && breakdown(u.lang);
       u.background((db,done)=>readStatistics(db,{
-        period,now,chart,offset:-new Date(now).getTimezoneOffset(),include:result?result.include:include
+        period,now,chart,goals:!chart && !drinks,offset:-new Date(now).getTimezoneOffset(),include:result?result.include:include
       },data=>{
         if (result) data.drinks=result.finish();
         done(data);
       }),next,failed);
     };
+    // After the first home read. Like the dashboard this scan yields to
+    // navigation. Only an earned, unissued key starts a write transaction.
+    let checkedSeq;
+    u.checkAwards=()=>{
+      u.checkAwards=null;
+      const day=u.root.pendingDay, now=u.now();
+      const today=localDay(now,-new Date(now).getTimezoneOffset());
+      if (!day || (u.root.pendingFrom || day)>=today) return;
+      const until=Math.min(ordinal(day)+1,ordinal(today));
+      const issued=u.root.awards.slice();
+      let first=ordinal(u.root.pendingFrom || day);
+      u.background((db,done)=>{
+        // Each window includes up to 364 prior dates for the longest level.
+        function scan() {
+          if (first>=until) { done();return; }
+          const end=Math.min(first+365,until);
+          readStatistics(db,{period:'week',now:end*86400000,offset:0,massAt:now,first,visit:u.awardScan(first,issued)},
+            ()=>{first=end;scan();});
+        }
+        scan();
+      },()=>{
+        if (issued.length===u.root.awards.length) {
+          if (day<today) checkedSeq=u.seq;
+          return;
+        }
+        run(u,(db,done)=>{
+          db.root.awards=issued;
+          if (day<today) delete db.root.pendingDay;
+          delete db.root.pendingFrom;
+          done(db.root);
+        },root=>{u.root=root;u.home(u.t('awards'));},true);
+      },()=>{u.page.hint=u.t('error');});
+    };
+    function loadHome(db,done,now,offset,stage) {
+      home(db,now,offset,(summary,hasRecords,systemic,rows)=>{
+        if (stage) stage('ROOT');
+        done({summary,hasRecords,systemic,rows,root:db.root,now});
+      });
+    }
     u.reload=()=>{
       u.seq=undefined;
-      u.read((db,done,now,offset)=>home(db,now,offset,(summary,hasRecords,systemic,rows)=>done({summary,hasRecords,systemic,rows,root:db.root,now})),show);
+      u.read((db,done,now,offset)=>loadHome(db,done,now,offset),show);
     };
     function show(data,recovered,message) {
       u.summary=data.summary;
@@ -85,12 +126,16 @@ export function session(file,later,clear,prefix) {
       else u.home(recovered?'Recovered':message);
     }
     u.write=(action,after,fav)=>run(u,(db,done,now,offset,step)=>{
+      // A failed mirror write can still commit A. Only retire a scan of
+      // the root this transaction actually opened, including after Reload.
+      if (checkedSeq===db.seq-1) {
+        delete db.root.pendingDay;
+        delete db.root.pendingFrom;
+      }
+      db.today=localDay(now,offset);
       action(db,()=>{
         step('SUM');
-        home(db,now,offset,(summary,hasRecords,systemic,rows)=>{
-          step('ROOT');
-          done({summary,hasRecords,systemic,rows,root:db.root,now});
-        });
+        loadHome(db,done,now,offset,step);
       },now,offset);
     },data=>{
       show(data,false,u.t('saved'));

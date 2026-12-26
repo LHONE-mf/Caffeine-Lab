@@ -1,9 +1,10 @@
+import { levels } from '../../storage/goals.js';
 import { paintStatistics } from './statistics-plot.js';
 import { lastDrinkDays } from '../../statistics/last-drink-time.js';
 
 const periods = ['week','month','year'];
 const awardTypes = ['daily','evening','regularity'];
-const levels = [7,30,90,365];
+
 const rounded = value=>String(Math.round(value*100)/100);
 
 export function statisticsView(u) {
@@ -69,6 +70,15 @@ export function statisticsView(u) {
       },failed:()=>draw('statsPlot',t('graph'),'—',t('error'),[[t('refresh'),()=>chart(back)]],back)});
     }
     function show(result) {
+      const g=result.goal;
+      function goals() {
+        draw('goalsReport',t('inGoal'),g.percent===null?'—':rounded(g.percent)+'%',
+          t(periods[period])+' · '+g.withinDays+' / '+g.eligibleDays,[
+            [t('empty')+' · '+g.emptyDays],
+            [t('unavailable')+' · '+g.noGoalDays],
+            [t('goalRun')+' · '+(result.daily? '≥ '+result.daily+' '+t('dayShort'):'—')]
+          ],()=>{show(result);u.flip('up');});
+      }
       const current=result.stats.current;
       const comparison=result.stats.comparison;
       const difference=comparison ? (comparison.changeMg>0?'+':'')+rounded(comparison.changeMg)+' '+t('mgDay') : '—';
@@ -87,7 +97,7 @@ export function statisticsView(u) {
           awards.length?[t('awards')+' ›',()=>draw('awards',t('awards'),'','',awards,()=>show(result))]
             :[t('awards')+' · —'],
           [t('drinks')+' ›',()=>drinks(()=>show(result))],
-          [t('avgLast')+' · '+time]
+          [t('avgLast')+' · '+time],[t('inGoal')+' ›',goals]
         ],back,[null,[t('period'),()=>{period=(period+1)%periods.length;load();}],
           [t('graph'),()=>chart(()=>show(result))]]);
     }

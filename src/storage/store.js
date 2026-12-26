@@ -211,11 +211,11 @@ function tree(io, root, seq) {
       });
     });
   }
-  function lookup(at, next) {
+  function lookup(at, next, boundary) {
     const active = root.profiles;
     const refs = root.archived || [];
     if (!refs.length || (active.length && at >= active[0][0])) {
-      next(profileAt(root,at));
+      next(profileAt(root,at,boundary));
       return;
     }
     for (let i=refs.length-1;i>=0;i--) {
@@ -226,12 +226,12 @@ function tree(io, root, seq) {
           check(text !== null && checksum(text) === ref[2], 'Damaged settings');
           const row = unpack(text,key);
           check(row.seq === ref[1] && row.value[0][0] === ref[0]);
-          next(profileAt({profiles:row.value},at));
+          next(profileAt({profiles:row.value},at,boundary));
         });
         return;
       }
     }
-    next(profileAt(root,at));
+    next(profileAt(root,at,boundary));
   }
   return {root,seq,info,read,write,append,lookup};
 }

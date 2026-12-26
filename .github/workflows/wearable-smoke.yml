@@ -51,6 +51,12 @@ jobs:
           tar -C "$RUNNER_TEMP" -xzf "$archive" package/bin/esbuild
           "$RUNNER_TEMP/package/bin/esbuild" src/product.js src/watch/runtime.js --bundle --platform=neutral --target=es2015 --format=esm --minify --supported:arrow=false --charset=utf8 --outdir=wearable/entry/src/main/js/MainAbility/common --entry-names='[name]'
           echo "LITE_ESBUILD=$RUNNER_TEMP/package/bin/esbuild" >> "$GITHUB_ENV"
+          # Build only. No packages or install scripts on the watch.
+          curl -fsSL --retry 2 --max-time 120 https://registry.npmjs.org/uglify-js/-/uglify-js-3.19.3.tgz -o "$RUNNER_TEMP/uglify.tgz"
+          echo "744d9f31fe424514dd44728daa3e562a703fca53b6627ddeb655f77c2aa88ab4  $RUNNER_TEMP/uglify.tgz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/uglify"
+          tar -C "$RUNNER_TEMP/uglify" -xzf "$RUNNER_TEMP/uglify.tgz"
+          echo "LITE_UGLIFY=$RUNNER_TEMP/uglify/package/bin/uglifyjs" >> "$GITHUB_ENV"
       - name: Build unsigned HAP
         working-directory: wearable
         run: |
@@ -120,7 +126,7 @@ jobs:
   preview:
     needs: build
     if: github.head_ref != 'feat/p6-paged-statistics' && always() && !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped')
-    runs-on: macos-26
+    runs-on: macos-15-intel
     permissions:
       contents: read
       actions: read
@@ -195,6 +201,9 @@ jobs:
           python -m pip install websockets==15.0.1 Pillow==12.0.0
           mkdir -p "$RUNNER_TEMP/native-preview"
           python tools/native-lite-preview.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" "$RUNNER_TEMP/candidate/CaffeineLab-metadata-unsigned.hap"
+      - name: Check P6 goal row spacing and coordinate taps
+        if: github.head_ref == 'feat/p6-goals-awards'
+        run: python tools/native-pagination-gap.py "$LITE_SIM" "$RUNNER_TEMP/native-preview" "$RUNNER_TEMP/candidate/CaffeineLab-metadata-unsigned.hap"
       - name: Compare F07 home with the previous hotfix
         if: github.event.pull_request.number == 10
         env:

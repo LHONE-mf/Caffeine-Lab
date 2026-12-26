@@ -1,3 +1,4 @@
+import {awardScan} from './storage/goals.js';
 import {profileControls} from './watch/profile.js';
 import {statisticsView} from './watch/planning/statistics-view.js';
 import {planning} from './watch/planning/planning.js';
@@ -19,6 +20,7 @@ export function product(io,device,now) {
     const u=surface(page,'en');
     current=u;
     u.now=now;
+    u.awardScan=awardScan;
     u.profileForm=profileControls(u);
     io.attach(u);
     statisticsView(u);
