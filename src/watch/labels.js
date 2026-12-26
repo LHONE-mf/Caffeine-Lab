@@ -27,7 +27,7 @@ export const words={
   wait:['Загрузка…','Loading...','加载中'], writing:['Запись…','Saving...','保存中'], invalid:['Проверьте ввод','Check input','请检查输入'],
   catalog:['Каталог','Catalog','饮品库'], manual:['Ввести мг','Enter mg','输入毫克'], calc:['Расчёт кофе','Coffee calc','咖啡计算'],
   fav:['Избранное','Favorite','收藏'], often:['Частые','Frequent','常用'], portion:['Порция','Serving','份量'],
-  recipe:['Рецепт','Recipe','配方'], edit:['Изменить','Edit','修改'], remove:['Удалить','Delete','删除'],
+  packet:['пакет','packet','包'], recipe:['Рецепт','Recipe','配方'], edit:['Изменить','Edit','修改'], remove:['Удалить','Delete','删除'],
   confirm:['Подтвердить?','Confirm?','确认操作？'], yes:['Да','Yes','是'], no:['Нет','No','否'],
   date:['ГГГГММДД','YYYYMMDD','年月日'], hour:['Часы','Hour','小时'], minute:['Минуты','Minute','分钟'],
   time:['Время','Time','时间'], now:['Сейчас','Now','现在'], future:['Будущее время','Future time','未来时间'],

@@ -29,3 +29,28 @@ test('D02 independently transcribed serving labels, all six categories',()=>{
   ]);
   assert(items.every(x=>x.lo===null && x.hi===null));
 });
+
+import {serving,byVolume} from '../src/catalog/servings.js';
+import {volumeMg} from '../src/dose.js';
+import {label} from '../src/watch/labels.js';
+
+test('H20 serving, fractional dose and concentration preserve provenance in each locale',()=>{
+  const ml={espresso:60,filter:200,'black-tea':220,'red-bull-gb':250,
+    'coke-us':354.88235475,'diet-us':354.88235475};
+  for (const item of items) {
+    for (const lang of ['ru','en','zh']) {
+      assert.ok(label(lang,item.group));
+      const half=serving(item,0.5,lang);
+      assert.deepEqual(half,{drinkId:item.id,name:item.names[lang],portion:0.5,
+        mg:Math.round(item.mg/2),lo:null,hi:null,source:sources[item.source].kind});
+      const size=ml[item.id];
+      if (!size) {
+        assert.throws(()=>byVolume(item,100,lang));
+        continue;
+      }
+      assert.equal(byVolume(item,size,lang).mg,item.mg);
+      assert.equal(byVolume(item,100,lang).mg,Math.round(item.mg*100/size));
+    }
+  }
+  assert.equal(volumeMg(250,32),80);
+});

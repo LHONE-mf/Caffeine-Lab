@@ -955,3 +955,25 @@ test('P6 Reload can retire a scanned day only on the exact journal that was scan
     p.onDestroy();
   }
 });
+
+for (const [language,packet,portion,strength] of [
+  ['ru','пакет','Порция','мг/100 мл'],['en','packet','Serving','mg/100 ml'],['zh','包','份量','毫克/100毫升']
+]) test('D07 catalog units and concentration in '+language,()=>{
+  const f=fakeFile(),p=screen(f,{now:Date.UTC(2026,0,1,12),language});
+  tap(f,p,6,12,3,2,2,4,0,4,1,1,1,1);
+  assert.equal(p.note,'US · 12 US fl oz');
+  assert.equal(p.value,'34 mg');
+  tap(f,p,1);
+  assert.equal(p.value,'46 mg');
+  tap(f,p,1);
+  assert.equal(p.note,'US · 1 '+packet);
+  assert.equal(p.value,'40 mg');
+  assert.equal(p.b5,'');
+  tap(f,p,10,7,3,2,11,2,5,0,11);
+  assert.equal(p.title,'32 '+strength);
+  assert.equal(p.value,'80 mg');
+  assert.equal(p.b3,'× 2.5');
+  assert.equal(p.b7,'?–?');
+  tap(f,p,5,0,9);
+  assert.ok(p.note.endsWith(' · 1 '+portion));
+});

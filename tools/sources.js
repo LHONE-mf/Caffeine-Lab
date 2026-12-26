@@ -1,6 +1,6 @@
 // Reviewed factual values only. Keep citations and rights notes off the watch.
 function source(market,url,kind,reason,license='Copyright retained. Numeric label facts only. No logo, images or original copy. Commercial clearance pending.') {
-  return {market,url,kind,reason,license,checked:'2026-12-14'};
+  return {market,url,kind,reason,license,checked:'2026-12-26'};
 }
 export const sources={
   efsa:source('EU','https://www.efsa.europa.eu/en/topics/topic/caffeine','reference',
