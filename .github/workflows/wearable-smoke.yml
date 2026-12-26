@@ -62,8 +62,9 @@ jobs:
       - name: Build and verify unsigned release in a clean copy
         run: |
           echo "Commit $(git rev-parse HEAD) tree $(git rev-parse HEAD^{tree})"
-          cp -a wearable "$RUNNER_TEMP/release"
-          cd "$RUNNER_TEMP/release"
+          mkdir "$RUNNER_TEMP/release"
+          cp -a wearable "$RUNNER_TEMP/release/"
+          cd "$RUNNER_TEMP/release/wearable"
           ohpm install --all
           (cd entry && ohpm install --all)
           npm run release:unsigned
