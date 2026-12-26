@@ -18,7 +18,9 @@ export function drinks(u) {
     const liquid=item.unit==='ml'||item.unit==='fl oz US';
     const oz=u.prefs.oz;
     const size=liquid?convertVolume(item.size,item.unit==='ml'?'ml':'us fl oz',oz?'us fl oz':'ml'):item.size;
-    const unit=liquid?(oz?'oz':'ml'):item.unit;
+    let unit=item.unit;
+    if (liquid) unit=oz?'US fl oz':'ml';
+    else if (unit==='packet' || unit==='portion') unit=t(unit);
     const buttons=[
       [t('prev'),()=>catalog(i-1,select,back)],[t('more'),()=>catalog(i+1,select,back)],
       [t('add'),()=>select(serving(item,1,u.lang),view)],
@@ -44,7 +46,7 @@ export function drinks(u) {
     number(t('dose100'),null,1,c=>number('ml',null,1,ml=>{
       if (c<0 || ml<=0) throw Error('Volume');
       const fields=manual(ml*c/100,{lo:null,hi:null});
-      fields.name=c+' mg/100 ml';
+      fields.name=c+' '+t('dose100');
       fields.portion=ml/100;
       u.prepare(fields,u.add);
     },u.add),u.add);

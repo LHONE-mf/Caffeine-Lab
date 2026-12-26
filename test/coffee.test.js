@@ -32,9 +32,14 @@ test('D05 Ludwig 2014 tables 1 and 2, regular light roast',()=>{
 
 // Protocols and evidence gaps in docs/P3_SOURCES.md. Synthetic manual inputs only.
 const grams={espresso:18,filter:16,press:20,turkish:7,moka:14,cup:8,aeropress:15,cold:30};
+test('D05 covers every approved brew method',()=>{
+  assert.deepEqual([...methods].sort(),Object.keys(grams).sort());
+});
 for (const method of methods) test('D05 manual '+method,()=>{
   const r={...recipe,method,grams:grams[method]};
   assert.equal(coffee(r).mg,8*r.grams);
+  assert.deepEqual(coffee({...r,w:{value:0.02,lo:null,hi:null}}),
+    {mg:16*r.grams,lo:null,hi:null});
   assert.equal(coffee({...r,eta:{value:0.5,lo:null,hi:null}}).mg,5*r.grams);
   for (const value of [-0.01,1.01,Infinity,NaN,null]) {
     assert.throws(()=>coffee({...r,fraction:value}));
