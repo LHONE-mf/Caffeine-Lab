@@ -71,7 +71,7 @@ export function session(file,later,clear,prefix) {
     };
     // After the first home read. Like the dashboard this scan yields to
     // navigation. Only an earned, unissued key starts a write transaction.
-    let checked=false;
+    let checkedSeq;
     u.checkAwards=()=>{
       u.checkAwards=null;
       const day=u.root.pendingDay, now=u.now();
@@ -91,7 +91,7 @@ export function session(file,later,clear,prefix) {
         scan();
       },()=>{
         if (issued.length===u.root.awards.length) {
-          checked=day<today;
+          if (day<today) checkedSeq=u.seq;
           return;
         }
         run(u,(db,done)=>{
@@ -126,9 +126,9 @@ export function session(file,later,clear,prefix) {
       else u.home(recovered?'Recovered':message);
     }
     u.write=(action,after,fav)=>run(u,(db,done,now,offset,step)=>{
-      // Only retire a completed scan here. An interrupted scan still
-      // belongs to the journal, even if a preference or recipe is saved.
-      if (checked) {
+      // A failed mirror write can still commit A. Only retire a scan of
+      // the root this transaction actually opened, including after Reload.
+      if (checkedSeq===db.seq-1) {
         delete db.root.pendingDay;
         delete db.root.pendingFrom;
       }
@@ -138,7 +138,6 @@ export function session(file,later,clear,prefix) {
         loadHome(db,done,now,offset,step);
       },now,offset);
     },data=>{
-      checked=false;
       show(data,false,u.t('saved'));
       if (after) after();
     },true,fav);

@@ -935,3 +935,46 @@ test('P6 interrupted day survives preference saves and today-only Undo, but not 
     p.onDestroy();
   }
 });
+
+test('P6 Reload can retire a scanned day only on the exact journal that was scanned',()=>{
+  for (const slot of ['a','b']) for (const fault of ['full','torn']) {
+    const f=fakeFile(),clock={now:new Date(2026,0,1,12).getTime()};
+    const p=screen(f,clock);
+    const root=()=>run(f.files,null,(db,done)=>done(db.root)).value;
+    tap(f,p,2,1,0,0,11,7,12,4);
+    for(let d=3;d<=8;d++) {
+      clock.now=new Date(2026,0,d,12).getTime();
+      tap(f,p,12,4);
+    }
+    p.onDestroy();
+    clock.now=new Date(2026,0,9,12).getTime();
+    p.onShow();f.drain();
+    assert.equal(root().pendingDay,20260108);
+    assert.deepEqual(root().awards,[]);
+    p.k1();
+    while(p.busy) {
+      f.dispatch();
+      const call=f.calls.at(-1);
+      if(call.write && call.key===slot) { f.reply(fault);break; }
+      f.reply();
+    }
+    f.drain();
+    assert.equal(p.value,(fault==='full'?'W':'V')+slot.toUpperCase()+(fault==='full'?'-302':'-DIFF'));
+    const committed=slot==='b';
+    const mark=new Map(f.files);
+    tap(f,p,0);
+    assert.deepEqual(f.files,mark);
+    assert.equal(root().pendingDay,committed?20260109:20260108);
+    tap(f,p,12,3,2,1,4,12,3,2,2,4);
+    assert.equal(root().ui.theme,1);
+    assert.equal(root().ui.oz,true);
+    assert.equal(root().pendingDay,committed?20260109:undefined);
+    assert.equal(all(f.files).value.length,committed?8:7);
+    p.onDestroy();
+    clock.now=new Date(2026,0,10,12).getTime();
+    p.onShow();f.drain();
+    const earned=['regularity','daily'].map(type=>({type,level:7,day:20260109}));
+    assert.deepEqual(root().awards,committed?earned:[]);
+    p.onDestroy();
+  }
+});

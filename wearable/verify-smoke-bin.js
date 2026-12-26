@@ -52,8 +52,8 @@ const { bundle, files } = readBin(process.argv[2]);
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 30);
-assert.equal(config.app.version.name, '0.1.29');
+assert.equal(config.app.version.code, 31);
+assert.equal(config.app.version.name, '0.1.30');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
@@ -103,7 +103,14 @@ function drain(stopAtHome=false) {
     const op = native;
     native = null;
     if (op.text !== undefined) {
-      if (fault) { fault=false; op.fail('quota',302); }
+      if (fault===true || (fault && op.uri.endsWith('_b.json'))) {
+        const mode=fault;
+        fault=false;
+        if (mode==='VB-DIFF') {
+          stored.set(op.uri,op.text.slice(0,-3));
+          op.success();
+        } else op.fail('quota',302);
+      }
       else { stored.set(op.uri,op.text); op.success(); }
     } else if (stored.has(op.uri)) op.success({text:stored.get(op.uri)});
     else op.fail('missing',301);
@@ -730,4 +737,43 @@ for(const [mode,steps] of Object.entries(pendingCases)){
   assert.deepEqual(ledger().awards,earned);
   assert.equal(writes,mark);
   console.log('PASS pending Repeat',mode,page.note,earned);
+}
+
+// A no-award scan completed on Jan 8's root. Repeat commits Jan 9 to A
+// before B fails. Reload must not spend that scan on the recovered root.
+for(const failure of ['WB-302','VB-DIFF']) {
+  for(const mode of ['control','theme','language','absorption','recipe','favorite']) {
+    page.onDestroy();
+    stored.clear();
+    january(1);launch();tap(2,1,0,0,11,7,12,4);
+    for(let d=3;d<=8;d++){january(d);tap(12,4);}
+    page.onDestroy();january(9);launch();
+    assert.equal(ledger().pendingDay,20260108);
+    assert.deepEqual(ledger().awards,[]);
+    fault=failure;
+    tap(1);
+    assert.equal(page.route,'error');
+    assert.equal(page.value,failure);
+    const recovered=ledger();
+    assert.equal(recovered.pendingDay,20260109);
+    assert.equal(recovered.pendingFrom,undefined);
+    const before=writes;
+    tap(0);
+    assert.equal(page.title,'Today 60 / 100 mg');
+    assert.equal(writes,before);
+    tap(...pendingCases[mode]);
+    if(mode!=='control') assert.ok(writes>before);
+    assert.equal(ledger().pendingDay,20260109,mode);
+    assert.deepEqual(ledger().awards,[]);
+    page.onDestroy();january(10);launch();
+    const expected=['regularity','daily'].map(type=>({type,level:7,day:20260109}));
+    assert.deepEqual(ledger().awards,expected);
+    const mark=writes;
+    page.onDestroy();launch();
+    click(face()[2]);drain();click(panel()[0].children[1]);drain();tap(11,5);
+    assert.match(page.note,/7 \/ 7$/);
+    assert.deepEqual(ledger().awards,expected);
+    assert.equal(writes,mark);
+    console.log('PASS recovered Repeat',failure,mode,page.note);
+  }
 }
