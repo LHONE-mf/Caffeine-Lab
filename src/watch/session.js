@@ -1,3 +1,6 @@
+import { localDay } from '../storage/records.js';
+import { ordinal } from '../storage/periods.js';
+import { milestone } from '../storage/goals.js';
 import { chartSeries } from '../statistics/chart.js';
 import {list,favorite} from '../catalog/library.js';
 import {saveRecipe,removeRecipe} from '../catalog/recipes.js';
@@ -61,11 +64,30 @@ export function session(file,later,clear,prefix) {
       const now=u.now();
       const result=drinks && breakdown(u.lang);
       u.background((db,done)=>readStatistics(db,{
-        period,now,chart,offset:-new Date(now).getTimezoneOffset(),include:result?result.include:include
+        period,now,chart,goals:!chart && !drinks,offset:-new Date(now).getTimezoneOffset(),include:result?result.include:include
       },data=>{
         if (result) data.drinks=result.finish();
         done(data);
       }),next,failed);
+    };
+    // After the first home read. Like the dashboard this scan yields to
+    // navigation. Only an earned, unissued key starts a write transaction.
+    u.checkAwards=()=>{
+      u.checkAwards=null;
+      const day=u.root.pendingDay, now=u.now();
+      if (!day || day>=localDay(now,-new Date(now).getTimezoneOffset())) return;
+      u.background((db,done)=>readStatistics(db,{
+        period:'week',now:(ordinal(day)+1)*86400000,offset:0,goals:true
+      },done),data=>{
+        const earned=['regularity','daily'].map(type=>
+          milestone(type,data[type],day,data.awarded)).filter(Boolean);
+        if (!earned.length) return;
+        run(u,(db,done)=>{
+          db.root.awards=db.root.awards.concat(earned);
+          delete db.root.pendingDay;
+          done(db.root);
+        },root=>{u.root=root;u.home(u.t('awards'));},true);
+      },()=>{u.page.hint=u.t('error');});
     };
     u.reload=()=>{
       u.seq=undefined;

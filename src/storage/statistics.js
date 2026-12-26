@@ -1,4 +1,6 @@
-import { calendarDay, completedDays, periodBounds } from './periods.js';
+import { dailyGoals } from './goals.js';
+import { profileAt } from './settings.js';
+import { calendarDay, completedDays, periodBounds, ordinal } from './periods.js';
 
 const STREAK_DAYS = 365;
 
@@ -25,8 +27,10 @@ export function readStatistics(db, options, done) {
       const since = db.root.since ?? end;
       const stats = completedDays(rows,{now:options.now,offset:options.offset,period:options.period,since});
       const chart=options.chart?{rows,bounds:{today,currentStart,observed:today-stats.current.days}}:null;
-      done({stats,chart,awarded:db.root.awards,regularity,
-        regularityAtLeast:regularity===STREAK_DAYS});
+      const result={stats,chart,awarded:db.root.awards,regularity,
+        regularityAtLeast:regularity===STREAK_DAYS};
+      if (options.goals) resolveGoals(db,rows,result,options.now,current,calendarDay(today-regularity),done);
+      else done(result);
       return;
     }
     const page = index++;
@@ -45,4 +49,38 @@ export function readStatistics(db, options, done) {
     });
   }
   scan();
+}
+
+// UTC-only profile versions: use a version only if it covers every possible
+// midnight (record offsets range from -840 to +840). Walk newest first and
+// reuse each lookup back to the start of its validity interval.
+function resolveGoals(db,rows,result,now,start,suffix,done) {
+  const margin=840*60000;
+  const mass=profileAt(db.root,now).massKg;
+  const goals=dailyGoals(result.stats.current.emptyDays,mass);
+  let i=rows.length, streak=0, active=true;
+  rows.sort((a,b)=>a.day-b.day);
+  function step() {
+    if (!i || rows[i-1].day<Math.min(start,suffix)) {
+      result.goal=goals.finish();
+      result.daily=streak;
+      done(result);
+      return;
+    }
+    let from=-Infinity;
+    db.lookup((ordinal(rows[i-1].day)+1)*86400000+margin-1,p=>{
+      while (i) {
+        const row=rows[i-1];
+        const midnight=(ordinal(row.day)+1)*86400000;
+        if (midnight+margin<=from) break;
+        i--;
+        const goal=midnight-margin>=from?p.dayGoal:undefined;
+        const met=goals.include(row.mg,goal,row.day>=start);
+        active=active && row.day>=suffix && met;
+        if (active) streak++;
+      }
+      step();
+    },at=>{from=at;});
+  }
+  step();
 }

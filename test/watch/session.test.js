@@ -633,7 +633,7 @@ test('G04 watch stats shows rounded midnight and hides a cancelled circular mean
     clock.now=new Date(2026,11,16,12).getTime();
     const before=new Map(f.files);
     tap(f,p,2,16);
-    assert.equal(p.pager,'Avg. last drink ›');
+    assert.equal(p.pager,'Time & goal ›');
     p.s11();
     assert.equal(p.line0,'Avg. last drink · '+expected);
     tap(f,p,10,10);
@@ -695,5 +695,107 @@ test('Budget and year statistics preserve their actions with separate pager and 
   p.s11();
   assert.match(p.line0,/Avg. last drink · —/);
   assert.deepEqual(f.files,before);
+  p.onDestroy();
+});
+
+import {defaults,saveProfile} from '../../src/storage/settings.js';
+import {clearData,edit} from '../../src/storage/journal.js';
+
+test('P6 real slots show 3/4, two empty dates, one unknown midnight, never write on browse',()=>{
+  const f=fakeFile(),clock={now:Date.UTC(2026,0,8,12)};
+  let seq=0;
+  run(f.files,++seq,(db,done)=>{
+    saveProfile(db,Date.UTC(2026,0,1,18),{...defaults(),dayGoal:{unit:'mg',value:100}});
+    done();
+  });
+  for (const [day,mg] of [[1,60],[3,100],[4,101],[5,0],[7,50],[8,60]]) {
+    const at=Date.UTC(2026,0,day,12);
+    run(f.files,++seq,(db,done)=>add(db,{...sample(seq,at),mg,lo:mg,hi:mg},at,0,clock.now,done));
+  }
+  const p=screen(f,clock);
+  const before=new Map(f.files);
+  tap(f,p,2,16,11);
+  p.s11();
+  assert.equal(p.line2,'Within goal ›');
+  p.s2();
+  assert.equal(p.route,'goalsReport');
+  assert.equal(p.value,'75%');
+  assert.equal(p.note,'Month · 3 / 4');
+  assert.equal(p.line0,'No records · 2');
+  assert.equal(p.line2,'Goal unavailable · 1');
+  p.s8();
+  assert.equal(p.line2,'Within goal ›');
+  assert.deepEqual(f.files,before);
+  p.onDestroy();
+});
+
+test('P6 live registrations earn once after midnight, edit recomputes, clear and reset persist',()=>{
+  const f=fakeFile(),clock={now:new Date(2026,0,1,12).getTime()};
+  let p=screen(f,clock);
+  tap(f,p,2,1,0,0,11,7);
+  for(let day=3;day<=9;day++) {
+    clock.now=new Date(2026,0,day,12).getTime();
+    tap(f,p,12,4);
+  }
+  const root=()=>run(f.files,null,(db,done)=>done(db.root)).value;
+  p.onDestroy();
+  p=screen(f,clock);
+  assert.deepEqual(root().awards,[]);
+  p.onDestroy();
+  clock.now=new Date(2026,0,10,0).getTime();
+  p=screen(f,clock);
+  const earned=['regularity','daily'].map(type=>({type,level:7,day:20260109}));
+  assert.deepEqual(root().awards,earned);
+  const before=new Map(f.files);
+  tap(f,p,2,16,2);
+  assert.equal(p.route,'awards');
+  assert.equal(p.line0,'Daily · 7');
+  assert.equal(p.line2,'Log streak · 7');
+  p.onDestroy();
+  p=screen(f,clock);
+  p.onDestroy();
+  assert.deepEqual(f.files,before);
+  const row=all(f.files).value[6];
+  run(f.files,all(f.files).seq+1,(db,done)=>edit(db,0,row.id,{...row,mg:200,lo:200,hi:200},clock.now,done));
+  p=screen(f,clock);
+  tap(f,p,2,16,11);
+  p.s11();p.s2();
+  assert.equal(p.note,'Month · 6 / 7');
+  assert.equal(p.line4,'Goal streak · —');
+  p.onDestroy();
+  assert.deepEqual(root().awards,earned);
+  for (const mode of ['history','all']) {
+    run(f.files,all(f.files).seq+1,(db,done)=>clearData(db,mode,true,clock.now,0,done));
+    p=screen(f,clock);
+    assert.deepEqual(root().awards,mode==='all'?[]:earned);
+    assert.equal(all(f.files).value.length,0);
+    p.onDestroy();
+  }
+});
+
+test('P6 paged year uses archived relative limits, current mass and saved dates without writing',()=>{
+  const f=fakeFile(), day=86400000, start=Date.UTC(2025,0,1,6);
+  let seq=0;
+  const profile=(at,massKg,value,unit)=>run(f.files,++seq,(db,done)=>{
+    saveProfile(db,at,{...defaults(),massKg,dayGoal:{value,unit}});
+    done();
+  });
+  profile(start-2*day,55,1,'mg/kg');
+  for(let i=0;i<365;i++) {
+    const at=start+i*day;
+    run(f.files,++seq,(db,done)=>add(db,sample(seq,at),at,120,at,done));
+  }
+  for(let n=0;n<65;n++) profile(start+362*day+n,80,79,'mg');
+  const clock={now:start+364*day,language:'en'};
+  const p=screen(f,clock);
+  const mark=f.calls.length;
+  tap(f,p,2,16,11,11);
+  p.s11();p.s2();
+  // Dec 28 midnight may precede the change. The new absolute cap applies
+  // on Dec 29 and 30. The prior 361 recorded days now meet 1 mg/kg.
+  assert.equal(p.note,'Year · 361 / 363');
+  assert.equal(p.line2,'Goal unavailable · 1');
+  assert.ok(f.calls.slice(mark).some(c=>c.key==='p0'));
+  assert.ok(f.calls.slice(mark).every(c=>!c.write));
   p.onDestroy();
 });

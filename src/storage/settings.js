@@ -24,11 +24,12 @@ function validate(p) {
   }
 }
 
-export function profileAt(root, at) {
+export function profileAt(root, at, boundary) {
   const versions = root.profiles;
   for (let i=versions.length-1;i>=0;i--) {
     const a = versions[i];
     if (a[0] <= at) {
+      if (boundary) boundary(a[0]);
       const p = {absorptionHalfLifeMinutes:a[1], eliminationHalfLifeHours:a[2], massKg:a[3],
         vdLitresPerKg:a[4], dayGoal:a[5], sleepGoal:a[6], sleep:a[7]};
       validate(p);

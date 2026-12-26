@@ -1,4 +1,4 @@
-import { goalLimit } from '../src/budget.js';
+import { dailyGoals } from '../src/storage/goals.js';
 import { drinkCategory } from '../src/statistics/drinks.js';
 import { ordinal, observationWindow } from './statistics.js';
 
@@ -20,23 +20,10 @@ export function goalAndCategories(rows, options, {massKg,goalAtDayEnd}) {
     group.entries++;
   }
 
-  let eligibleDays=0, withinDays=0, noGoalDays=0;
-  for (const [day,total] of totals) {
-    const historical = goalAtDayEnd(day);
-    const limit = historical===undefined ? undefined : goalLimit(historical,massKg,false).mg;
-    if (limit===undefined) noGoalDays++;
-    else {
-      eligibleDays++;
-      if (total <= limit) withinDays++;
-    }
-  }
-
+  const goals=dailyGoals(Math.max(0,today-start)-totals.size,massKg);
+  for (const [day,total] of totals) goals.include(total,goalAtDayEnd(day),true);
   return {
-    goal:{
-      eligibleDays,withinDays,noGoalDays,
-      emptyDays:Math.max(0,today-start)-totals.size,
-      percent:eligibleDays ? 100*withinDays/eligibleDays : null
-    },
+    goal:goals.finish(),
     categories:Array.from(categories.values())
   };
 }

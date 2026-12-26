@@ -8,7 +8,7 @@ const layouts={
   calc:'0 1 23 45|67 89', detail:'0:1 2:3 4 5',
   graph:'01 23', graphTools:'1 2 3 4', metrics:'01 23 4:5 6:7', plan:'0:1 2:3 4:5 67|8 9',
   help:'0:1 2:3 4:5 6:7|8:9', pick:'01 2', simulation:'01 23 4 5|6:7 8:9',
-  statsPlot:'01', statistics:'0 1 2 3|4', breakdown:'0 1 2 3|4 5 6', awards:'0 1 2', confirm:'0 1', error:'0'
+  statsPlot:'01', statistics:'0 1 2 3|4 5', breakdown:'0 1 2 3|4 5 6', goalsReport:'0 1 2', awards:'0 1 2', confirm:'0 1', error:'0'
 };
 const foot={add:[10,8,null],number:[10,11,null],setup:[6,5,7],settings:[10,null,4],display:[10,null,4],alerts:[10,null,2],
   profile:[10,null,8],goals:[10,null,5],schedule:[10,null,9],time:[10,null,6]};
@@ -40,7 +40,7 @@ export function cards(u) {
       const b=pair?Number(row[1]):null;
       const caption=row.length===3?p['b'+a]+'  ·  '+p['b'+row[2]]:'';
       const spaced=screen==='plan' && index?'68px':
-        screen==='statistics' && !index?(i<2 && !u.enabled(a)?'34px':'54px'):null;
+        screen==='statistics'?(!index && i<2 && !u.enabled(a)?'34px':'54px'):null;
       p['row'+i]=row?(spaced || (screen==='graph'?'48px':sections.length>1?'50px':screen==='more'?'52px':'55px')):'0px';
       p['wide'+i]=pair?'164px':'334px';
       p['side'+i]=pair?'164px':'0px';
@@ -58,7 +58,7 @@ export function cards(u) {
     }
     p.pager=sections.length>1?(index?'↑  2 / 2':'↓  1 / 2'):'';
     if (p.pager && !index && screen==='add') p.pager='↓  '+p.b7;
-    if (p.pager && !index && screen==='statistics') p.pager=u.t('avgLast')+' ›';
+    if (p.pager && !index && screen==='statistics') p.pager=u.t('timeGoal')+' ›';
     p.turnHeight=p.pager?(screen==='plan' || screen==='statistics'?'60px':'40px'):'0px';
     p.route=screen;
     p.idList=keys.join(',');

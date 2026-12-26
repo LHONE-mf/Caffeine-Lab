@@ -1,3 +1,4 @@
+import { ordinal } from './periods.js';
 import { cachedAfterAppend } from './summary.js';
 import { check, localDay } from './records.js';
 import { defaults, saveProfile } from './settings.js';
@@ -17,6 +18,10 @@ export function add(db, fields, at, offset, now, done) {
     db.append(d,function (page) {
       if (roll) db.root.roll = roll;
       db.root.undo = page;
+      // Only a live registration can schedule a first award. Never infer
+      // eligibility for a previously closed day from a later edit.
+      if (at===now && db.root.since && ordinal(d.day)-ordinal(db.root.since)>=6) db.root.pendingDay=d.day;
+      else delete db.root.pendingDay;
       if (db.root.since === null || d.day < db.root.since) db.root.since = d.day;
       done(d);
     });
@@ -65,6 +70,7 @@ export function repeat(db, now, offset, done) {
 
 export function undo(db, done) {
   last(db,false,function (page,rows,i) {
+    delete db.root.pendingDay;
     const removed = rows.splice(i,1)[0];
     db.root.undo = null;
     db.write(page,rows,function () { done(removed); });
@@ -81,6 +87,7 @@ export function edit(db, page, id, fields, now, done) {
     const old = rows[i];
     function replace(p) {
       const d = snapshot(id,fields,fields.at,fields.offset,now,p);
+      delete db.root.pendingDay;
       db.root.undo = null;
       if (db.root.since === null || d.day < db.root.since) db.root.since = d.day;
       rows[i] = d;
@@ -107,6 +114,7 @@ export function removeRecord(db, page, id, done) {
 
 export function removeDay(db, day, confirmed, done) {
   check(confirmed === true,'Confirm deletion');
+  delete db.root.pendingDay;
   db.root.undo = null;
   let id = 0;
   function step() {
@@ -128,6 +136,7 @@ export function clearData(db, mode, confirmed, at, offset, done) {
   check(confirmed === true,'Confirm deletion');
   const root = db.root;
   check(mode === 'history' || mode === 'all','Reset mode');
+  delete root.pendingDay;
   delete root.roll;
   root.purge = root.count;
   root.count = 0;

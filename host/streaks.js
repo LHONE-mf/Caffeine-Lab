@@ -1,16 +1,12 @@
+import { milestone } from '../src/storage/goals.js';
 import { localDay } from '../src/storage/records.js';
 import { ordinal } from './statistics.js';
 
 const TYPES = ['daily','evening','regularity'];
-const LEVELS = [7,30,90,365];
 
 function within(goal) {
   return goal != null && Number.isFinite(goal.mg) && goal.mg >= 0 &&
     Number.isFinite(goal.limitMg) && goal.limitMg >= 0 && goal.mg <= goal.limitMg;
-}
-
-function awardKey(type, level) {
-  return type+':'+level;
 }
 
 // Evaluate on open. Facts use saved local dates, and entries counts real
@@ -27,7 +23,7 @@ export function streaksOnOpen(facts, {now,offset,awarded}) {
     finished.set(day,fact);
   }
 
-  const issued = new Set(awarded.map(({type,level})=>awardKey(type,level)));
+  const issued = awarded.slice();
   const newAwards = [];
   let active = {daily:0,evening:0,regularity:0};
   let previous = null;
@@ -39,10 +35,10 @@ export function streaksOnOpen(facts, {now,offset,awarded}) {
     for (const type of TYPES) {
       const qualified = hasEntries && (type==='regularity' || within(fact[type]));
       const level = active[type] = qualified ? active[type]+1 : 0;
-      const key = awardKey(type,level);
-      if (LEVELS.includes(level) && !issued.has(key)) {
-        issued.add(key);
-        newAwards.push({type,level,day:fact.day});
+      const award = milestone(type,level,fact.day,issued);
+      if (award) {
+        issued.push(award);
+        newAwards.push(award);
       }
     }
   }
