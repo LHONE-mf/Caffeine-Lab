@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -57,6 +59,19 @@ jobs:
           mkdir "$RUNNER_TEMP/uglify"
           tar -C "$RUNNER_TEMP/uglify" -xzf "$RUNNER_TEMP/uglify.tgz"
           echo "LITE_UGLIFY=$RUNNER_TEMP/uglify/package/bin/uglifyjs" >> "$GITHUB_ENV"
+      - name: Build and verify unsigned release in a clean copy
+        run: |
+          echo "Commit $(git rev-parse HEAD) tree $(git rev-parse HEAD^{tree})"
+          mkdir "$RUNNER_TEMP/release"
+          cp -a wearable "$RUNNER_TEMP/release/"
+          cd "$RUNNER_TEMP/release/wearable"
+          ohpm install --all
+          (cd entry && ohpm install --all)
+          npm run release:unsigned
+          app=build/outputs/default/wearable-default-unsigned.app
+          unzip -p "$app" entry-default.hap > "$RUNNER_TEMP/release.hap"
+          wc -c "$app" "$RUNNER_TEMP/release.hap"
+          sha256sum "$app" "$RUNNER_TEMP/release.hap"
       - name: Build unsigned HAP
         working-directory: wearable
         run: |
@@ -106,6 +121,8 @@ jobs:
           java -jar "$packer" --project-path "$staging" --bin-path "$RUNNER_TEMP/entry-default-unsigned.bin"
           test -s "$RUNNER_TEMP/entry-default-unsigned.bin"
           node wearable/verify-smoke-bin.js "$RUNNER_TEMP/entry-default-unsigned.bin" "$RUNNER_TEMP/unsigned.bin"
+          wc -c "$RUNNER_TEMP/entry-default-unsigned.bin"
+          sha256sum "$RUNNER_TEMP/entry-default-unsigned.bin"
       - name: Stage HAP and signer
         shell: bash
         run: |
@@ -133,6 +150,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

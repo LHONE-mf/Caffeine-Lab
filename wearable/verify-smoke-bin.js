@@ -53,8 +53,8 @@ const { bundle, files } = input.endsWith('.app') ? require('./verify-release.js'
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 31);
-assert.equal(config.app.version.name, '0.1.30');
+assert.equal(config.app.version.code, 32);
+assert.equal(config.app.version.name, '0.1.31');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
@@ -68,6 +68,12 @@ const route = moduleConfig.js.find(item => item.name === ability.name);
 assert(route && route.pages.length, 'Missing initial page');
 assert.deepEqual(route.pages, ['pages/index/index']);
 const root = '/assets/js/' + ability.srcPath + '/';
+if (input.endsWith('.app') || process.argv[3]) {
+  for (const name of require('./compact-lite.cjs').targets) {
+    const js = files.get(name);
+    console.log(name, js.length, require('node:crypto').createHash('sha256').update(js).digest('hex'));
+  }
+}
 
 function ViewModel(options) {
   assert(options && typeof options === 'object', 'Missing ViewModel options');

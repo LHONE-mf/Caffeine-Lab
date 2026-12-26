@@ -62,7 +62,12 @@ export function statisticsView(u) {
                 selected+1<points.length?[t('more'),()=>{selected++;render();}]:null
               ],exit,[null,[t(bars?'line':'bars'),()=>{bars=!bars;render();}],
                 unit==='month' && observed?[t('month')+' ›',()=>view(point.key%100,0,render)]:null]);
-            u.paintPlot(ctx=>paintStatistics(ctx,points,selected,bars,u.page.accent));
+            const page=u.page;
+            page.chart='128px';
+            u.stopPlot=u.plotFrame.cancel;
+            u.plotFrame.request(()=>{
+              if (page.$refs && page.$refs.plot) paintStatistics(page.$refs.plot.getContext('2d'),points,selected,bars,page.accent);
+            });
           }
           render();
         }

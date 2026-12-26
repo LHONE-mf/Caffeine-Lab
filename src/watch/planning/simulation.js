@@ -1,11 +1,10 @@
 import {simulate} from '../../forecast/simulation.js';
-import {serving} from '../../catalog/servings.js';
-import {manual} from '../home.js';
 
 // Selection is read-only. In particular the ordinary catalog's edit,
 // favorite and registration controls must not be active during modeling.
 export function simulation(u,rows,upper,once,back,reason,amount) {
   const {t,draw,number,mg,localStamp}=u;
+  const {serving,manual}=u.drinkBook;
   function shortTime(at) {
     const stamp=localStamp(at);
     return stamp.slice(4,6)+'/'+stamp.slice(6);

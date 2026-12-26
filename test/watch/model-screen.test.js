@@ -1,5 +1,6 @@
+import {manual} from '../../src/watch/home.js';
 import {localStamp,mg} from '../../src/watch/planning/graph.js';
-import {list} from '../../src/catalog/library.js';
+import {list,serving} from '../../src/catalog/library.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {surface} from '../../src/watch/surface.js';
@@ -12,7 +13,7 @@ function setup(profile,rows=[]) {
   const records=[];
   u.now=()=>now;
   u.root={recipes:[]};
-  u.drinkBook={list};
+  u.drinkBook={list,serving,manual};
   Object.assign(u,{localStamp,mg});
   u.profile=profile;
   u.register=d=>records.push(d);
