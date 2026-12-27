@@ -1,0 +1,16 @@
+<div class="box">
+  <text class="warn">TEST ONLY</text>
+  <text class="line">Synthetic · do not log</text>
+  <text class="line">{{ status }}</text>
+  <text class="line">{{ detail }}</text>
+  <div class="row">
+    <text class="key" onclick="zero">0</text>
+    <text class="key" onclick="year">1825</text>
+    <text class="key" onclick="five">9125</text>
+  </div>
+  <div class="row">
+    <text class="key" onclick="reset">RESET</text>
+    <text class="key" onclick="verify">CHECK</text>
+  </div>
+  <text class="key" onclick="open">OPEN</text>
+</div>
