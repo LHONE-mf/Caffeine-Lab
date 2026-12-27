@@ -53,8 +53,8 @@ const { bundle, files } = input.endsWith('.app') ? require('./verify-release.js'
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 34);
-assert.equal(config.app.version.name, '0.1.33');
+assert.equal(config.app.version.code, 35);
+assert.equal(config.app.version.name, '0.1.34');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
@@ -210,10 +210,10 @@ function press(k) {
     assert.equal(page.route,'more');
   }
   const nodes=panel();
-  if(page.route==='more' && k>=4 && k<=6) return click(nodes[5].children[k-4]);
+  if(page.route==='more' && k>=4 && k<=6) return click(nodes[10].children[k-4]);
   if(page.route==='number') {
     const digit=[1,2,3,4,5,6,7,8,9,15,0,12].indexOf(k);
-    if(digit>=0) return click(nodes[6].children[Math.floor(digit/3)].children[digit%3]);
+    if(digit>=0) return click(nodes[5].children[Math.floor(digit/3)].children[digit%3]);
   }
   let slot=page.idList.split(',').indexOf(String(k));
   if(slot<0 && page.pager) {
@@ -221,7 +221,7 @@ function press(k) {
     slot=page.idList.split(',').indexOf(String(k));
   }
   assert.ok(slot>=0,'Missing '+k+' in '+page.route+' '+page.idList);
-  return click(slot<8?nodes[7+Math.floor(slot/2)].children[slot%2]:nodes[12].children[slot-8]);
+  return click(slot<8?nodes[6+Math.floor(slot/2)].children[slot%2]:nodes[12].children[slot-8]);
 }
 function tap(...keys) {for(const key of keys){press(key);drain();}}
 function save(key) {
@@ -245,7 +245,7 @@ assert.equal(railGap.height, 14);
 assert.equal(face()[3].tag,'div');
 assert.equal(face()[4].children.length,1);
 assert.equal(face()[5].tag,'div');
-assert.equal(page.styleSheet.classSelectors.hint.height,48);
+assert.equal(page.styleSheet.classSelectors.hint.height,52);
 assert.equal(page.progress,'0px');
 const beforeDaily=writes;
 click(face()[2]);drain();
@@ -261,11 +261,11 @@ assert.equal(dose.width,92);
 assert.equal(dose.height,52);
 assert.equal(dose.marginLeft+dose.marginRight,26);
 assert.equal(page.quick,'66px');
-assert.deepEqual([page.navWidth0,page.navWidth1,page.navWidth2],['80px','104px','80px']);
+assert.deepEqual([page.navWidth0,page.navWidth1,page.navWidth2],['80px','94px','80px']);
 const middle=page.styleSheet.classSelectors.middle;
 assert.equal(middle.marginLeft,7);
 assert.equal(middle.marginRight,7);
-assert.deepEqual(Array.from(panel()[5].children,textAt),['+60','+100','+150']);
+assert.deepEqual(Array.from(panel()[10].children,textAt),['+60','+100','+150']);
 press(5);press(5);drain();
 check(100,100,'','10:15');
 tap(3,1,0,1,0,0,11);
@@ -369,7 +369,7 @@ assert.equal(textAt(face()[8].children[0]),'Menu');
 tap(12);
 assert.equal(page.b11,'Reload');
 tap(11);
-assert.equal(page.summary,'≈ Bedtime 52 · Budget 0 mg');
+assert.equal(page.summary,'≈ Bedtime 52 mg · Budget 0 mg');
 assert.equal(textAt(face()[6]),page.summary+' ›');
 assert.ok(!frame);
 tap(10);

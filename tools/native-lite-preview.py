@@ -3,6 +3,7 @@
 Protocol: https://github.com/ohosvscode/previewer-frontend/blob/main/docs/protocol.md
 This drives ACE Lite, not a mock. It doesn't test the on-watch installer or firmware.
 """
+from importlib import import_module
 import io
 import json
 import pathlib
@@ -265,6 +266,7 @@ def main():
                     gallery.append(f'<figure>{name}<img src="{name}/frame-{frame}.jpg"></figure>')
             (root / "index.html").write_text("\n".join(gallery))
             (root / "results.json").write_text(json.dumps(results, indent=2))
+        import_module("f07-touch").watch_cards(sim, root / "touch", sys.argv[3])
         if invalid_stats:
             sys.exit(f"Missing native statistics states: {invalid_stats}")
     (root / "results.json").write_text(json.dumps(results, indent=2))

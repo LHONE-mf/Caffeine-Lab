@@ -45,6 +45,7 @@ export const words={
   futureOnly:['Для новых доз','New doses only','仅限新记录'], visual:['Визуальные','Visual','视觉提醒'],
   vibrate:['Вибро н/д','Haptics N/A','振动不可用'], refresh:['Повторить чтение','Retry read','重新读取'],
   absorption:['Всас. мин','Absorb min','吸收 分钟'], elimination:['Вывед. ч','Elim. h','消除 小时'],
+  legend:['R остаток · M системно','R left · M systemic','R 剩余 · M 体循环'],
   limit:['Цель','Goal','目标'], without:['Нет цели','No goal','无目标'], system:['Система','System','系统'],
   weekdays:['Пн Вт Ср Чт Пт Сб Вс','Mo Tu We Th Fr Sa Su','一 二 三 四 五 六 日'],
   editDay:['Дата','Date','日期'], graph:['График','Graph','曲线'], peak:['Пик / кг / л','Peak / kg / L','峰值 / 单位'],

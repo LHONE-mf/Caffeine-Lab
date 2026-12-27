@@ -1,7 +1,7 @@
 <div class="container" style="background-color: {{ bg }};" onswipe="swipe">
   <div class="stack" style="height: {{ face }};">
     <text class="caption">{{ caption }}</text>
-    <text class="readout" style="font-size: {{ readout }};">{{ estimate }}</text>
+    <text class="readout" style="font-size: {{ readout }}; color: {{ accent }};">{{ estimate }}</text>
     <text class="daily" onclick="k2" style="font-size: {{ daySize }};">{{ intake }}</text>
     <div class="railGap"></div>
     <div class="rail" style="background-color: {{ rail }};">
@@ -35,11 +35,6 @@
       <text class="step" style="width: {{ stepWidth }}; height: {{ stepSize }};" onclick="k13">{{ minus }}</text>
       <slider class="knob" style="width: {{ axisWidth }}; height: {{ axisHeight }};" ref="knob" min="0" max="100" value="50" onchange="turn"></slider>
       <text class="step" style="width: {{ stepWidth }}; height: {{ stepSize }};" onclick="k14">{{ plus }}</text>
-    </div>
-    <div class="row" style="height: {{ quick }};">
-      <text class="dose" onclick="k4">{{ b4 }}</text>
-      <text class="dose" onclick="k5">{{ b5 }}</text>
-      <text class="dose" onclick="k6">{{ b6 }}</text>
     </div>
     <div class="stack" style="height: {{ keypad }};">
       <div class="keys">
@@ -78,6 +73,11 @@
     <div class="row" style="height: {{ row3 }};">
       <text class="card" style="width: {{ wide3 }}; font-size: {{ size6 }}; background-color: {{ tone6 }};" onclick="s6">{{ line6 }}</text>
       <text class="card" style="width: {{ side3 }}; font-size: {{ size7 }}; background-color: {{ tone7 }};" onclick="s7">{{ line7 }}</text>
+    </div>
+    <div class="row" style="height: {{ quick }};">
+      <text class="dose" onclick="k4">{{ b4 }}</text>
+      <text class="dose" onclick="k5">{{ b5 }}</text>
+      <text class="dose" onclick="k6">{{ b6 }}</text>
     </div>
     <div class="row" style="height: {{ turnHeight }};">
       <text class="pager" style="color: {{ accent }};" onclick="s11">{{ pager }}</text>

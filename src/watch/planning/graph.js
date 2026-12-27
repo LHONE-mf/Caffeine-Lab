@@ -44,7 +44,7 @@ export function graphScreen(u,later,clear) {
     if (menu) page.strip='44px';
     const status=page.hint;
     function summary(text) {
-      page.summary=text;
+      page.summary=menu?text+' ›':text;
       if (!status) page.hint=text+' ›';
     }
     summary(t('wait'));
@@ -137,7 +137,7 @@ export function graphScreen(u,later,clear) {
           page.title=localStamp(p.at)+(p.dose?' +'+p.dose:'');
           page.value='R '+mg(p.R)+'   M '+mg(p.M)+' mg';
           page.note=bounds?'R '+Math.floor(p.lo)+'–'+Math.ceil(p.hi)+' mg'+(p.incomplete?' · ?':''):
-            (detail?t('focus'):t('graph'))+' · '+(day?day:hours+' h');
+            (detail?t('focus'):t('legend'))+' · '+(day?day:hours+' h');
           cursor(s,p.at);
         }
         function scale() {

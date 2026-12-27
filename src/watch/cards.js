@@ -22,9 +22,9 @@ export function cards(u) {
     function cell(id,pos,paired,caption) {
       let label=caption || p['b'+id] || '';
       const live=id!==null && u.enabled(id);
-      if (live && !paired && (screen==='settings' || screen==='more' || screen==='add')) label+='  ›';
       const shortcut=screen==='add' && (id===0 || id===2);
       if (live && shortcut) label='+ '+label;
+      else if (live && (screen==='settings' || screen==='more' || screen==='add')) label+=' ›';
       if (screen==='entry' && id===6) label+=' '+p.b7;
       const n=label.length;
       const size=paired?(n>12?16:n>9?19:22):(n>24?18:n>18?20:24);
@@ -51,7 +51,7 @@ export function cards(u) {
     for(let i=0;i<3;i++) {
       const id=nav[i];
       p['nav'+i]=id===null?'':p['b'+id] || '';
-      const width=i===1?(screen==='breakdown'?'200px':screen==='plan'?'54px':'104px'):
+      const width=i===1?(screen==='breakdown'?'200px':screen==='plan'?'54px':screen==='more'?'94px':'104px'):
         screen==='graph' || screen==='plan' && i===2?'112px':'80px';
       p['navWidth'+i]=p['nav'+i]?width:'0px';
       keys[i+8]=id;
@@ -81,7 +81,7 @@ export function cards(u) {
       const fav=u.enabled(0),hot=u.enabled(2);
       spec=fav||hot?(fav?'01 ':'')+(hot?'23 ':'')+'45 69|7':'4 5 6 9|7';
       if(!fav) p.value=hot?u.t('often'):u.t('drink');
-      p.note=fav && hot?u.t('often')+' ↓':'';
+      p.note=fav || hot?'+ = '+u.t('save')+(fav && hot?' · '+u.t('often')+' ↓':''):'';
     }
     sections=spec.split('|').map(group=>group.split(' ').filter(row=>{
       for(let i=0;i<row.length;i++) if(p['b'+row[i]]) return true;
