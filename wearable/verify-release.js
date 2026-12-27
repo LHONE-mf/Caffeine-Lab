@@ -6,7 +6,7 @@ const path = require('node:path');
 const { targets } = require('./compact-lite.cjs');
 
 const bundle = 'com.lhonemf.caffeinelab';
-const version = { code: 33, name: '0.1.32' };
+const version = { code: 34, name: '0.1.33' };
 const deviceType = ['liteWearable'];
 const mainAbility = '.MainAbility';
 const pages = ['pages/index/index'];

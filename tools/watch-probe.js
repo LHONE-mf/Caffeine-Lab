@@ -69,7 +69,7 @@ function watchProbe(create,lang,steps,touch) {
       else if(k==='weekLater') now+=691200000;
       else if(k==='awardsSeed') seedAwards();
       else if(k==='readFail') readFail=true;
-      else if(k==='markStats') console.warn('P6 '+page.route+' '+page.value+' '+page.note);
+      else if(k==='markStats') console.warn('P6 '+page.route+' '+page.value+' '+page.note+' '+page.line0);
       else if(k==='minute') now+=60000;
       else if(k==='pending') pending=true;
       else if(k==='fail') fail=true;

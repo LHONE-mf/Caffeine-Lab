@@ -7,7 +7,10 @@ export function lastDrinkDays() {
     const day = row.day;
     const previous = last[day];
     if (!previous || row.at > previous.at || (row.at === previous.at && row.id > previous.id)) {
-      last[day]=row;
+      const winner = previous || (last[day]={});
+      winner.at=row.at;
+      winner.id=row.id;
+      winner.offset=row.offset;
     }
   }
   function finish() {
