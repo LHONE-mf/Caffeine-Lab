@@ -72,7 +72,7 @@ def main(sim, root, hap, tests=None):
 def watch_cards(sim, root, hap):
     main(sim, root, hap, {
         "home-add": [(233, 332, []), (218, 332, ["k0"])],
-        "home-plan": [(233, 297, []), (233, 267, ["k10"])],
+        "home-plan": [(233, 299, []), (233, 267, ["k10"])],
         "home-history": [(233, 175, ["k2"])],
         "home-menu": [(170, 403, ["k12"]), (233, 235, ["s2"])],
         "more-graph": [(233, 185, ["s0"])],

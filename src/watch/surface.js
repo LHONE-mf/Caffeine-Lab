@@ -15,7 +15,7 @@ export function surface(page,system) {
   u.readout=(unit,total,limit,status)=>{
     page.caption=t(unit==='mg/L'?'concentration':'estimate');
     page.estimate='≈ '+page.value;
-    page.readout=page.value.length>10?'32px':page.value.length>7?'43px':'66px';
+    page.readout=page.value.length>10?'32px':page.value.length>7?'43px':'62px';
     page.intake=t('intake')+total+' ›';
     page.daySize=page.intake.length>24?'22px':'25px';
     page.repeatLabel=(u.hasRecords?'+ ':'')+t('repeat');

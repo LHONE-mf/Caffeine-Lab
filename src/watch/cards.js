@@ -51,7 +51,7 @@ export function cards(u) {
     for(let i=0;i<3;i++) {
       const id=nav[i];
       p['nav'+i]=id===null?'':p['b'+id] || '';
-      const width=i===1?(screen==='breakdown'?'200px':screen==='plan'?'54px':screen==='more'?'94px':'104px'):
+      const width=i===1?(screen==='breakdown'?'200px':screen==='plan'?'54px':'104px'):
         screen==='graph' || screen==='plan' && i===2?'112px':'80px';
       p['navWidth'+i]=p['nav'+i]?width:'0px';
       keys[i+8]=id;
@@ -95,7 +95,7 @@ export function cards(u) {
     p.stepSize='34px';p.stepWidth='52px';
     p.heading=menu?'0px':'72px';
     p.keypad=number?'216px':'0px';
-    p.quick=menu?'66px':'0px';
+    p.quick=menu?'60px':'0px';
     p.footer=s==='loading'?'0px':'52px';
     p.titleSize=String(p.title).length>18 || s==='graph'?'18px':'22px';
     p.valueSize=String(p.value).length>16?'22px':'30px';
