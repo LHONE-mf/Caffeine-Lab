@@ -18,6 +18,32 @@
 
 **Release.** APP и вложенный HAP в этих ZIP не сохранены. По [логу #41](https://github.com/LHONE-mf/Caffeine-Lab/actions/runs/52144281098/job/161240135780) и [логу #42](https://github.com/LHONE-mf/Caffeine-Lab/actions/runs/52162382930/job/161298099017) совпадают SHA-256 app.js (48 916 Б) и pages/index/index.js (49 040 Б) между release-сборками. Обе прошли [проверку](../wearable/verify-release.js) состава APP/HAP и значений config.json, manifest.json, pack.info и pac.json. Побайтовой сверки ресурсов и JSON нет. Причина разницы в 10 Б у APP неизвестна.
 
+**P8 · архив unsigned release [#44](https://github.com/LHONE-mf/Caffeine-Lab/pull/44).** [Сборка SDK](https://github.com/LHONE-mf/Caffeine-Lab/actions/runs/52176698057/job/161344314569) на `cf3c1c4ed42c906657e2b1a6db1ffa7493d6c984`, дерево `0c8216cb91075618bbd54d3ab2952f30768b1893`. Отдельный [ZIP caffeinelab-release-unsigned-52176698057](https://github.com/LHONE-mf/Caffeine-Lab/actions/runs/52176698057/artifacts/18002257992) хранится 30 дней. В скачанном ZIP только APP, HAP и SHA256SUMS. SHA-256 ZIP совпал с GitHub, обе суммы пакетов совпали с файлом и логом CI. Отдельный HAP побайтно совпал с `entry-default.hap` внутри APP. Повторный запуск `verify-smoke-bin.js` на скачанном APP прошёл без пересборки.
+
+| Файл | Байт | SHA-256 |
+|---|---:|---|
+| ZIP | 88492 | `b8ce23d4e41f0121f364e10d280dd6931f2431db19c6487641cb0cea9d977eff` |
+| wearable-default-unsigned.app | 47531 | `0d7002709ace2c2c4998eb20e632ad28476bb847e33b1c343b621baf764f9411` |
+| entry-default.hap | 238108 | `5b800c82a805d6d949d448bd96658cfd2b2f996f9f0a770d587d9fee171e6b02` |
+
+Состав APP и HAP по распакованным байтам. Третий файл APP — HAP из таблицы выше. Из содержимого HAP с логами #41 и #42 можно сверить SHA-256 только двух JS, оба совпали. Старые release-пакеты недоступны для полной сверки.
+
+| Путь | Байт | SHA-256 |
+|---|---:|---|
+| APP / pac.json | 54 | `9a4baf65e2647a0e7a866fcc92cfb55b6d9a3cf5ca75028789ae20569de1ef3f` |
+| APP / pack.info | 653 | `2b52e9567cdf5b09bf1eaa59f29c7ae2a7a492d213b6e2d0b56b23273eadea29` |
+| HAP / assets/entry/resources.index | 738 | `800a70811daaa44a6f46fd6269ac4f142ad94baccb67c30d93cafcba73f12bf0` |
+| HAP / assets/entry/resources/base/media/icon.png | 39170 | `5c43e39fefcdafe8390030ca8a850a45ecf113656585ab3d3c0445eb3b54efd0` |
+| HAP / assets/entry/resources/base/media/icon.png.bin | 51992 | `a3c545d6300c971278fc58b202c94785e28ef43a28be860d16b0208bf9900fb5` |
+| HAP / assets/entry/resources/base/media/icon_small.png | 19348 | `0c482d33ed6a65a955b1d04567ee489989b25161083a84ea4c7a094db4bf862b` |
+| HAP / assets/entry/resources/base/media/icon_small.png.bin | 25608 | `e6e466859d2f55a6a8ee625948bff773b42ab0b0764dd57986fff5a016af72d1` |
+| HAP / assets/js/MainAbility/app.js | 48916 | `d58578528123e82613ca900e6a130ef23d423860f526f5ee29b60106accb45dd` |
+| HAP / assets/js/MainAbility/image_convert_result.txt | 12 | `49ab4dfe7ddef300e71fa70066a6afa9833d776a840213fb08e1cb22d2eea686` |
+| HAP / assets/js/MainAbility/manifest.json | 197 | `c4583615926ad276c0f68c5c6222483b49ed5724a3ab783e468a10c0e2b904e9` |
+| HAP / assets/js/MainAbility/pages/index/index.js | 49040 | `8576818037be537919f652d9f54b6312252d40ebc8510784f670d725a09ae2d4` |
+| HAP / config.json | 802 | `460b777756a2c471c8bc362fe5004bd51ee12821c81e37ca7961be35edb1983f` |
+| HAP / pack.info | 653 | `2b52e9567cdf5b09bf1eaa59f29c7ae2a7a492d213b6e2d0b56b23273eadea29` |
+
 **H02 открыт.** Побайтовой воспроизводимости пакетов нет. Размер и SHA-256 фактического подписанного файла ещё предстоит сверить. Отсутствие заявленных разрешений не доказывает приватность во время работы.
 
 ### Исторические результаты (35)
