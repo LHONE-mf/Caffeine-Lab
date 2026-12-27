@@ -67,3 +67,17 @@ sh docs/p8/proofs.sh ../p8-preview
 База #40 `71714db4be02be07122de344c0c2bdcfb30f2936`, дерево `042ad217408bca3edbdc8466f2a6a0700f1b885e`. Кадры выше относятся к (35). Для MainAbility_desc взяты краткие описания EN (base), RU и ZH. Имя Caffeine Lab и обе иконки сохранены.
 
 **Ограничение FA.** Инструкция «Пакет» выше относится к HarmonyOS 5+ и прямо требует false для FA. Оговорка об отсутствии поля относится к Stage. В (35) оба pack.info и config.json вложенного HAP показывают deliveryWithInstall=true без installationFree. В SDK 6.0.1.251 обе схемы `sdk/default/{hms,openharmony}/toolchains/configcheck/configSchema_lite.json` допускают в module.distro только deliveryWithInstall, moduleName и moduleType. В отдельной копии (35) Hvigor 6.21.1 отклонил добавление installationFree=false на LegacyPreBuild (00303038, propertyNames). Поле из Rich не добавляли. **Это не подтверждает значение false по умолчанию или допуск AGC.**
+
+### J01/J04 · совместимость 0.1.35 (36)
+
+В [таблице Huawei](https://developer.huawei.com/consumer/cn/doc/harmonyos-releases/support-device) для Lite Wearable указаны следующие версии. [Минимум приложения](../wearable/build-profile.json5) — API 18.
+
+| WATCH | HarmonyOS | Сравнение с минимумом |
+| --- | --- | --- |
+| GT 5 и GT 5 Pro | 5.0.5 (API 17) | Ниже |
+| GT 6 и GT 6 Pro | 6.1.0 (API 23) | Выше |
+| GT 4 | Не подтверждено | Нет вывода |
+
+Версия прошивки конкретных часов, возможность установки, работа на устройстве и доступность модели в AGC остаются открытыми. Единственная цель физической проверки — GT 6 Pro.
+
+**Черновик вопроса Huawei, не отправлен.** Для Lite Wearable FA инструкция требует `module.distro.installationFree=false`. Схема SDK 6.0.1.251 отклоняет это поле (LegacyPreBuild, 00303038), поэтому оно пропущено при `deliveryWithInstall=true`. Допускается ли такой пакет для распространения через AGC? Если нет, какой способ задания `false` поддерживается для Lite FA?
