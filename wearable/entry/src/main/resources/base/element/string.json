@@ -2,7 +2,7 @@
   "string": [
     {
       "name": "MainAbility_desc",
-      "value": "Caffeine Lab P2"
+      "value": "Log caffeine on your watch and estimate what remains at bedtime"
     },
     {
       "name": "MainAbility_label",
