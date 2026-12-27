@@ -53,8 +53,8 @@ const { bundle, files } = input.endsWith('.app') ? require('./verify-release.js'
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 33);
-assert.equal(config.app.version.name, '0.1.32');
+assert.equal(config.app.version.code, 34);
+assert.equal(config.app.version.name, '0.1.33');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
@@ -658,6 +658,12 @@ for (const mode of ['same','absorption','changed','repeat','control','excess','t
   const mark=writes;
   click(face()[2]);drain();
   click(panel()[0].children[1]);drain();
+  if (mode==='control') {
+    tap(11,11);
+    assert.match(page.note,/^Year/);
+    assert.equal(page.b4,'Avg. last drink · 12:00');
+    tap(11);
+  }
   tap(11,5);
   assert.equal(page.route,'goalsReport');
   const current=[page.value,page.note,page.line2];

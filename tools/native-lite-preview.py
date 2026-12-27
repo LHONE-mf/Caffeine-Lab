@@ -256,7 +256,8 @@ def main():
                              "awards" if case == "statsAwards" else
                              "statsPlot" if case.startswith("statsPlot") else "statistics")
                     log = (root / name / "simulator.log").read_text(errors="replace")
-                    if not result["expected_screen"] or f"P6 {route} " not in log:
+                    if (not result["expected_screen"] or f"P6 {route} " not in log or
+                            (case == "statsYearLast" and " · 00:00" not in log)):
                         invalid_stats.append(name)
                 print(name, result["expected_screen"], flush=True)
                 if result["frames"]:

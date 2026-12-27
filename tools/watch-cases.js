@@ -24,6 +24,7 @@ export function cases() {
     statsPlotMonth:[...december,12,'markStats'],
     statsPlotLine:[...december,12,11,1,'markStats'],
     statsPlotEmpty:[6,2,16,12,'markStats'],
+    statsYearLast:[...charts.slice(0,-1),11,11,11,'next','markStats'],
     statsMidnight:[[14,23,50],6,12,4,[15,0,10],12,4,[16,12,0],2,16,'next','markStats'],
     statsOpposite:[[14,0,0],6,12,4,[15,12,0],12,4,[16,12,0],2,16,'next','markStats'],
     statsLastEmpty:[6,2,16,'next','markStats'],
