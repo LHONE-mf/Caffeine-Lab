@@ -74,7 +74,7 @@ def drain(listener, filename, channel):
 
 
 STAT_PLOTS = ("statsPlotYear", "statsPlotMonth", "statsPlotLine", "statsPlotEmpty")
-CHARTS = ("graph", "cursor", "reloaded", "rangeOn", "historical", "more", "compare", "short", "long")
+CHARTS = ("graph", "cursor", "reloaded", "rangeOn", "historical", "more", "tripleMenu", "compare", "short", "long")
 
 
 def score_frame(frame, dest):
@@ -267,6 +267,9 @@ def main():
             (root / "index.html").write_text("\n".join(gallery))
             (root / "results.json").write_text(json.dumps(results, indent=2))
         import_module("f07-touch").watch_cards(sim, root / "touch", sys.argv[3])
+        missing = [key for key, result in results.items() if not result["expected_screen"]]
+        if missing:
+            sys.exit(f"Missing native frames: {missing}")
         if invalid_stats:
             sys.exit(f"Missing native statistics states: {invalid_stats}")
     (root / "results.json").write_text(json.dumps(results, indent=2))
