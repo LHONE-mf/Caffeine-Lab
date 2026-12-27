@@ -1,0 +1,33 @@
+# fixture, retained rows, opening reads, exact fallbacks, total reads (math suite)
+# graph us = sorted process CPU samples, update = sequence, reads, writes
+0 0 2 0 2
+graph us 111,118,122,136,169,173,188,191,215,217,262,305,326,438,461,557,612,711,1155,7111 median 239.5 p95 1155
+graph reads/fallbacks 2 0
+index delta/max 0 0
+128 92 6 0 6
+graph us 2088,2362,3064,3150,3609,3782,3957,4124,5478,5702,5949,6075,6276,9421,13050,13343,13473,19762,20283,27147 median 5825.5 p95 20283
+graph reads/fallbacks 6 0
+index delta/max 16 199
+129 93 6 0 6
+graph us 1591,1884,2046,2301,2311,2466,2574,2997,3077,3222,3338,3960,4008,4093,4189,4463,5955,6594,10520,14596 median 3280 p95 10520
+graph reads/fallbacks 6 0
+index delta/max 16 199
+1825 115 8 0 8
+graph us 2067,2119,2245,2265,2450,2453,2713,2729,2774,2851,2950,3095,3170,3298,3369,3939,4445,5816,6114,6396 median 2900.5 p95 6114
+graph reads/fallbacks 8 0
+index delta/max 237 2151
+9125 115 13 0 13
+graph us 2129,2324,2598,2774,2794,2877,2956,3088,3136,3519,4369,4425,5112,5579,6915,7890,8451,9082,13807,16334 median 3944 p95 13807
+graph reads/fallbacks 13 0
+index delta/max 1185 2232
+gap 9125 35 10684
+update 130 7 4
+threshold 1 4 110 774
+threshold 1 4 110 774
+cuts 24
+update 131 8 4
+edit dense 7 0 7
+update 132 8 4
+delete 1 4 110 774
+index 1 14 110 1884
+corrupt prefix rejected on fallback
