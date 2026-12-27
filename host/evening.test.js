@@ -190,3 +190,43 @@ test('G06 inconsistent mirrors and missing pages never yield a successful compar
   files.delete('d0b');
   assert.throws(()=>evening(files,monday,known),/Damaged d0/);
 });
+
+test('G05 a forecast and a journal write exactly at its time cannot prove a unique bedtime',()=>{
+  const at=midnight+15*hour;
+  const files=journal({...profile,sleep:[1200,null,null,null,null,null,null]},at);
+  const rows=all(files).value;
+  const p=run(files,null,(db,done)=>db.lookup(at,done)).value;
+  const tz=process.env.TZ;
+  let sleepAt;
+  try {
+    process.env.TZ='UTC';
+    sleepAt=projection(rows,at,p,null,false).sleepAt;
+  } finally {
+    if (tz===undefined) delete process.env.TZ;
+    else process.env.TZ=tz;
+  }
+  assert.equal(sleepAt,midnight+20*hour);
+
+  // Only the test knows when the watch visits UTC+1. The two possible
+  // UTC instants for Monday 20:00 are 19:00 and 20:00.
+  function trace(from,to,writeAt) {
+    const copy=new Map(files);
+    const offset=t=>t>=from && t<to ? 60 : 0;
+    const matches=[sleepAt-hour,sleepAt].filter(t=>t+offset(t)*60000===sleepAt);
+    const zero={...sample(2,writeAt),mg:0,lo:0,hi:0};
+    run(copy,2,(db,done)=>add(db,zero,writeAt,offset(writeAt),writeAt,done));
+    return {copy,matches};
+  }
+  const ordinary=trace(0,0,sleepAt);
+  const repeat=trace(sleepAt-1.5*hour,sleepAt-0.5*hour,sleepAt);
+  assert.deepEqual(ordinary.matches,[sleepAt]);
+  assert.deepEqual(repeat.matches,[sleepAt-hour,sleepAt]);
+  assert.deepEqual(repeat.copy,ordinary.copy);
+  assert.deepEqual(repeat.matches.map(t=>remainingRange(rows,t).mg<=p.sleepGoal.value),[false,true]);
+  assert.equal(evening(repeat.copy,monday),null);
+
+  const gap=trace(sleepAt-0.5*hour,sleepAt+0.5*hour,sleepAt+hour);
+  assert.deepEqual(gap.matches,[]);
+  assert.deepEqual(gap.copy,trace(0,0,sleepAt+hour).copy);
+  assert.equal(evening(gap.copy,monday),null);
+});
