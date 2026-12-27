@@ -45,3 +45,34 @@ test('H04 full history to goal report through the text bindings in all three lan
     p.onDestroy();
   }
 });
+
+test('H04 watch shortcuts show the serving dose, edit without logging and repeat once',()=>{
+  for (const language of ['ru','en','zh']) {
+    const f=fakeFile(),p=screen(f,{language,now:Date.UTC(2026,11,15,12)});
+    tap(f,p,6,0,4,4);
+    const before=new Map(f.files);
+    p.k0();
+    f.drain();
+    assert.equal(p.route,'add');
+    assert.match(p.note,/^\+ = .+/);
+    assert.match(p.line0,/^\+ /);
+    assert.match(p.line1,/ 80 mg ›$/);
+    p.s1();
+    f.drain();
+    assert.equal(p.route,'catalog');
+    assert.equal(p.value,'80 mg');
+    p.s8();
+    f.drain();
+    assert.equal(p.route,'add');
+    assert.deepEqual(f.files,before);
+    p.s0();
+    f.drain();
+    assert.equal(p.value,'80 mg');
+    assert.match(p.repeatLabel,/^\+ /);
+    p.k1();p.k1();f.drain();
+    assert.equal(p.value,'160 mg');
+    p.k7();f.drain();
+    assert.equal(p.value,'80 mg');
+    p.onDestroy();
+  }
+});

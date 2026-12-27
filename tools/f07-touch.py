@@ -37,19 +37,19 @@ def run(sim, hap, out, args, points):
                     frames(0.12 if command == "MousePress" else 0.45, f"{x}-{y}")
                 hits = [key.decode() for key in events()[start:]]
                 rows.append(dict(x=x, y=y, expected=expected, hits=hits))
-            result["expected_screen"] = all(row["hits"] == row["expected"] for row in rows)
+            result["expected_screen"] = bool(rows) and all(row["hits"] == row["expected"] for row in rows)
         except (IndexError, OSError, ValueError) as err:
             result["errors"].append(repr(err))
 
     return native.probe_copy(sim, hap, out, args, observer=observe, channel=channel)
 
 
-def main(sim, root, hap):
+def main(sim, root, hap, tests=None):
     root.mkdir(parents=True, exist_ok=True)
     code = "import {cases} from './tools/watch-cases.js'; console.log(JSON.stringify(cases()))"
     paths = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", code]))
     # Sample outside, in the gap and just inside both ends of each button.
-    tests = {
+    tests = tests or {
         "graph-back": [(111, 399, []), (229, 399, []), (117, 399, ["s8"])],
         "graph-plan": [(355, 399, []), (236, 399, []), (349, 399, ["s10"])],
         "graph-inner": [(233, 399, []), (222, 399, ["s8"])],
@@ -67,6 +67,18 @@ def main(sim, root, hap):
             (root / "results.json").write_text(json.dumps(results, indent=2))
     if not all(r["expected_screen"] for r in results.values()):
         sys.exit("Check touch logs for missing input or unexpected actions")
+
+
+def watch_cards(sim, root, hap):
+    main(sim, root, hap, {
+        "home-add": [(233, 332, []), (218, 332, ["k0"])],
+        "home-plan": [(233, 299, []), (233, 267, ["k10"])],
+        "home-history": [(233, 175, ["k2"])],
+        "home-menu": [(170, 403, ["k12"]), (233, 235, ["s2"])],
+        "more-graph": [(233, 185, ["s0"])],
+        "more-settings": [(233, 319, []), (233, 285, ["s4"])],
+        "favorite-portion": [(233, 188, []), (310, 188, ["s1"])],
+    })
 
 
 if __name__ == "__main__":

@@ -55,7 +55,7 @@ export function drinks(u) {
     const i=pos%Math.max(1,favs.length), j=pos%Math.max(1,hot.length);
     const fav=favs[i], often=hot[j];
     function direct(item) { return item?[name(item),()=>u.register(serving(item,1,u.lang))]:['—']; }
-    function adjust(item) { return item?[t('portion'),()=>catalog(list(u.root).indexOf(item),u.prepare,u.add)]:null; }
+    function adjust(item) { return item?[t('portion')+' '+Math.round(item.mg)+' mg',()=>catalog(list(u.root).indexOf(item),u.prepare,u.add)]:null; }
     const cycle=favs.length>1 || hot.length>1;
     draw('add',t('add'),t('fav'),t('often')+' ↓',[
       direct(fav),adjust(fav),direct(often),adjust(often),

@@ -19,7 +19,7 @@ export function planning(u) {
   }
   u.overview=(rows,now)=>{
     const {range,result}=projection(rows,now,u.profile,null,false,true);
-    const sleep=t('plan')+' '+(range?mg(range.mg):'—');
+    const sleep=t('plan')+' '+(range?mg(range.mg)+' mg':'—');
     const total=result.total;
     const budget=total.reason==='disabled'?'— '+t('off'):amount(total);
     return '≈ '+sleep+' · '+t('budget')+' '+budget;

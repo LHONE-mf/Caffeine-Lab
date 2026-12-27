@@ -22,9 +22,9 @@ export function cards(u) {
     function cell(id,pos,paired,caption) {
       let label=caption || p['b'+id] || '';
       const live=id!==null && u.enabled(id);
-      if (live && !paired && (screen==='settings' || screen==='more' || screen==='add')) label+='  ›';
       const shortcut=screen==='add' && (id===0 || id===2);
       if (live && shortcut) label='+ '+label;
+      else if (live && (screen==='settings' || screen==='more' || screen==='add')) label+=' ›';
       if (screen==='entry' && id===6) label+=' '+p.b7;
       const n=label.length;
       const size=paired?(n>12?16:n>9?19:22):(n>24?18:n>18?20:24);
@@ -81,7 +81,7 @@ export function cards(u) {
       const fav=u.enabled(0),hot=u.enabled(2);
       spec=fav||hot?(fav?'01 ':'')+(hot?'23 ':'')+'45 69|7':'4 5 6 9|7';
       if(!fav) p.value=hot?u.t('often'):u.t('drink');
-      p.note=fav && hot?u.t('often')+' ↓':'';
+      p.note=fav || hot?'+ = '+u.t('save')+(fav && hot?' · '+u.t('often')+' ↓':''):'';
     }
     sections=spec.split('|').map(group=>group.split(' ').filter(row=>{
       for(let i=0;i<row.length;i++) if(p['b'+row[i]]) return true;
@@ -95,7 +95,7 @@ export function cards(u) {
     p.stepSize='34px';p.stepWidth='52px';
     p.heading=menu?'0px':'72px';
     p.keypad=number?'216px':'0px';
-    p.quick=menu?'66px':'0px';
+    p.quick=menu?'60px':'0px';
     p.footer=s==='loading'?'0px':'52px';
     p.titleSize=String(p.title).length>18 || s==='graph'?'18px':'22px';
     p.valueSize=String(p.value).length>16?'22px':'30px';

@@ -201,7 +201,7 @@ test('F07 home, detailed curve and Plan share Python M01, refresh and return wit
   const p=screen(f,clock);
   tap(f,p,2,2,0,0,11,3,2,5,11,4,1,7,0,0,11,7,5);
   const five=Math.round(reference.samples.find(s=>s.at===5*HOUR).R);
-  assert.equal(p.summary,'≈ Bedtime '+five+' · Budget 0 mg');
+  assert.equal(p.summary,'≈ Bedtime '+five+' mg · Budget 0 mg');
   const before=new Map(f.files);
   const n=f.calls.length;
   tap(f,p,11);
@@ -216,7 +216,7 @@ test('F07 home, detailed curve and Plan share Python M01, refresh and return wit
   clock.now+=5*HOUR-600000;
   tap(f,p,11);
   assert.equal(p.value,five+' mg');
-  assert.equal(p.summary,'≈ Bedtime 2 · Budget 100 mg');
+  assert.equal(p.summary,'≈ Bedtime 2 mg · Budget 100 mg');
   tap(f,p,9);
   assert.equal(p.value,'R '+five+'   M '+five+' mg');
   tap(f,p,4,3);
@@ -226,7 +226,7 @@ test('F07 home, detailed curve and Plan share Python M01, refresh and return wit
   tap(f,p,11);
   assert.equal(p.title,'Today 0 / 200 mg');
   assert.equal(p.value,'20 mg');
-  assert.equal(p.summary,'≈ Bedtime 2 · Budget 200 mg');
+  assert.equal(p.summary,'≈ Bedtime 2 mg · Budget 200 mg');
   assert.deepEqual(f.files,before);
 });
 
@@ -280,7 +280,7 @@ test('F07 round home separates intake from residual and preserves one-tap repeat
     assert.equal(p.caption,caption);
     assert.equal(p.intake,intake+' 100 / 200 mg ›');
     assert.equal(p.estimate,'≈ 52 mg');
-    assert.equal(p.repeatLabel,repeat);
+    assert.equal(p.repeatLabel,'+ '+repeat);
     assert.equal(p.undoLabel,undo);
     p.k1();p.k1();f.drain();
     assert.equal(p.progress,'288px');

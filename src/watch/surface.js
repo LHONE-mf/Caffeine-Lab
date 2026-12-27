@@ -15,10 +15,10 @@ export function surface(page,system) {
   u.readout=(unit,total,limit,status)=>{
     page.caption=t(unit==='mg/L'?'concentration':'estimate');
     page.estimate='≈ '+page.value;
-    page.readout=page.value.length>10?'32px':page.value.length>7?'41px':'58px';
+    page.readout=page.value.length>10?'32px':page.value.length>7?'43px':'62px';
     page.intake=t('intake')+total+' ›';
     page.daySize=page.intake.length>24?'22px':'25px';
-    page.repeatLabel=t('repeat');
+    page.repeatLabel=(u.hasRecords?'+ ':'')+t('repeat');
     page.undoLabel=t('undo');
     page.ink=u.hasRecords?'#ffffff':'#99a1ad';
     page.rail=limit?'#363e49':page.bg;
