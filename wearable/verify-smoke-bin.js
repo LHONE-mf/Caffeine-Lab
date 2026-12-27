@@ -57,7 +57,9 @@ assert.equal(config.app.version.code, 36);
 assert.equal(config.app.version.name, '0.1.35');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
-assert(files.has('/assets/entry/resources.index'));
+const { reqPermissions = [] } = config.module;
+assert.deepEqual(reqPermissions, [], 'Unexpected requested permissions');
+assert(files.has('/assets/entry/resources.index'), 'Missing resources index');
 for (const name of ['icon.png', 'icon_small.png']) {
   assert(files.get('/assets/entry/resources/base/media/' + name).length > 0);
 }
