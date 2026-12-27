@@ -60,6 +60,7 @@ jobs:
           tar -C "$RUNNER_TEMP/uglify" -xzf "$RUNNER_TEMP/uglify.tgz"
           echo "LITE_UGLIFY=$RUNNER_TEMP/uglify/package/bin/uglifyjs" >> "$GITHUB_ENV"
       - name: Build and verify unsigned release in a clean copy
+        shell: bash
         run: |
           echo "Commit $(git rev-parse HEAD) tree $(git rev-parse HEAD^{tree})"
           mkdir "$RUNNER_TEMP/release"
@@ -68,10 +69,24 @@ jobs:
           ohpm install --all
           (cd entry && ohpm install --all)
           npm run release:unsigned
-          app=build/outputs/default/wearable-default-unsigned.app
-          unzip -p "$app" entry-default.hap > "$RUNNER_TEMP/release.hap"
-          wc -c "$app" "$RUNNER_TEMP/release.hap"
-          sha256sum "$app" "$RUNNER_TEMP/release.hap"
+          cd build/outputs/default
+          app=wearable-default-unsigned.app
+          unzip -p "$app" entry-default.hap > entry-default.hap
+          test -s entry-default.hap
+          wc -c "$app" entry-default.hap
+          sha256sum "$app" entry-default.hap > SHA256SUMS
+          cat SHA256SUMS
+          sha256sum -c SHA256SUMS
+          unzip -p "$app" entry-default.hap | cmp - entry-default.hap
+      - uses: actions/upload-artifact@v4
+        with:
+          name: caffeinelab-release-unsigned-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/release/wearable/build/outputs/default/wearable-default-unsigned.app
+            ${{ runner.temp }}/release/wearable/build/outputs/default/entry-default.hap
+            ${{ runner.temp }}/release/wearable/build/outputs/default/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
       - name: Build unsigned HAP
         working-directory: wearable
         run: |
