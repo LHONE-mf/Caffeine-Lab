@@ -53,8 +53,8 @@ const { bundle, files } = input.endsWith('.app') ? require('./verify-release.js'
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 35);
-assert.equal(config.app.version.name, '0.1.34');
+assert.equal(config.app.version.code, 36);
+assert.equal(config.app.version.name, '0.1.35');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 assert(files.has('/assets/entry/resources.index'));
