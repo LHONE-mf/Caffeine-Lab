@@ -1,6 +1,7 @@
 process.env.TZ='UTC';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 const vm = require('node:vm');
 
 function readBin(filename) {
@@ -53,8 +54,8 @@ const { bundle, files } = input.endsWith('.app') ? require('./verify-release.js'
 const config = JSON.parse(files.get('config.json').toString('utf8'));
 assert.equal(config.app.bundleName, bundle);
 assert.equal(bundle, 'com.lhonemf.caffeinelab');
-assert.equal(config.app.version.code, 36);
-assert.equal(config.app.version.name, '0.1.35');
+assert.equal(config.app.version.code, 37);
+assert.equal(config.app.version.name, '0.1.36');
 assert.equal(config.app.apiVersion.target % 1000, 21);
 assert.equal(config.app.apiVersion.compatible % 1000, 18);
 const { reqPermissions = [] } = config.module;
@@ -70,10 +71,16 @@ const route = moduleConfig.js.find(item => item.name === ability.name);
 assert(route && route.pages.length, 'Missing initial page');
 assert.deepEqual(route.pages, ['pages/index/index']);
 const root = '/assets/js/' + ability.srcPath + '/';
-if (input.endsWith('.app') || process.argv[3]) {
-  for (const name of require('./compact-lite.cjs').targets) {
-    const js = files.get(name);
-    console.log(name, js.length, require('node:crypto').createHash('sha256').update(js).digest('hex'));
+const {targets,compact,checkSize}=require('./compact-lite.cjs');
+const scripts=[...files.keys()].filter(name=>name.endsWith('.js')).sort();
+assert.deepEqual(scripts,targets);
+for (const name of scripts) {
+  const packed=files.get(name);
+  checkSize(name,packed);
+  if (process.argv[3]==='--original') {
+    const original=fs.readFileSync(path.join(process.argv[4],path.basename(name)));
+    assert(packed.equals(compact(original)), 'SDK payload mismatch: '+name);
+    files.set(name,original);
   }
 }
 
@@ -563,17 +570,14 @@ for (const kind of ['manual','copy','calculator']) {
   assert.equal(stored.get('internal://app/cl2_a.json'),'untouched');
 }
 console.log('PASS: isolated manual/copy/calculator Favorite, failed write, exact journal, restart and single serving.');
-if (process.argv[3]) {
-  const {compact,targets}=require('./compact-lite.cjs');
+if (process.argv[3] && process.argv[3]!=='--original') {
   const baseline = readBin(process.argv[3]);
   for(const key of targets) assert(files.has(key));
   assert.equal(bundle, baseline.bundle);
   assert.deepEqual([...files.keys()].sort(), [...baseline.files.keys()].sort());
   for (const [path, content] of files) {
     if (path === 'config.json') continue;
-    const original=baseline.files.get(path);
-    const wanted=targets.includes(path)?compact(original):original;
-    assert(content.equals(wanted), 'Unexpected payload change: ' + path);
+    assert(content.equals(baseline.files.get(path)), 'Unexpected payload change: ' + path);
   }
   const expected = normalizedConfig(JSON.parse(baseline.files.get('config.json').toString('utf8')));
   assert.deepEqual(config, expected);

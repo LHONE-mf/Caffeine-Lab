@@ -1,6 +1,6 @@
 // Each token is one row. Two digits share a row, a colon joins a label
 // and its value, | separates pages. IDs refer to the screen's own actions.
-const layouts={
+export const layouts={
   setup:'0 23 4 1', settings:'0 1 2 3', display:'0 1 23', alerts:'0 1', data:'0 1 2',
   profile:'01 23 45 67', goals:'01 23 4', schedule:'0 12 34 56|7 8',
   more:'9 2 3', entry:'0 12 35 46',
@@ -13,7 +13,7 @@ const layouts={
 const foot={add:[10,8,null],number:[10,11,null],setup:[6,5,7],settings:[10,null,4],display:[10,null,4],alerts:[10,null,2],
   profile:[10,null,8],goals:[10,null,5],schedule:[10,null,9],time:[10,null,6]};
 export function cards(u) {
-  const p=u.page;
+  const {page:p,layouts}=u;
   let index=0,sections=[],keys=[];
   function render() {
     const screen=u.screen;

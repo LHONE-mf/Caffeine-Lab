@@ -1,5 +1,4 @@
 import {series,comparison} from '../../forecast/series.js';
-import {horizontal,paint} from './plot.js';
 import {clock,stamp} from '../time.js';
 
 export function localStamp(at) {
@@ -30,7 +29,7 @@ export function readForecast(db,done,now) {
 }
 
 export function graphScreen(u,later,clear) {
-  const {t,page,draw}=u;
+  const {t,page,draw,horizontal,paint}=u;
   const frame=u.frames(later,clear,u.now);
   u.plotFrame=frame;
   u.localStamp=localStamp;

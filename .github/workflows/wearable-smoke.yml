@@ -69,6 +69,7 @@ jobs:
           ohpm install --all
           (cd entry && ohpm install --all)
           npm run release:unsigned
+          node verify-smoke-bin.js build/outputs/default/wearable-default-unsigned.app --original entry/build/default/intermediates/lite-original
           cd build/outputs/default
           app=wearable-default-unsigned.app
           unzip -p "$app" entry-default.hap > entry-default.hap
@@ -122,14 +123,15 @@ jobs:
           echo "SDK pack and sign tools:"
           find "$HUAWEI_TOOLS" -type f \( -iname '*pack*.jar' -o -iname '*sign*.jar' -o -iname '*unpack*' \) -print
       - name: Verify executable JS in unsigned BIN
-        run: node wearable/verify-smoke-bin.js "$RUNNER_TEMP/unsigned.bin"
+        run: |
+          node wearable/verify-smoke-bin.js "$RUNNER_TEMP/unsigned.bin" --original wearable/entry/build/default/intermediates/lite-original
+          node wearable/verify-smoke-bin.js "$RUNNER_TEMP/unsigned.bin"
       - name: Repack size-checked Lite candidate using SDK packer
         run: |
           set -euo pipefail
           staging="$RUNNER_TEMP/metadata-staging"
           cp -a wearable/entry/build/default/intermediates/lite_source/default "$staging"
           node wearable/verify-smoke-bin.js --normalize-config "$staging/config.json"
-          node wearable/compact-lite.cjs "$staging"
           cat "$staging/config.json"
           packer=$(find "$HUAWEI_TOOLS" -type f -name haptobin_tool.jar -print -quit)
           test -n "$packer"
