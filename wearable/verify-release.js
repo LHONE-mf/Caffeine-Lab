@@ -3,10 +3,10 @@ const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { targets } = require('./compact-lite.cjs');
+const { targets, checkSize } = require('./compact-lite.cjs');
 
 const bundle = 'com.lhonemf.caffeinelab';
-const version = { code: 36, name: '0.1.35' };
+const version = { code: 37, name: '0.1.36' };
 const deviceType = ['liteWearable'];
 const mainAbility = '.MainAbility';
 const pages = ['pages/index/index'];
@@ -48,10 +48,7 @@ module.exports = function readRelease(filename) {
     for (const name of names) {
       const bytes = read(hap, name);
       assert(bytes.length > 0, name);
-      if (name.endsWith('.js')) {
-        console.log(name, bytes.length);
-        assert(bytes.length <= 49152, name);
-      }
+      if (name.endsWith('.js')) checkSize(name, bytes);
       files.set(name.startsWith('assets/') ? '/' + name : name, bytes);
     }
   } finally {

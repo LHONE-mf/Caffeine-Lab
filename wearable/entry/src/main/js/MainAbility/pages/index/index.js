@@ -6,6 +6,10 @@ var watch = product($app.journal(file, function (fn, delay) {
   return setTimeout(fn, delay);
 }, function (id) { clearTimeout(id); }), device, function () { return Date.now(); });
 
+function button(action, index) {
+  return function () { watch.event(this, action, index); };
+}
+
 export default {
   data: {
     title: 'Caffeine Lab',
@@ -105,33 +109,33 @@ export default {
   plotTap(e) { watch.event(this, 'plot', e); },
   swipe(e) { if (e) watch.event(this, 'swipe', e.direction); },
   turn(e) { watch.event(this, 'turn', e); },
-  s0() { watch.event(this, 'slot', 0); },
-  s1() { watch.event(this, 'slot', 1); },
-  s2() { watch.event(this, 'slot', 2); },
-  s3() { watch.event(this, 'slot', 3); },
-  s4() { watch.event(this, 'slot', 4); },
-  s5() { watch.event(this, 'slot', 5); },
-  s6() { watch.event(this, 'slot', 6); },
-  s7() { watch.event(this, 'slot', 7); },
-  s8() { watch.event(this, 'slot', 8); },
-  s9() { watch.event(this, 'slot', 9); },
-  s10() { watch.event(this, 'slot', 10); },
-  s11() { watch.event(this, 'slot', 11); },
-  k0() { watch.event(this, 'press', 0); },
-  k1() { watch.event(this, 'press', 1); },
-  k2() { watch.event(this, 'press', 2); },
-  k3() { watch.event(this, 'press', 3); },
-  k4() { watch.event(this, 'press', 4); },
-  k5() { watch.event(this, 'press', 5); },
-  k6() { watch.event(this, 'press', 6); },
-  k7() { watch.event(this, 'press', 7); },
-  k8() { watch.event(this, 'press', 8); },
-  k9() { watch.event(this, 'press', 9); },
-  k10() { watch.event(this, 'press', 10); },
-  k11() { watch.event(this, 'press', 11); },
-  k12() { watch.event(this, 'press', 12); },
-  k13() { watch.event(this, 'press', 13); },
-  k14() { watch.event(this, 'press', 14); },
-  k15() { watch.event(this, 'press', 15); },
-  k16() { watch.event(this, 'press', 16); }
+  s0: button('slot', 0),
+  s1: button('slot', 1),
+  s2: button('slot', 2),
+  s3: button('slot', 3),
+  s4: button('slot', 4),
+  s5: button('slot', 5),
+  s6: button('slot', 6),
+  s7: button('slot', 7),
+  s8: button('slot', 8),
+  s9: button('slot', 9),
+  s10: button('slot', 10),
+  s11: button('slot', 11),
+  k0: button('press', 0),
+  k1: button('press', 1),
+  k2: button('press', 2),
+  k3: button('press', 3),
+  k4: button('press', 4),
+  k5: button('press', 5),
+  k6: button('press', 6),
+  k7: button('press', 7),
+  k8: button('press', 8),
+  k9: button('press', 9),
+  k10: button('press', 10),
+  k11: button('press', 11),
+  k12: button('press', 12),
+  k13: button('press', 13),
+  k14: button('press', 14),
+  k15: button('press', 15),
+  k16: button('press', 16)
 };
